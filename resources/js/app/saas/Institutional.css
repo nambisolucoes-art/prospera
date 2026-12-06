@@ -254,3 +254,19 @@
     width: 100%;
   }
 }
+
+.button.institutional__edit {
+  --bold-color-primary: var(--bold-edit-blue);
+  color: #fff !important;
+}
+
+.institutional__table-scroll { max-width: 100%; overflow-x: auto; }
+.institutional__table-scroll td { overflow-wrap: anywhere; }
+.institutional__row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.institutional__edit.button--xs { overflow: hidden; }
+.institutional__edit.button--xs .button__label {
+  margin: -1px 8px -1px -5px;
+  padding: 1px 7px;
+  border-radius: 0;
+}

@@ -17,16 +17,41 @@ final readonly class ContactsValue implements SectionValue
     /**
      * @param  list<string>  $phones
      * @param  list<string>  $whatsapps
+     * @param  array<string,array<int,string>>  $sectors
      * @param  list<string>  $emails
      */
     public function __construct(
         public array $phones,
         public array $whatsapps,
         public array $emails,
+        public array $sectors = [],
     ) {}
 
     public static function fromInput(array $input, array $current): static
     {
+        if (array_key_exists('entries', $input)) {
+            $rows = Validator::validate(['entries' => $input['entries'] ?: []], [
+                'entries' => ['array', 'max:15'],
+                'entries.*.type' => ['required', 'in:phones,whatsapps,emails'],
+                'entries.*.sector' => ['nullable', 'string', 'max:80'],
+                'entries.*.value' => ['required', 'string', 'max:255'],
+            ])['entries'];
+            $input = self::empty()->toArray();
+            $sectors = [];
+
+            foreach ($rows as $row) {
+                $type = $row['type'];
+                $index = count($input[$type]);
+                $input[$type][] = $row['value'];
+
+                if (filled($row['sector'] ?? null)) {
+                    $sectors[$type][$index] = trim($row['sector']);
+                }
+            }
+        } else {
+            $sectors = array_diff_key($current['sectors'] ?? [], $input);
+        }
+
         $merged = array_replace(self::empty()->toArray(), $current, array_intersect_key($input, self::empty()->toArray()));
 
         foreach (['phones', 'whatsapps'] as $field) {
@@ -63,7 +88,7 @@ final readonly class ContactsValue implements SectionValue
             'emails.*.email' => 'Informe um e-mail válido.',
         ]);
 
-        return new self($validated['phones'], $validated['whatsapps'], $validated['emails']);
+        return new self($validated['phones'], $validated['whatsapps'], $validated['emails'], $sectors);
     }
 
     public static function empty(): static
@@ -78,6 +103,7 @@ final readonly class ContactsValue implements SectionValue
 
     public function toArray(): array
     {
-        return ['phones' => $this->phones, 'whatsapps' => $this->whatsapps, 'emails' => $this->emails];
+        return ['phones' => $this->phones, 'whatsapps' => $this->whatsapps, 'emails' => $this->emails]
+            + ($this->sectors === [] ? [] : ['sectors' => $this->sectors]);
     }
 }

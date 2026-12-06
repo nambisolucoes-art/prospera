@@ -12,6 +12,7 @@ use App\Domains\Auditoria\Application\Actions\AuditContext;
 use App\Domains\Auditoria\Application\Actions\AuditLog;
 use App\Domains\Institucional\Application\Context\HoursResolver;
 use App\Domains\Institucional\Application\Context\ProfileResolver;
+use App\Domains\Institucional\Application\Queries\Profile\ProfileLogoUsage;
 use App\Domains\Midia\Domain\Contracts\ImageInspector;
 use App\Domains\Midia\Domain\Contracts\ImageVariantFactory;
 use App\Domains\Midia\Domain\Contracts\MediaPipelineProbe;
@@ -41,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->tag(ProfileLogoUsage::class, 'media.usage');
         $this->app->scoped(AuditContext::class);
         $this->app->scoped(AccountContext::class);
         $this->app->scoped(EffectivePermissions::class);

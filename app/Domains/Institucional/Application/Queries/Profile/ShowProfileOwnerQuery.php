@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 final readonly class ShowProfileOwnerQuery
 {
     /**
-     * @return array{type: string, code: string, name: string, active: bool, company_code: string, company_name: string, show_public_address: bool, has_address: bool}|null
+     * @return array{id: int, type: string, code: string, name: string, active: bool, company_code: string, company_name: string, show_public_address: bool, has_address: bool}|null
      */
     public function execute(ProfileOwner $owner): ?array
     {
@@ -28,6 +28,7 @@ final readonly class ShowProfileOwnerQuery
 
         if (! $owner->isEstablishment()) {
             return [
+                'id' => $owner->companyId,
                 'type' => 'company',
                 'code' => (string) $company->code,
                 'name' => $companyName,
@@ -52,6 +53,7 @@ final readonly class ShowProfileOwnerQuery
         $address = $unit->address === null ? [] : (json_decode((string) $unit->address, true) ?: []);
 
         return [
+            'id' => $owner->establishmentId,
             'type' => 'establishment',
             'code' => (string) $unit->code,
             'name' => (string) $unit->name,

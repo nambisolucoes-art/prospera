@@ -45,7 +45,8 @@ export default function InstitutionalSectionSummary({ sectionKey, resolved, font
     }
     return (
       <dl className="institutional__summary">
-        {parts.map(([label, content]) => content && <div key={label}><dt>{label}</dt><dd>{content}</dd></div>)}
+        {parts.map(([label, content]) => content && <div key={label}><dt>{label}</dt><dd>{label === 'Descrição' && typeof value.description_html === 'string'
+          ? <div dangerouslySetInnerHTML={{ __html: value.description_html }} /> : content}</dd></div>)}
         {values.length > 0 && <div><dt>Valores</dt><dd>{values.join(', ')}</dd></div>}
         {differentials.length > 0 && <div><dt>Diferenciais</dt><dd>{differentials.join(', ')}</dd></div>}
       </dl>
@@ -53,7 +54,12 @@ export default function InstitutionalSectionSummary({ sectionKey, resolved, font
   }
 
   if (sectionKey === 'contacts') {
-    const rows = [['Telefones', list(value.phones)], ['WhatsApp', list(value.whatsapps)], ['E-mails', list(value.emails)]] as const;
+    const sectors = value.sectors as Record<string, Record<number, string>> | undefined;
+    const entries = (type: string) => list(value[type]).map((item, index) => {
+      const sector = sectors?.[type]?.[index];
+      return sector ? `${sector}: ${item}` : item;
+    });
+    const rows = [['Telefones', entries('phones')], ['WhatsApp', entries('whatsapps')], ['E-mails', entries('emails')]] as const;
     if (rows.every(([, items]) => items.length === 0)) return <p className="institutional__empty">Sem contatos públicos.</p>;
     return (
       <dl className="institutional__summary">
@@ -63,12 +69,12 @@ export default function InstitutionalSectionSummary({ sectionKey, resolved, font
   }
 
   if (sectionKey === 'social_links') {
-    const items = Array.isArray(value.items) ? (value.items as { network: string; url: string }[]) : [];
+    const items = Array.isArray(value.items) ? (value.items as { network: string; name?: string; url: string }[]) : [];
     if (items.length === 0) return <p className="institutional__empty">Sem redes sociais.</p>;
     return (
       <dl className="institutional__summary">
-        {items.map((item) => (
-          <div key={item.network}><dt>{networks.find((network) => network.key === item.network)?.label ?? item.network}</dt><dd>{item.url}</dd></div>
+        {items.map((item, index) => (
+          <div key={index}><dt>{networks.find((network) => network.key === item.network)?.label ?? item.name ?? item.network}</dt><dd>{item.url}</dd></div>
         ))}
       </dl>
     );

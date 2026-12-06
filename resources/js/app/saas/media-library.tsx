@@ -1,3 +1,7 @@
+import OrganizationProfileNav from './OrganizationProfileNav';
+import { organizationEntryHref } from './organizationNavigation';
+import { ownerBase, type Resolved } from './InstitutionalProfile.types';
+import { useApiForm } from '@/hooks/useApiForm';
 import { useState } from 'react';
 import { Select } from '@/components/BusinessForm/BusinessFormFields';
 import Button from '@/components/Button/Button';
@@ -17,7 +21,8 @@ import './Media.css';
 type Filters = { purpose: string; scope: string; search: string };
 
 // Biblioteca de mídia de uma empresa ou de um estabelecimento (S08): miniaturas autorizadas, filtros, envio e detalhes.
-export default function MediaLibrary({ owner, media, filters, purposes, canCreate, limits }: {
+export default function MediaLibrary({ owner, media, filters, purposes, canCreate, limits, recordId, canEditRecord, canViewProfile, canUpdateLogo, logo }: {
+  recordId: number; canEditRecord: boolean; canViewProfile: boolean; canUpdateLogo: boolean; logo: Resolved | null;
   owner: MediaOwner; media: MediaPageData; filters: Filters; purposes: MediaPurposeOption[]; canCreate: boolean; limits: MediaLimits;
 }) {
   const page = useApiPage<SessionProps>();
@@ -25,13 +30,21 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
   const { navigate, url } = page;
   const contextUrl = useContextUrl();
   const writable = auth.inspection_mode !== 'read-only';
-  const [uploading, setUploading] = useState(false);
+  const [uploadVersion, setUploadVersion] = useState(0);
   const [selectedId, setSelectedId] = useState<number>();
   const [search, setSearch] = useState(filters.search);
   const selected = media.data.find((item) => item.id === selectedId);
   const base = mediaBase(owner);
   const unit = owner.type === 'establishment';
 
+  const form = useApiForm({});
+  const saveLogo = (id: number | null, mode = 'override') => {
+    const body = new FormData();
+    body.set('mode', mode);
+    body.set('value[media_id]', id === null ? '' : String(id));
+    void form.submit('patch', `${ownerBase(owner)}/secoes/logo`, { preserveScroll: true }, body);
+  };
+  const record = canEditRecord ? `@/${unit ? 'estabelecimentos' : 'empresas'}/${recordId}/editar?origem=organizacao` : undefined;
   const go = (next: Partial<Filters>, page?: number) => {
     const query = new URLSearchParams();
     const merged = { ...filters, ...next };
@@ -46,14 +59,10 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
   return (
     <SaasLayout
       tenant
-      title="Mídia"
-      breadcrumb={[{ label: 'Institucional' }, { label: 'Mídia', href: '@/midia' }, { label: owner.name }]}
-      actions={canCreate && writable && (
-        <span data-tour="media-upload">
-          <Button tone="primary" labelIconClass="fa fa-upload" aria-haspopup="dialog" onClick={() => setUploading(true)}>Enviar imagem</Button>
-        </span>
-      )}
+      title={unit ? 'Fotos do estabelecimento' : 'Fotos da empresa'}
+      breadcrumb={[{ label: 'Organização', href: organizationEntryHref(auth.permissions) }, { label: owner.name, href: record }, { label: 'Fotos' }]}
     >
+      <OrganizationProfileNav active="photos" record={record} profile={canViewProfile ? ownerBase(owner) : undefined} photos={base} />
       <CardBox>
         <div className="institutional__owner">
           <div>
@@ -68,6 +77,26 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
         </div>
       </CardBox>
 
+      <CardBox>
+        {writable && canCreate && <section data-tour="media-upload">
+          <h3>Enviar imagem</h3>
+          <MediaUploadModal inline key={uploadVersion} owner={owner} purposes={purposes}
+            limits={limits} onClose={() => setUploadVersion(version => version + 1)} />
+        </section>}
+        {typeof logo?.value?.media_id === 'number' && (
+          <figure>
+            <img width={160} src={contextUrl(`${base}/${logo.value.media_id}/variantes/w160`)} alt={`Logotipo de ${owner.name}`} />
+            <figcaption>{logo.mode === 'inherit' ? 'Logotipo herdado da empresa' : 'Logotipo do perfil'}</figcaption>
+          </figure>
+        )}
+        {Object.values(form.errors).map(message => <p role="alert" key={message}>{message}</p>)}
+        {logo?.value?.media_id != null && writable && canUpdateLogo && (
+          <Button tone="white" disabled={form.processing} onClick={() => saveLogo(null)}>Remover logotipo do perfil</Button>
+        )}
+        {owner.type === 'establishment' && writable && canUpdateLogo && logo?.mode === 'override' && (
+          <Button tone="white" disabled={form.processing} onClick={() => saveLogo(null, 'inherit')}>Herdar logotipo da empresa</Button>
+        )}
+      </CardBox>
       <CardBox>
         <form className="media__filters" data-tour="media-filters" role="search" onSubmit={(event) => { event.preventDefault(); go({ search }); }}>
           <Select label="Uso" layout="stacked" value={filters.purpose} onChange={(purpose) => go({ purpose })}
@@ -104,6 +133,10 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
               </button>
               <div className="media__meta">
                 <strong>{item.purpose_label}</strong>
+                {item.id === logo?.value?.media_id ? <span>Logotipo do perfil</span>
+                  : item.purpose === 'logo' && item.status === 'ready' && item.scope === (unit ? 'local' : 'corporate') && writable && canUpdateLogo && (
+                    <Button tone="primary" size="sm" disabled={form.processing} onClick={() => saveLogo(item.id)}>Usar como logotipo</Button>
+                  )}
                 <span>{item.width} x {item.height} px, {formatBytes(item.bytes)}</span>
                 <div className="institutional__badges">
                   <Label variant={item.scope === 'corporate' ? 'primary' : 'info'}>{item.scope === 'corporate' ? 'Corporativa' : (item.establishment_name ?? 'Local')}</Label>
@@ -124,7 +157,6 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
         </nav>
       )}
 
-      {uploading && <MediaUploadModal owner={owner} purposes={purposes} limits={limits} onClose={() => setUploading(false)} />}
       {selected && <MediaDetailsModal owner={owner} item={selected} writable={writable} onClose={() => setSelectedId(undefined)} />}
     </SaasLayout>
   );

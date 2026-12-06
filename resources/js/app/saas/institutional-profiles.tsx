@@ -16,7 +16,7 @@ type Owner = {
 // Entrada do perfil institucional: as empresas e os estabelecimentos que o acesso alcança, sem escolha prévia.
 export default function InstitutionalProfiles({ owners }: { owners: Owner[] }) {
   return (
-    <SaasLayout tenant title="Perfil institucional" breadcrumb={[{ label: 'Institucional' }, { label: 'Perfil institucional' }]}>
+    <SaasLayout tenant title="Perfil institucional" breadcrumb={[{ label: 'Organização' }, { label: 'Perfil institucional' }]}>
       <div data-tour="institutional-owners">
         {owners.length === 0 && (
           <CardBox><p className="institutional__empty">Nenhuma empresa ou estabelecimento que o seu acesso alcance.</p></CardBox>

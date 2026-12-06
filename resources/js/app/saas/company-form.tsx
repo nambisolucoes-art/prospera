@@ -12,14 +12,19 @@ import type { SessionProps } from '@/types/Session.types';
 import { AddressFields } from './ClientFormFields';
 import CompanyDocumentField from './CompanyDocumentField';
 import ContactFields from './ContactFields';
+import OrganizationProfileNav from './OrganizationProfileNav';
 import SaasLayout from './SaasLayout';
-import { organizationFormNavigation } from './organizationNavigation';
+import { organizationEntryHref, organizationFormNavigation } from './organizationNavigation';
 import type { CompanyRow } from './Organization.types';
 import { useCnpjLookup } from './useCnpjLookup';
 export default function CompanyForm({
   company,
+  canViewProfile,
+  canViewPhotos,
   taxRegimes,
 }: {
+  canViewProfile: boolean;
+  canViewPhotos: boolean;
   company: CompanyRow | null;
   taxRegimes: Record<string, string>;
 }) {
@@ -41,11 +46,20 @@ export default function CompanyForm({
     <SaasLayout
       tenant
       title={company ? 'Editar empresa' : 'Cadastrar empresa'}
-      breadcrumb={[
+      breadcrumb={company ? [
+        { label: 'Organização', href: organizationEntryHref(auth.permissions) },
+        { label: company.trade_name || company.name },
+        { label: 'Cadastro' },
+      ] : [
         { label: navigation.back ? 'Organização' : 'Empresas', href: listHref },
-        { label: company ? 'Editar' : 'Cadastrar' },
+        { label: 'Cadastrar' },
       ]}
     >
+      {company && (canViewProfile || canViewPhotos) && (
+        <OrganizationProfileNav active="record" record={url}
+          profile={canViewProfile ? `@/empresa/${company.code}/institucional` : undefined}
+          photos={canViewPhotos ? `@/empresa/${company.code}/midia` : undefined} />
+      )}
       <CardBox>
         <BusinessForm
           className="business-form--wide-labels"

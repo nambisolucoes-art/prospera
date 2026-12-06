@@ -7,7 +7,11 @@ namespace App\Domains\Midia\UI\Controllers;
 use App\Domains\Acessos\Application\Context\AccountContext;
 use App\Domains\Acessos\Application\Context\EffectivePermissions;
 use App\Domains\Acessos\Application\Context\OrganizationContext;
+use App\Domains\Institucional\Application\Context\ProfileResolver;
 use App\Domains\Institucional\Application\Queries\Profile\ListProfileOwnersQuery;
+use App\Domains\Institucional\Domain\Enums\ProfileSectionType;
+use App\Domains\Institucional\Domain\Enums\ProfileState;
+use App\Domains\Institucional\Domain\ValueObjects\ProfileOwner;
 use App\Domains\Midia\Application\Actions\DeleteMediaAction;
 use App\Domains\Midia\Application\Actions\UpdateMediaAction;
 use App\Domains\Midia\Application\Actions\UploadMediaAction;
@@ -53,6 +57,7 @@ final class MediaController
         Request $request,
         OrganizationContext $context,
         ListMediaQuery $list,
+        ProfileResolver $resolver,
         ImageInspector $inspector,
     ): JsonResponse|View {
         $owner = $this->owner($context);
@@ -61,11 +66,28 @@ final class MediaController
         $filters = ListMediaData::fromInput($request->query());
         $page = $list->execute($owner, $filters, $request->url());
 
+        $canViewProfile = Gate::allows('account.institutional.view', $owner->node());
+        $profileOwner = $owner->establishmentId === null
+            ? ProfileOwner::company($owner->accountId, $owner->companyId)
+            : ProfileOwner::establishment($owner->accountId, $owner->companyId, $owner->establishmentId);
+
         return ApiPage::respond([
+            'recordId' => $owner->establishmentId ?? $owner->companyId,
+            'canEditRecord' => $owner->isEstablishment()
+                ? Gate::allows('account.establishments.update', $owner->node())
+                : Gate::allows('account.companies.update', $owner->node()),
+            'canViewProfile' => $canViewProfile,
+            'canUpdateLogo' => $canViewProfile && Gate::allows('account.institutional.update', $owner->node()),
+            'logo' => $canViewProfile
+                ? $resolver->resolve($profileOwner, ProfileSectionType::Logo, ProfileState::Draft)->toArray()
+                : null,
             'owner' => $this->ownerPayload($context, $owner),
             'media' => $page->through(fn (MediaAsset $media): array => $this->item($media)),
             'filters' => $filters->toArray(),
-            'purposes' => MediaPurpose::options(),
+            'purposes' => array_values(array_filter(
+                MediaPurpose::options(),
+                fn (array $option) => $option['value'] !== MediaPurpose::EmployeePhoto->value,
+            )),
             'canCreate' => Gate::allows('account.media.create', $owner->node()),
             'limits' => [
                 'max_mb' => intdiv((int) config('media.limits.max_bytes'), 1048576),

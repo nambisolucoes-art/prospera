@@ -13,3 +13,5 @@ Os tours são abertos em **Tutorial desta tela**. Os passos comuns de título, n
 | Cadastro e edição de estabelecimento | Empresa e identificação da unidade, classificação fiscal informada (sem dedução pela ordem do CNPJ), referência à matriz cadastrada quando visível, endereço, contatos e ações do formulário. |
 
 Artigos relacionados em [Dados da conta](../ajuda/dados-da-conta.html), [Empresas](../ajuda/empresas.html), [Estabelecimentos](../ajuda/estabelecimentos.html) e [Área de trabalho e estabelecimentos](../ajuda/estabelecimento-atual.html). O seletor da barra superior e o início do estabelecimento estão em [Tour da área de trabalho](estabelecimento-atual.md).
+
+Nos cadastros de empresas e estabelecimentos, a linha inferior indica a aba ativa. A aba Perfil institucional abre o perfil do registro com seu próprio tour.

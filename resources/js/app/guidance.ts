@@ -177,9 +177,10 @@ export function tourFor(
     title = 'Perfil institucional';
     help = 'perfil-institucional';
     steps = [
+      at('profile-tabs', 'Abas do perfil', 'Use Perfil institucional para editar a apresentação e os contatos. Na aba Fotos do cadastro, escolha a marca. Em Site, ajuste cores e fontes e confira a prévia. Em Horários, revise a semana e as exceções.'),
       at(
         'institutional-sections',
-        'Seções do perfil',
+        'Perfil institucional, site e horários',
         unit
           ? 'Cada seção mostra o valor efetivo desta unidade. A empresa define o padrão e a unidade pode herdar, personalizar ou, quando permitido, desativar a seção.'
           : 'Cada seção mostra o valor definido pela empresa. Os estabelecimentos herdam esse padrão, a menos que personalizem ou desativem a seção.',

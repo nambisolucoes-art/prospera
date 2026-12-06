@@ -1,3 +1,4 @@
+import { organizationEntryHref } from './organizationNavigation';
 import type { SidebarEntry, SidebarItem } from '@/components/SidebarPrimary/SidebarPrimary.types';
 
 const platformEntries: SidebarEntry[] = [
@@ -77,23 +78,13 @@ export function accountNavigation(
   ];
   // Módulos de empresa (S03): uma só tela por módulo, com as empresas que o acesso alcança.
   const institutional: SidebarEntry[] = [
-    ...(permissions.includes('account.institutional.view')
-      ? [{ key: 'institutional', label: 'Perfil institucional', href: '@/institucional', iconClass: 'ti-brush-alt' }]
-      : []),
-    ...(permissions.includes('account.media.list')
-      ? [{ key: 'media', label: 'Mídia', href: '@/midia', iconClass: 'ti-image' }]
-      : []),
     ...entry(permissions, 'employees', { key: 'employees', label: 'Colaboradores', href: '@/colaboradores', iconClass: 'ti-notepad' }, '@/colaboradores/cadastrar'),
     ...entry(permissions, 'departments', { key: 'departments', label: 'Departamentos', href: '@/departamentos', iconClass: 'ti-layout-accordion-list' }),
     ...entry(permissions, 'job-titles', { key: 'job-titles', label: 'Funções', href: '@/funcoes', iconClass: 'ti-bookmark-alt' }),
   ];
-  const organization: SidebarEntry[] = [
-    'account.account-data.update',
-    'account.companies.list',
-    'account.companies.create',
-    'account.establishments.list',
-  ].some((permission) => permissions.includes(permission))
-    ? [{ key: 'organization', label: 'Organização', href: '@/organizacao', iconClass: 'ti-layout-grid2' }]
+  const organizationHref = organizationEntryHref(permissions);
+  const organization: SidebarEntry[] = organizationHref
+    ? [{ key: 'organization', label: 'Organização', href: organizationHref, iconClass: 'ti-layout-grid2' }]
     : [];
   return [
     ...(permissions.includes('account.dashboard.view') ? accountEntries : []),

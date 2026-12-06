@@ -13,8 +13,8 @@ import './Media.css';
 
 // Envio de uma imagem. O processamento é síncrono: ao terminar o envio a imagem já está otimizada e pronta, sem estados
 // intermediários. O progresso é o do próprio envio do arquivo.
-export default function MediaUploadModal({ owner, purposes, limits, onClose }: {
-  owner: MediaOwner; purposes: MediaPurposeOption[]; limits: MediaLimits; onClose: () => void;
+export default function MediaUploadModal({ owner, purposes, limits, onClose, inline = false }: {
+  owner: MediaOwner; purposes: MediaPurposeOption[]; limits: MediaLimits; onClose: () => void; inline?: boolean;
 }) {
   const contextUrl = useContextUrl();
   const { navigate, url } = useApiPage();
@@ -26,8 +26,7 @@ export default function MediaUploadModal({ owner, purposes, limits, onClose }: {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
 
-  return (
-    <Modal open bootstrap manageFocus size="large" title="Enviar imagem" onClose={onClose}>
+  const fields = (
       <div className="media__upload business-form">
         <p className="institutional__note">
           Tipos aceitos: {limits.types.join(', ')}. Até {limits.max_mb} MB e {limits.max_megapixels} megapixels. A imagem é otimizada
@@ -48,10 +47,13 @@ export default function MediaUploadModal({ owner, purposes, limits, onClose }: {
         {error && <p className="formField__error" role="alert">{error}</p>}
         <FormHelp>O texto alternativo e a licença podem ser editados depois, em Detalhes.</FormHelp>
         <div className="business-form__actions-inline business-form__control-start">
-          <Button tone="white" onClick={onClose}>Cancelar</Button>
+          {!inline && <Button tone="white" onClick={onClose}>Cancelar</Button>}
           <Button tone="success" disabled={!hasFile || sending} onClick={() => { setSending(true); setError(undefined); dropzone.current?.submit(); }}>Salvar</Button>
         </div>
       </div>
-    </Modal>
   );
+
+  if (inline) return fields;
+
+  return <Modal open bootstrap manageFocus size="large" title="Enviar imagem" onClose={onClose}>{fields}</Modal>;
 }

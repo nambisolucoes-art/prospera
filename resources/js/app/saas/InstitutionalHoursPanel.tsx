@@ -1,3 +1,4 @@
+import { BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
 import Button from '@/components/Button/Button';
 import CompactButton from '@/components/CompactButton/CompactButton';
 import { useState } from 'react';
@@ -65,7 +66,7 @@ function ExceptionRow({ item, source, canEdit, onEdit, onDelete }: {
       </div>
       {canEdit && source === 'own' && (
         <div className="institutional__actions">
-          <CompactButton icon="fa-pencil" aria-haspopup="dialog" aria-label={`Editar ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onEdit}>Editar</CompactButton>
+          <Button size="xs" tone="primary" className="institutional__edit" labelIconClass="fa fa-pencil" aria-haspopup="dialog" aria-label={`Editar ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onEdit}>Editar</Button>
           <CompactButton icon="fa-trash" aria-haspopup="dialog" aria-label={`Excluir ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onDelete}>Excluir</CompactButton>
         </div>
       )}
@@ -83,15 +84,8 @@ export default function InstitutionalHoursPanel({ owner, hours, writable, units 
 
   return (
     <CardBox>
-      <section className="institutional__section" aria-labelledby="section-hours-panel" data-tour="hours-panel">
-        <header className="institutional__section-header">
-          <h3 id="section-hours-panel" className="institutional__section-title">
-            Situação e exceções de horário{' '}
-            <InfoTooltip label="exceções de horário"
-              text="Feriado, fechamento temporário e horário especial valem por data. Operacional: a alteração vale ao salvar e aparece nos sites publicados." />
-          </h3>
-          <Label variant="warning">Operacional</Label>
-        </header>
+      <div className="business-form business-form--wide-labels">
+        <BusinessFormSection as="section" title="Situação e exceções de horário" tourTarget="hours-panel">
 
         {hours.now && <Now now={hours.now} />}
 
@@ -151,7 +145,8 @@ export default function InstitutionalHoursPanel({ owner, hours, writable, units 
             </ul>
           </>
         )}
-      </section>
+        </BusinessFormSection>
+      </div>
 
       {editing && (
         <InstitutionalExceptionModal owner={owner} exception={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />

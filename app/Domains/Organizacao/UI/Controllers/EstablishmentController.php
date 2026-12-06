@@ -91,6 +91,10 @@ final class EstablishmentController
         );
 
         return ApiPage::respond([
+            'canViewPhotos' => $establishment !== null
+                && $request->user()->can('account.media.list', $this->node($establishment)),
+            'canViewProfile' => $establishment !== null
+                && $request->user()->can('account.institutional.view', $this->node($establishment)),
             'establishment' => $establishment === null ? null : [
                 ...$this->details($establishment),
                 'company' => $this->companyLabel($establishment->company),

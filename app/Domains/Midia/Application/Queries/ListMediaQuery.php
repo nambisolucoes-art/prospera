@@ -27,6 +27,7 @@ final readonly class ListMediaQuery
             })
             ->where('media_assets.account_id', $context->accountId)
             ->where('media_assets.company_id', $context->companyId)
+            ->where('media_assets.purpose', '!=', 'employee_photo')
             ->when($context->isEstablishment(), fn (Builder $scope) => $scope->where(
                 fn (Builder $visible) => $visible->whereNull('media_assets.establishment_id')
                     ->orWhere('media_assets.establishment_id', $context->establishmentId),

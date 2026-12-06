@@ -108,6 +108,20 @@ class MediaLibraryTest extends TestCase
         return MediaAsset::latest('id')->firstOrFail();
     }
 
+    public function test_profile_logo_belongs_to_its_owner_and_protects_the_file(): void
+    {
+        $this->upload($this->roupas, $this->imageFile('png'), 'logo')->assertNoContent();
+        $asset = MediaAsset::sole();
+        $input = ['mode' => 'override', 'value' => ['media_id' => $asset->id]];
+        $section = '/institucional/secoes/logo';
+
+        $this->patchJson('/conta/empresa/'.$this->express->code.$section, $input)->assertNotFound();
+        $this->patchJson('/conta/empresa/'.$this->roupas->code.$section, $input)->assertNoContent();
+        $this->deleteJson($this->url(null, '/'.$asset->id))->assertNoContent();
+
+        $this->assertSame('removal_requested', $asset->fresh()->status);
+    }
+
     // Upload ---------------------------------------------------------------------------------------------------------
 
     public function test_jpeg_png_and_webp_are_accepted_optimized_and_never_expose_paths(): void
@@ -631,6 +645,16 @@ class MediaLibraryTest extends TestCase
         $this->deleteJson($this->url(null, '/'.$asset->id))->assertForbidden();
         $this->assertSame(1, MediaAsset::count());
         $this->postJson('/inspecao/encerrar')->assertOk();
+    }
+
+    public function test_organization_photos_exclude_employee_portraits_from_choices_and_pagination(): void
+    {
+        $this->upload($this->roupas, $this->imageFile('png'), 'employee_photo')->assertNoContent();
+        $this->upload($this->roupas, $this->imageFile('jpg'), 'gallery')->assertNoContent();
+
+        $page = $this->getJson($this->url())->assertOk()->assertJsonPath('media.total', 1);
+        $page->assertJsonPath('media.data.0.purpose', 'gallery');
+        $this->assertNotContains('employee_photo', array_column($page->json('purposes'), 'value'));
     }
 
     public function test_files_are_delivered_only_through_authorized_routes_with_safe_headers(): void

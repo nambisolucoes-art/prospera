@@ -102,3 +102,18 @@
   background: var(--bold-color-surface);
   box-shadow: none;
 }
+
+.tabs__nav--links .tabs__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-inline: 8px;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs__nav--links .tabs__indicator { transition: none; }
+}

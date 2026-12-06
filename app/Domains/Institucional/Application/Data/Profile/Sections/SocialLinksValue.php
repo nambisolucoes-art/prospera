@@ -8,26 +8,21 @@ use App\Domains\Institucional\Domain\Contracts\SectionValue;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
-/** Redes sociais: no máximo um link por rede, sempre HTTPS e só no domínio da própria rede. */
+/** Redes sociais: links HTTPS com domínio conferido nas redes do catálogo. */
 final readonly class SocialLinksValue implements SectionValue
 {
-    /** @param list<array{network: string, url: string}> $items */
+    /** @param list<array{network: string, url: string, name?: string}> $items */
     public function __construct(public array $items) {}
 
     public static function fromInput(array $input, array $current): static
     {
         $items = array_key_exists('items', $input) ? $input['items'] : ($current['items'] ?? []);
-        $items = array_values(array_filter(is_array($items) ? $items : [], fn (mixed $item) => is_array($item)
-            && trim((string) ($item['url'] ?? '')) !== ''));
-
         $networks = config('institutional.social_networks');
-
-        $validated = Validator::validate(['items' => array_map(fn (array $item) => [
-            'network' => (string) ($item['network'] ?? ''),
-            'url' => trim((string) $item['url']),
-        ], $items)], [
-            'items' => ['array', 'max:'.count($networks)],
-            'items.*.network' => ['required', 'string', 'in:'.implode(',', array_keys($networks))],
+        $validated = Validator::validate(['items' => $items ?: []], [
+            'items' => ['array', 'max:20'],
+            'items.*' => ['array:network,url,name'],
+            'items.*.network' => ['required', 'string', 'in:other,'.implode(',', array_keys($networks))],
+            'items.*.name' => ['required_if:items.*.network,other', 'string', 'max:80'],
             'items.*.url' => ['required', 'string', 'max:255', 'url:https'],
         ], [
             'items.max' => 'Há mais redes do que o permitido.',
@@ -39,9 +34,12 @@ final readonly class SocialLinksValue implements SectionValue
         ]);
 
         $errors = [];
-        $seen = [];
 
         foreach ($validated['items'] as $index => $item) {
+            if ($item['network'] === 'other') {
+                continue;
+            }
+
             $host = strtolower((string) parse_url($item['url'], PHP_URL_HOST));
             $host = preg_replace('/^www\./', '', $host) ?? $host;
 
@@ -54,11 +52,6 @@ final readonly class SocialLinksValue implements SectionValue
                 $errors["value.items.$index.url"] = 'O link deve ser do domínio da rede escolhida.';
             }
 
-            if (in_array($item['network'], $seen, true)) {
-                $errors["value.items.$index.network"] = 'Cada rede só pode aparecer uma vez.';
-            }
-
-            $seen[] = $item['network'];
         }
 
         if ($errors !== []) {

@@ -1,5 +1,6 @@
 import Button from '@/components/Button/Button';
-import CompactButton from '@/components/CompactButton/CompactButton';
+import { BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
+import InstitutionalDirectoryTable from './InstitutionalDirectoryTable';
 import { useState } from 'react';
 import CardBox from '@/components/CardBox/CardBox';
 import Label from '@/components/Label/Label';
@@ -10,7 +11,12 @@ import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import InstitutionalHoursPanel from './InstitutionalHoursPanel';
 import InstitutionalPublishModal from './InstitutionalPublishModal';
-import InstitutionalSectionModal from './InstitutionalSectionModal';
+import Tabs from '@/components/Tabs/Tabs';
+import { useContextUrl } from '@/hooks/useContextUrl';
+import { organizationEntryHref } from './organizationNavigation';
+import OrganizationProfileNav from './OrganizationProfileNav';
+import { mediaBase } from './Media.types';
+import { InstitutionalSectionEditor } from './InstitutionalSectionEditor';
 import InstitutionalSectionSummary from './InstitutionalSectionSummary';
 import {
   originText, ownerBase, type HoursOverview, type ProfileFont, type ProfileNetwork, type ProfileOwner, type ProfileSection,
@@ -22,10 +28,12 @@ import './Institutional.css';
 type Unit = { code: string; name: string; active: boolean; primary: boolean };
 
 // Perfil institucional de uma empresa ou de um estabelecimento (S06): valor efetivo, origem, rascunho e publicação.
-export default function InstitutionalProfile({ owner, canUpdate, canPublish, sections, hours, fonts, networks, units }: {
+export default function InstitutionalProfile({ owner, canUpdate, canPublish, canListMedia, canEditRecord, sections, hours, fonts, networks, units }: {
   owner: ProfileOwner;
   canUpdate: boolean;
   canPublish: boolean;
+  canListMedia: boolean;
+  canEditRecord: boolean;
   sections: ProfileSection[];
   hours: HoursOverview;
   fonts: ProfileFont[];
@@ -33,19 +41,14 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, sec
   units: Unit[];
 }) {
   const { auth } = useApiPage<SessionProps>().props;
+  const contextUrl = useContextUrl();
   const writable = auth.inspection_mode !== 'read-only' && owner.active;
-  const [editing, setEditing] = useState<ProfileSection>();
   const [publishing, setPublishing] = useState(false);
   const form = useApiForm({});
   const establishment = owner.type === 'establishment';
   const pending = sections.filter((section) => section.pending && section.available);
   const base = ownerBase(owner);
-
-  const changeMode = (section: ProfileSection, mode: 'inherit' | 'disabled') => {
-    const body = new FormData();
-    body.set('mode', mode);
-    void form.submit('patch', `${base}/secoes/${section.key}`, { preserveScroll: true }, body);
-  };
+  const recordHref = `@/${establishment ? 'estabelecimentos' : 'empresas'}/${owner.id}/editar?origem=organizacao`;
 
   const changeAddress = (show: boolean) => {
     const body = new FormData();
@@ -53,11 +56,41 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, sec
     void form.submit('patch', `${base}/endereco-publico`, { preserveScroll: true }, body);
   };
 
+  const draft = (key: string) => sections.find(section => section.key === key)?.draft.value;
+  const logoId = draft('logo')?.media_id;
+  const about = draft('about');
+  const palette = draft('palette');
+  const typography = draft('typography');
+  const fontName = (key: unknown) => fonts.find(font => font.key === key)?.label;
+  const renderSections = (items: ProfileSection[]) => (
+    <CardBox>
+      <div className="business-form business-form--wide-labels" data-tour="institutional-sections">
+        {items.map(section => (
+          <BusinessFormSection key={section.key} title={section.label} as="section">
+            <div data-section={section.key}>
+              {establishment && <p className="institutional__origin" data-tour="institutional-origin">{originText(section, owner)}</p>}
+              {section.pending && <Label variant="info">Rascunho não publicado</Label>}
+              {section.key === 'contacts' || section.key === 'social_links' ? (
+                <InstitutionalDirectoryTable owner={owner} section={section} networks={networks} writable={writable && canUpdate} />
+              ) : writable && canUpdate ? (
+                <InstitutionalSectionEditor key={JSON.stringify(section.draft)} owner={owner} section={section} fonts={fonts} />
+              ) : <InstitutionalSectionSummary sectionKey={section.key} resolved={section.draft} fonts={fonts} networks={networks} />}
+            </div>
+          </BusinessFormSection>
+        ))}
+      </div>
+    </CardBox>
+  );
+
   return (
     <SaasLayout
       tenant
       title="Perfil institucional"
-      breadcrumb={[{ label: 'Institucional' }, { label: 'Perfil institucional', href: '@/institucional' }, { label: owner.name }]}
+      breadcrumb={[
+        { label: 'Organização', href: organizationEntryHref(auth.permissions) },
+        { label: owner.name, href: canEditRecord ? recordHref : undefined },
+        { label: 'Perfil institucional' },
+      ]}
       actions={writable && canPublish && (
         <span data-tour="institutional-publish">
           <Button tone="primary" labelIconClass="fa fa-cloud-upload" aria-haspopup="dialog" disabled={pending.length === 0}
@@ -67,76 +100,50 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, sec
         </span>
       )}
     >
-      <CardBox>
-        <div className="institutional__owner">
-          <div>
-            <h2 className="institutional__owner-name">{owner.name}</h2>
-            <p className="institutional__note">
-              {establishment ? `Estabelecimento de ${owner.company_name}` : 'Empresa'}
-              {!owner.active && ' (inativo)'}
-            </p>
-          </div>
-          <Label variant={establishment ? 'info' : 'primary'}>{establishment ? 'Estabelecimento' : 'Empresa'}</Label>
-        </div>
-        <p className="institutional__note">
-          {establishment
-            ? 'Cada seção pode herdar da empresa, ser personalizada aqui ou, quando permitido, desativada. A empresa define o padrão.'
-            : 'A empresa define o padrão institucional. Os estabelecimentos herdam, personalizam ou desativam cada seção.'}
-        </p>
-      </CardBox>
-
+      {(canEditRecord || canListMedia) && (
+        <OrganizationProfileNav active="profile" record={canEditRecord ? recordHref : undefined} photos={canListMedia ? mediaBase(owner) : undefined}
+          profile={base} />
+      )}
       {form.errors._form && <p className="formField__error" role="alert">{form.errors._form}</p>}
 
-      <div data-tour="institutional-sections">
-        {sections.map((section) => (
-          <CardBox key={section.key}>
-            <section className="institutional__section" data-section={section.key} aria-labelledby={`section-${section.key}`}>
-              <header className="institutional__section-header">
-                <h3 id={`section-${section.key}`} className="institutional__section-title">
-                  {section.label}{' '}
-                  <InfoTooltip label={section.label.toLowerCase()} text={section.kind === 'operational'
-                    ? 'Seção operacional: a alteração vale ao salvar e aparece nos sites publicados.'
-                    : 'Seção editorial: a edição é rascunho e só aparece no público depois de publicada.'} />
-                </h3>
-                <div className="institutional__badges">
-                  <Label variant={section.kind === 'operational' ? 'warning' : 'default'}>
-                    {section.kind === 'operational' ? 'Operacional' : 'Editorial'}
-                  </Label>
-                  {section.pending && <Label variant="info">Rascunho não publicado</Label>}
-                  {section.available && !section.pending && section.kind === 'editorial' && section.published.mode !== 'default'
-                    && section.published.source !== 'platform' && <Label variant="success">Publicado</Label>}
-                </div>
-              </header>
-
-              {!section.available ? (
-                <p className="institutional__empty">{section.unavailable_reason}</p>
-              ) : (
-                <>
-                  <p className="institutional__origin" data-tour="institutional-origin">{originText(section, owner)}</p>
-                  <InstitutionalSectionSummary sectionKey={section.key} resolved={section.draft} fonts={fonts} networks={networks} />
-                  {writable && canUpdate && (
-                    <div className="institutional__actions">
-                      <CompactButton icon="fa-pencil" aria-haspopup="dialog" aria-label={`Editar ${section.label.toLowerCase()}`} onClick={() => setEditing(section)}>Editar</CompactButton>
-                      {establishment && section.draft.mode === 'override' && !section.establishment_only && (
-                        <CompactButton icon="fa-undo" disabled={form.processing} aria-label={`Voltar a herdar ${section.label.toLowerCase()}`} onClick={() => changeMode(section, 'inherit')}>Voltar a herdar</CompactButton>
-                      )}
-                      {establishment && section.can_disable && section.draft.mode !== 'disabled' && (
-                        <CompactButton icon="fa-ban" disabled={form.processing} aria-label={`Desativar ${section.label.toLowerCase()}`} onClick={() => changeMode(section, 'disabled')}>Desativar</CompactButton>
-                      )}
-                      {establishment && section.draft.mode === 'disabled' && (
-                        <CompactButton icon="fa-check" disabled={form.processing} aria-label={`Reativar ${section.label.toLowerCase()}`} onClick={() => changeMode(section, 'inherit')}>Reativar herdando</CompactButton>
-                      )}
-                    </div>
-                  )}
-                </>
+      <div data-tour="profile-tabs">
+      <Tabs items={[
+        { id: 'institutional', label: 'Perfil institucional', accessibleLabel: 'Perfil institucional', icon: 'fa fa-building', content: renderSections(sections.filter(section =>
+          ['about', 'contacts', 'social_links'].includes(section.key))) },
+        { id: 'site', label: 'Site', accessibleLabel: 'Site', icon: 'fa fa-globe', content: <>
+          {renderSections(sections.filter(section => ['palette', 'typography', 'seo_defaults'].includes(section.key)))}
+          <CardBox><h3>Prévia do rascunho</h3>
+            <article style={{ backgroundColor: String(palette?.background ?? 'white'), color: String(palette?.text ?? 'inherit'),
+              padding: '1rem', borderTop: `4px solid ${String(palette?.primary ?? 'currentColor')}`,
+              fontFamily: fontName(typography?.body) }}>
+              {typeof logoId === 'number' && canListMedia && (
+                <img width={120} style={{ maxWidth: '100%', height: 'auto' }}
+                  src={contextUrl(`${mediaBase(owner)}/${logoId}/variantes/w160`)} alt={`Logotipo de ${owner.name}`} />
               )}
-            </section>
+              <h2 style={{ fontFamily: fontName(typography?.heading) }}>{String(about?.title || owner.name)}</h2>
+              {typeof about?.description_html === 'string'
+                ? <div dangerouslySetInnerHTML={{ __html: about.description_html }} />
+                : <p>{String(about?.description ?? '')}</p>}
+              {typeof about?.mission === 'string' && about.mission && <section>
+                <h3 style={{ fontFamily: fontName(typography?.heading) }}>Missão</h3>
+                <p>{about.mission}</p>
+              </section>}
+              {(['values', 'differentials'] as const).map(key => {
+                const entries = about?.[key];
+                return Array.isArray(entries) && entries.length > 0 && <section key={key}>
+                  <h3 style={{ fontFamily: fontName(typography?.heading) }}>{key === 'values' ? 'Valores' : 'Diferenciais'}</h3>
+                  <ul>{entries.map((item, index) => <li key={index}>{String(item)}</li>)}</ul>
+                </section>;
+              })}
+            </article>
           </CardBox>
-        ))}
+        </> },
+        { id: 'hours', label: 'Horários', accessibleLabel: 'Horários', icon: 'fa fa-clock-o', content: <>
+          {renderSections(sections.filter(section => section.key === 'hours_weekly'))}
+          <InstitutionalHoursPanel owner={owner} hours={hours} writable={writable && canUpdate} units={units} />
+        </> },
+      ]} />
       </div>
-
-      <InstitutionalHoursPanel owner={owner} hours={hours} writable={writable && canUpdate} units={units} />
-
       {establishment && (
         <CardBox>
           <section className="institutional__section" data-tour="institutional-address" aria-labelledby="section-address">
@@ -179,8 +186,6 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, sec
         </CardBox>
       )}
 
-      {editing && <InstitutionalSectionModal owner={owner} section={editing} fonts={fonts} networks={networks}
-        onClose={() => setEditing(undefined)} />}
       {publishing && <InstitutionalPublishModal owner={owner} sections={sections} onClose={() => setPublishing(false)} />}
     </SaasLayout>
   );

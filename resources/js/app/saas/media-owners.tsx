@@ -15,7 +15,7 @@ type Owner = {
 // Entrada da biblioteca de mídia: as empresas e os estabelecimentos que o acesso alcança, sem escolha prévia.
 export default function MediaOwners({ owners }: { owners: Owner[] }) {
   return (
-    <SaasLayout tenant title="Mídia" breadcrumb={[{ label: 'Institucional' }, { label: 'Mídia' }]}>
+    <SaasLayout tenant title="Fotos" breadcrumb={[{ label: 'Organização' }, { label: 'Fotos' }]}>
       <div data-tour="media-owners">
         {owners.length === 0 && (
           <CardBox><p className="institutional__empty">Nenhuma empresa ou estabelecimento que o seu acesso alcance.</p></CardBox>

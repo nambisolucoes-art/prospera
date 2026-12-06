@@ -1,12 +1,12 @@
 import { useId, useState } from 'react';
-import BusinessForm, { BusinessFormActions, BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
+import BusinessForm, { BusinessFormActions } from '@/components/BusinessForm/BusinessForm';
 import { ColorField, Field, Select } from '@/components/BusinessForm/BusinessFormFields';
 import FormField from '@/components/FormField/FormField';
 import FormHelp from '@/components/FormHelp/FormHelp';
-import Modal from '@/components/Modal/Modal';
+import SummernoteEditor from '@/components/SummernoteEditor/SummernoteEditor';
 import TextArea from '@/components/TextArea/TextArea';
 import InstitutionalHoursFields from './InstitutionalHoursFields';
-import type { HoursValue, ProfileFont, ProfileNetwork, ProfileOwner, ProfileSection } from './InstitutionalProfile.types';
+import type { HoursValue, ProfileFont, ProfileOwner, ProfileSection } from './InstitutionalProfile.types';
 import { ownerBase } from './InstitutionalProfile.types';
 import './Institutional.css';
 
@@ -48,8 +48,19 @@ function TextAreaField({ label, name, initial, errors, rows = 3, maxLength }: {
   );
 }
 
-function Fields({ section, value, errors, fonts, networks }: {
-  section: ProfileSection; value: Value; errors: Errors; fonts: ProfileFont[]; networks: ProfileNetwork[];
+function DescriptionField({ value, error }: { value: Value; error?: string }) {
+  const initial = typeof value.description_html === 'string' ? value.description_html :
+    str(value.description).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  const [html, setHtml] = useState(initial);
+  const id = useId();
+  return <FormField id={id} passiveLabel label="Descrição" error={error} layout="horizontal">
+    <SummernoteEditor defaultValue={initial} label="Descrição" height={150} basicFormatting onChange={setHtml} />
+    <input type="hidden" name="value[description_html]" value={html} />
+  </FormField>;
+}
+
+function Fields({ section, value, errors, fonts }: {
+  section: ProfileSection; value: Value; errors: Errors; fonts: ProfileFont[];
 }) {
   switch (section.key) {
     case 'palette': {
@@ -79,43 +90,13 @@ function Fields({ section, value, errors, fonts, networks }: {
       return (
         <>
           <Field label="Título" name="value[title]" defaultValue={str(value.title)} maxLength={100} error={errors['value.title']} />
-          <TextAreaField label="Descrição" name="description" initial={str(value.description)} errors={errors} rows={5} maxLength={2000} />
+          <DescriptionField value={value} error={errors['value.description_html'] ?? errors['value.description']} />
           <TextAreaField label="Missão" name="mission" initial={str(value.mission)} errors={errors} maxLength={500} />
           <LinesField label="Valores" name="values" initial={lines(value.values)} errors={errors} info="Um por linha, até 8." maxLength={120} />
           <LinesField label="Diferenciais" name="differentials" initial={lines(value.differentials)} errors={errors}
             info="Um por linha, até 8." maxLength={120} />
-          <FormHelp className="business-form__control-start">Texto simples: tags e HTML são removidos ao salvar.</FormHelp>
         </>
       );
-    case 'contacts':
-      return (
-        <>
-          <FormHelp className="business-form__control-start">
-            Contatos para divulgação, digitados aqui. Eles nunca vêm do cadastro de Pessoas, do colaborador nem dos
-            contatos operacionais do estabelecimento. Deixar tudo vazio é uma escolha válida e não herda da empresa.
-          </FormHelp>
-          <LinesField label="Telefones" name="phones" initial={lines(value.phones)} errors={errors} info="Um por linha, com DDD." />
-          <LinesField label="WhatsApp" name="whatsapps" initial={lines(value.whatsapps)} errors={errors} info="Um por linha, com DDD." />
-          <LinesField label="E-mails" name="emails" initial={lines(value.emails)} errors={errors} info="Um por linha." />
-        </>
-      );
-    case 'social_links': {
-      const items = (Array.isArray(value.items) ? value.items : []) as { network: string; url: string }[];
-
-      return (
-        <>
-          <FormHelp className="business-form__control-start">O link deve começar com https:// e ser do domínio da própria rede.</FormHelp>
-          {networks.map((network, index) => (
-            <div key={network.key}>
-              <input type="hidden" name={`value[items][${index}][network]`} value={network.key} />
-              <Field label={network.label} name={`value[items][${index}][url]`} type="url" placeholder="https://"
-                defaultValue={items.find((item) => item.network === network.key)?.url ?? ''}
-                error={errors[`value.items.${index}.url`] ?? errors[`value.items.${index}.network`]} />
-            </div>
-          ))}
-        </>
-      );
-    }
     case 'hours_weekly':
       return <InstitutionalHoursFields value={value as unknown as HoursValue} errors={errors} />;
     case 'seo_defaults':
@@ -132,8 +113,8 @@ function Fields({ section, value, errors, fonts, networks }: {
 }
 
 // Edição de uma seção do perfil: modo (herdar, personalizar ou desativar) e, ao personalizar, o conteúdo.
-export default function InstitutionalSectionModal({ owner, section, fonts, networks, onClose }: {
-  owner: ProfileOwner; section: ProfileSection; fonts: ProfileFont[]; networks: ProfileNetwork[]; onClose: () => void;
+export function InstitutionalSectionEditor({ owner, section, fonts }: {
+  owner: ProfileOwner; section: ProfileSection; fonts: ProfileFont[];
 }) {
   const establishment = owner.type === 'establishment';
   const initialMode = section.draft.mode === 'inherit' || section.draft.mode === 'disabled' ? section.draft.mode : 'override';
@@ -147,12 +128,11 @@ export default function InstitutionalSectionModal({ owner, section, fonts, netwo
   ];
 
   return (
-    <Modal open bootstrap manageFocus size="large" title={`Editar ${section.label.toLowerCase()}`} onClose={onClose}>
       <BusinessForm className="business-form--wide-labels" action={`${ownerBase(owner)}/secoes/${section.key}`} method="patch"
-        options={{ preserveScroll: true }} onSuccess={onClose}>
+        options={{ preserveScroll: true }}>
         {({ errors, processing }) => (
           <>
-            <BusinessFormSection title={section.label}>
+            <div className="business-form__section-body">
               <p className="institutional__note">
                 {section.kind === 'operational'
                   ? 'Esta alteração vale ao salvar e já aparece nos sites publicados.'
@@ -164,7 +144,7 @@ export default function InstitutionalSectionModal({ owner, section, fonts, netwo
               ) : <input type="hidden" name="mode" value="override" />}
               {errors.section && <p className="formField__error" role="alert">{errors.section}</p>}
               {mode === 'override' && (
-                <Fields section={section} value={start} errors={errors} fonts={fonts} networks={networks} />
+                <Fields section={section} value={start} errors={errors} fonts={fonts} />
               )}
               {mode === 'inherit' && (
                 <FormHelp className="business-form__control-start">
@@ -175,11 +155,10 @@ export default function InstitutionalSectionModal({ owner, section, fonts, netwo
               {mode === 'disabled' && (
                 <FormHelp className="business-form__control-start">A seção não aparece neste estabelecimento.</FormHelp>
               )}
-            </BusinessFormSection>
-            <BusinessFormActions inline processing={processing} onCancel={onClose} />
+            </div>
+            <BusinessFormActions inline processing={processing} />
           </>
         )}
       </BusinessForm>
-    </Modal>
   );
 }

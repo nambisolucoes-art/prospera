@@ -55,6 +55,10 @@ final class CompanyController
         }
 
         return ApiPage::respond([
+            'canViewPhotos' => $company !== null
+                && $request->user()->can('account.media.list', AccessNode::company($accountId, $company->id)),
+            'canViewProfile' => $company !== null
+                && $request->user()->can('account.institutional.view', AccessNode::company($accountId, $company->id)),
             'company' => $company === null ? null : [
                 ...$this->summary($company),
                 'tax_regime' => $company->tax_regime,

@@ -5,7 +5,7 @@ import { trackSummernoteDocumentEvents } from './SummernoteEditor.events';
 import { completeSummernoteLocale } from './SummernoteEditor.locale';
 import type { SummernoteCollection, SummernoteEditorProps, SummernoteRuntime } from './SummernoteEditor.types';
 
-export function useSummernote(host: RefObject<HTMLDivElement | null>, { defaultValue = '', mode = 'standard', height = 350, label = 'Editor de texto', onChange }: SummernoteEditorProps): void {
+export function useSummernote(host: RefObject<HTMLDivElement | null>, { defaultValue = '', mode = 'standard', basicFormatting = false, height = 350, label = 'Editor de texto', onChange }: SummernoteEditorProps): void {
   const initialValue = useRef(defaultValue);
   const callback = useRef(onChange);
   callback.current = onChange;
@@ -34,7 +34,7 @@ export function useSummernote(host: RefObject<HTMLDivElement | null>, { defaultV
       document.body.append(overlay);
       const oldAirNodes = new Set(Array.from(document.querySelectorAll('body > .note-air-layout')));
       editor = runtime(holder);
-      cleanupDocumentEvents = trackSummernoteDocumentEvents(runtime, () => editor!.summernote({ lang: 'pt-BR', height: mode === 'standard' ? height : undefined, airMode: mode === 'inline', focus: false, onChange: (html: string): void => callback.current?.(html) }));
+      cleanupDocumentEvents = trackSummernoteDocumentEvents(runtime, () => editor!.summernote({ lang: 'pt-BR', ...(basicFormatting ? { toolbar: [['style', ['bold', 'italic', 'underline']], ['para', ['ul', 'ol']]], disableDragAndDrop: true } : {}), height: mode === 'standard' ? height : undefined, airMode: mode === 'inline', focus: false, onChange: (html: string): void => callback.current?.(html) }));
       document.querySelectorAll('body > .note-air-layout').forEach(node => { if (!oldAirNodes.has(node)) overlay!.append(node); });
       const containers = [root, overlay];
       for (const container of containers) {
@@ -80,5 +80,5 @@ export function useSummernote(host: RefObject<HTMLDivElement | null>, { defaultV
       holder?.remove();
       overlay?.remove();
     };
-  }, [host, mode, height, label]);
+  }, [host, mode, height, label, basicFormatting]);
 }

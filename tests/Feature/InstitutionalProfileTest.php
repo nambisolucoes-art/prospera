@@ -305,6 +305,19 @@ class InstitutionalProfileTest extends TestCase
         $this->assertSame(0, ProfileSection::count());
     }
 
+    public function test_formatted_description_preserves_basic_markup_and_discards_attributes(): void
+    {
+        $this->saveCompany('about', [
+            'description_html' => '<p class="test"><strong>Sobre</strong> a empresa</p>',
+        ]);
+
+        $value = ProfileSection::sole()->value;
+        $this->assertSame('<p><strong>Sobre</strong> a empresa</p>', $value['description_html']);
+        $this->assertSame('Sobre a empresa', $value['description']);
+        $this->saveCompany('about', ['description_html' => '']);
+        $this->assertNull(ProfileSection::sole()->value['description']);
+    }
+
     public function test_text_is_plain_and_fields_missing_from_a_patch_are_kept(): void
     {
         $this->saveCompany('about', [
@@ -365,6 +378,26 @@ class InstitutionalProfileTest extends TestCase
         $this->assertSame('establishment', $b->source);
     }
 
+    public function test_public_contacts_have_sectors_and_social_accounts_can_repeat(): void
+    {
+        $this->saveCompany('contacts', ['entries' => [
+            ['type' => 'emails', 'value' => 'Vendas@Empresa.test', 'sector' => 'Comercial'],
+        ]]);
+        $contacts = $this->getJson($this->companyUrl())->json('sections');
+        $value = collect($contacts)->firstWhere('key', 'contacts')['draft']['value'];
+        $this->assertSame(['vendas@empresa.test'], $value['emails']);
+        $this->assertSame(['Comercial'], $value['sectors']['emails']);
+
+        $items = [
+            ['network' => 'instagram', 'url' => 'https://instagram.com/loja'],
+            ['network' => 'instagram', 'url' => 'https://instagram.com/vendas'],
+            ['network' => 'other', 'name' => 'Rede local', 'url' => 'https://social.example/empresa'],
+        ];
+        $this->saveCompany('social_links', ['items' => $items]);
+        $sections = $this->getJson($this->companyUrl())->json('sections');
+        $this->assertCount(3, collect($sections)->firstWhere('key', 'social_links')['draft']['value']['items']);
+    }
+
     public function test_sections_that_depend_on_future_steps_are_declared_but_unavailable(): void
     {
         foreach (['logo', 'banners', 'gallery', 'team_display'] as $section) {
@@ -378,7 +411,7 @@ class InstitutionalProfileTest extends TestCase
         $keys = collect($page->json('sections'))->pluck('key')->all();
         $this->assertContains('logo', $keys);
         $this->assertNotContains('gallery', $keys);
-        $this->assertFalse(collect($page->json('sections'))->firstWhere('key', 'logo')['available']);
+        $this->assertTrue(collect($page->json('sections'))->firstWhere('key', 'logo')['available']);
 
         $unit = collect($this->getJson($this->unitUrl($this->guanambi))->assertOk()->json('sections'));
         $this->assertContains('gallery', $unit->pluck('key')->all());
@@ -689,6 +722,8 @@ class InstitutionalProfileTest extends TestCase
             'app/Domains/Institucional/Application/Context/ProfileResolver.php',
             'app/Domains/Institucional/Domain/Models/ProfileSection.php',
             'app/Domains/Institucional/Application/Actions/Profile/',
+            // Verifica referências em rascunho e publicação sob a trava de exclusão da mídia.
+            'app/Domains/Institucional/Application/Queries/Profile/ProfileLogoUsage.php',
             'app/Domains/Institucional/Application/Queries/Profile/ProfileImpactQuery.php',
             'app/Domains/Institucional/Application/Queries/Profile/FindProfileSectionQuery.php',
             'app/Domains/Colaboradores/Application/Queries/Violations/ListInstitutionalViolationsQuery.php',

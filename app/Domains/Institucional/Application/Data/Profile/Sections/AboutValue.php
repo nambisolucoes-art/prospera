@@ -7,7 +7,7 @@ namespace App\Domains\Institucional\Application\Data\Profile\Sections;
 use App\Domains\Institucional\Domain\Contracts\SectionValue;
 use Illuminate\Support\Facades\Validator;
 
-/** Apresentação institucional em texto simples. Tags e HTML são removidos: o conteúdo nunca é executável. */
+/** Apresentação institucional com descrição formatada e equivalente em texto simples. */
 final readonly class AboutValue implements SectionValue
 {
     /**
@@ -20,14 +20,28 @@ final readonly class AboutValue implements SectionValue
         public ?string $mission,
         public array $values,
         public array $differentials,
+        public ?string $descriptionHtml = null,
     ) {}
 
     public static function fromInput(array $input, array $current): static
     {
         $merged = array_replace(self::empty()->toArray(), $current, array_intersect_key($input, self::empty()->toArray()));
 
+        $html = $current['description_html'] ?? null;
+        if (array_key_exists('description_html', $input)) {
+            $html = FormattedDescription::clean($input['description_html']);
+        } elseif (array_key_exists('description', $input)) {
+            $html = null;
+        }
+
         foreach (['title', 'description', 'mission'] as $field) {
             $merged[$field] = self::plain($merged[$field] ?? null);
+        }
+
+        if (array_key_exists('description_html', $input)) {
+            $withBreaks = str_replace(['<br>', '</p>', '</div>', '</li>'], "\n", $html ?? '');
+            $text = trim(html_entity_decode(strip_tags($withBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $merged['description'] = $text === '' ? null : $text;
         }
 
         foreach (['values', 'differentials'] as $field) {
@@ -61,6 +75,7 @@ final readonly class AboutValue implements SectionValue
             $validated['mission'] ?? null,
             $validated['values'],
             $validated['differentials'],
+            $html,
         );
     }
 
@@ -82,6 +97,7 @@ final readonly class AboutValue implements SectionValue
             'mission' => $this->mission,
             'values' => $this->values,
             'differentials' => $this->differentials,
+            ...($this->descriptionHtml === null ? [] : ['description_html' => $this->descriptionHtml]),
         ];
     }
 

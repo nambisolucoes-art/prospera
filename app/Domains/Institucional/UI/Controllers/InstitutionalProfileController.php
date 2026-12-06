@@ -98,6 +98,10 @@ final class InstitutionalProfileController
         return ApiPage::respond([
             'owner' => $details,
             'canUpdate' => Gate::allows('account.institutional.update', $owner->node()),
+            'canListMedia' => Gate::allows('account.media.list', $owner->node()),
+            'canEditRecord' => $owner->isEstablishment()
+                ? Gate::allows('account.establishments.update', $owner->node())
+                : Gate::allows('account.companies.update', $owner->node()),
             'canPublish' => Gate::allows('account.institutional.publish', $owner->node()),
             'sections' => $sections,
             'hours' => $hoursOverview->execute(

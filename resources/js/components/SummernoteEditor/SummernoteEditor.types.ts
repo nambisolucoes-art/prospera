@@ -5,6 +5,7 @@ export interface SummernoteEditorProps {
   defaultValue?: string;
   mode?: 'standard' | 'inline';
   height?: number;
+  basicFormatting?: boolean;
   label?: string;
   onChange?: (html: string) => void;
   className?: string;

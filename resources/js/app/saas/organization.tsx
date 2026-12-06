@@ -101,7 +101,9 @@ export default function Organization({
   );
 
   return (
-    <SaasLayout tenant title="Organização">
+    <SaasLayout tenant title="Organização" actions={can('account.institutional.view') && (
+      <Button tone="white" href="@/institucional">Perfis institucionais</Button>
+    )}>
       <CardBox className="organization-tree">
         <NestableRow className={joinClassNames('organization-tree__row', level === 'conta' && 'organization-tree__row--selected')}
           data-tour="organization-account">

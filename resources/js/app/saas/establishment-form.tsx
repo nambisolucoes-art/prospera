@@ -12,8 +12,9 @@ import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import { AddressFields, LookupButton } from './ClientFormFields';
 import ContactFields from './ContactFields';
+import OrganizationProfileNav from './OrganizationProfileNav';
 import SaasLayout from './SaasLayout';
-import { organizationFormNavigation } from './organizationNavigation';
+import { organizationEntryHref, organizationFormNavigation } from './organizationNavigation';
 import PromoteEstablishmentModal from './PromoteEstablishmentModal';
 import {
   companyName,
@@ -25,10 +26,14 @@ import { useCnpjLookup } from './useCnpjLookup';
 
 export default function EstablishmentForm({
   establishment,
+  canViewProfile,
+  canViewPhotos,
   companies,
   selectedCompany,
   headquarters = [],
 }: {
+  canViewProfile: boolean;
+  canViewPhotos: boolean;
   establishment: EstablishmentDetails | null;
   companies: CompanyLabel[];
   selectedCompany: number | null;
@@ -71,9 +76,13 @@ export default function EstablishmentForm({
     <SaasLayout
       tenant
       title={establishment ? 'Editar estabelecimento' : 'Cadastrar estabelecimento'}
-      breadcrumb={[
+      breadcrumb={establishment ? [
+        { label: 'Organização', href: organizationEntryHref(auth.permissions) },
+        { label: establishment.trade_name || establishment.name },
+        { label: 'Cadastro' },
+      ] : [
         { label: navigation.back ? 'Organização' : 'Estabelecimentos', href: listHref },
-        { label: establishment ? 'Editar' : 'Cadastrar' },
+        { label: 'Cadastrar' },
       ]}
       actions={mayPromote && (
         <Button tone="primary" leftIconClass="fa fa-flag" aria-haspopup="dialog"
@@ -82,6 +91,11 @@ export default function EstablishmentForm({
         </Button>
       )}
     >
+      {establishment && (canViewProfile || canViewPhotos) && (
+        <OrganizationProfileNav active="record" record={url}
+          profile={canViewProfile ? `@/estabelecimento/${establishment.code}/institucional` : undefined}
+          photos={canViewPhotos ? `@/estabelecimento/${establishment.code}/midia` : undefined} />
+      )}
       <CardBox>
         <BusinessForm
           className="business-form--wide-labels"

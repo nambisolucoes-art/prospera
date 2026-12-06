@@ -20,6 +20,7 @@ export type ProfileSection = {
 };
 
 export type ProfileOwner = {
+  id: number;
   type: 'company' | 'establishment';
   code: string;
   name: string;
@@ -35,7 +36,7 @@ export type ProfileNetwork = { key: string; label: string };
 export type ProfileImpact = { changed: string[]; inheriting: number; overriding: number };
 
 // Base das rotas do dono, relativa à conta: `@/empresa/{codigo}` ou `@/estabelecimento/{codigo}`.
-export function ownerBase(owner: ProfileOwner) {
+export function ownerBase(owner: Pick<ProfileOwner, 'type' | 'code'>) {
   return `@/${owner.type === 'company' ? 'empresa' : 'estabelecimento'}/${owner.code}/institucional`;
 }
 

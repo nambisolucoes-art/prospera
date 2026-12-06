@@ -7,6 +7,7 @@ namespace App\Domains\Institucional\Domain\Enums;
 use App\Domains\Institucional\Application\Data\Profile\Sections\AboutValue;
 use App\Domains\Institucional\Application\Data\Profile\Sections\ContactsValue;
 use App\Domains\Institucional\Application\Data\Profile\Sections\HoursWeeklyValue;
+use App\Domains\Institucional\Application\Data\Profile\Sections\LogoValue;
 use App\Domains\Institucional\Application\Data\Profile\Sections\PaletteValue;
 use App\Domains\Institucional\Application\Data\Profile\Sections\SeoDefaultsValue;
 use App\Domains\Institucional\Application\Data\Profile\Sections\SocialLinksValue;
@@ -68,13 +69,13 @@ enum ProfileSectionType: string
 
     public function isAvailable(): bool
     {
-        return ! in_array($this, [self::Logo, self::Banners, self::Gallery, self::TeamDisplay], true);
+        return ! in_array($this, [self::Banners, self::Gallery, self::TeamDisplay], true);
     }
 
     public function unavailableReason(): ?string
     {
         return match ($this) {
-            self::Logo, self::Banners, self::Gallery => 'Disponível com a biblioteca de mídia (S08).',
+            self::Banners, self::Gallery => 'Disponível com a biblioteca de mídia (S08).',
             self::TeamDisplay => 'Disponível com o perfil público dos colaboradores (S09).',
             default => null,
         };
@@ -84,6 +85,7 @@ enum ProfileSectionType: string
     public function valueClass(): ?string
     {
         return match ($this) {
+            self::Logo => LogoValue::class,
             self::Palette => PaletteValue::class,
             self::Typography => TypographyValue::class,
             self::About => AboutValue::class,
