@@ -78,6 +78,9 @@ final class HelpCatalog
             // Quem tem algum cargo em uma unidade navega por contexto, mesmo sem cadastrar estabelecimentos.
             'estabelecimento-atual' => ! $user->is_saas_admin
                 && ! app(EffectivePermissions::class)->navigableNodes($user)->isEmpty(),
+            'classificacoes-financeiras' => ! $user->is_saas_admin && $can('account.financial-registry'),
+            'unidades-de-medida' => ! $user->is_saas_admin && $can('account.item-units'),
+            'itens' => ! $user->is_saas_admin && $can('account.items'),
             'clientes' => ! $user->is_saas_admin && $can('account.customers'),
             'fornecedores' => ! $user->is_saas_admin && $can('account.suppliers'),
             'etiquetas' => ! $user->is_saas_admin && $can('account.tags'),

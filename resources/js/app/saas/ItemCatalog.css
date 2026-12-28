@@ -1,0 +1,45 @@
+.items-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.items-allocation {
+  min-width: 0;
+}
+
+.items-allocation__table {
+  margin-block: 0.75rem;
+}
+
+.items-allocation__table .formField {
+  margin-block: 0;
+}
+
+@media (max-width: 560px) {
+  .items-allocation__table table,
+  .items-allocation__table tbody,
+  .items-allocation__table tr,
+  .items-allocation__table td {
+    display: block;
+    width: 100%;
+  }
+
+  .items-allocation__table thead {
+    display: none;
+  }
+
+  .items-allocation__table tr {
+    padding-block: 0.5rem;
+  }
+
+  .items-allocation__table td {
+    border: 0;
+  }
+}
+
+.items-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

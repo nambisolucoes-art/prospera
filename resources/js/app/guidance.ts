@@ -55,6 +55,28 @@ export function tourFor(
     help = 'acesso-contas';
     steps = [at('account-invitation', 'Conferir e aceitar',
       'Confira a conta, o cargo e a validade. Salvar confirma o aceite. O tutorial não aceita o convite.')];
+  } else if (/^\/conta\/estabelecimento\/[^/]+\/itens$/.test(path)) {
+    title = 'Itens';
+    help = 'itens';
+    steps = [
+      at('organization-switcher', 'Área de trabalho', 'Selecione as unidades das empresas que você deseja consultar.'),
+      at('items-company', 'Empresas do cadastro', 'Marque as empresas nas quais o item deve ficar disponível.'),
+      ...list('itens', 'items-search', 'items-table'),
+      at('items-editor', 'Cadastro do item', 'Confira a identidade compartilhada e os dados desta empresa.'),
+      at('items-revenue', 'Receita', 'Escolha o plano de receita e distribua o rateio quando necessário.'),
+      at('items-expense', 'Despesa', 'Preencha a configuração de despesa de forma independente.'),
+      at('items-stock', 'Estoque', 'Escolha os estabelecimentos habilitados para o item.'),
+      at('form-actions', 'Concluir o cadastro', 'Salve ou volte à lista com os filtros preservados.'),
+    ];
+  } else if (/^\/conta\/estabelecimento\/[^/]+\/(?:plano-de-contas|centros-de-custo)$/.test(path)) {
+    title = path.endsWith('/plano-de-contas') ? 'Plano de contas' : 'Centros de custo';
+    help = 'classificacoes-financeiras';
+    steps = [at('financial-registry-tree', 'Árvore da empresa',
+      'Expanda a empresa e os grupos sintéticos. Cadastros analíticos ficam disponíveis nos itens.')];
+  } else if (path === '/conta/unidades-de-medida') {
+    title = 'Unidades de medida';
+    help = 'unidades-de-medida';
+    steps = businessListTourSteps({ filters: 'Confira as unidades de medida da conta.' });
   } else if (path === '/user/confirm-password') {
     title = 'Confirmar acesso';
     help = 'seguranca';

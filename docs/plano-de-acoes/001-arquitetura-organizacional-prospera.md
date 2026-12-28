@@ -691,11 +691,14 @@ A política separa as operações abaixo:
 
 **Decisão de produto possível no futuro:** um modo "cadastro de pessoas restrito por empresa", em que a leitura do cadastro base exija relação com a empresa do leitor. Ele **não** faz parte deste plano. O modelo atual (agenda compartilhada) é a regra.
 
-### 10.3 Produtos (contrato futuro)
+### 10.3 Itens, produtos e estoque
+A listagem de Itens segue as empresas da Área de Trabalho. Plano de contas e Centros de custo têm árvores próprias de empresa. Seus registros analíticos são consumidos por Itens. Unidades de medida pertencem à conta.
 
-- O produto pertence à empresa (`company_id`). Empresas do mesmo tenant não compartilham produtos.
-- `product_establishment(product_id, establishment_id, active)` habilita o produto por unidade. Preço local, custo e saldo ficam em tabelas próprias por estabelecimento ou depósito.
-- Ver o cadastro exige a permissão de catálogo (`company`). Ver saldo, custo ou movimentação de uma unidade exige a permissão de estoque (`establishment`) **naquela** unidade.
+
+- A ficha de item pertence à conta. Descrição e unidade de medida compõem a identidade compartilhada.
+- Cada empresa adere explicitamente à ficha e mantém código interno, preços de referência, situação e parâmetros de uso. Planos e rateios de receita e despesa pertencem à empresa e são independentes.
+- A empresa habilita o item em seus estabelecimentos. Saldos e movimentações pertencerão ao estabelecimento ou depósito, com permissão de estoque no nó da operação.
+- A edição da identidade comum exige permissão na conta. Cadastro, leitura e alterações da adesão são autorizados na empresa. Alterações no cadastro valem para operações futuras.
 
 ### 10.4 Financeiro (contrato futuro)
 

@@ -12,6 +12,9 @@ use App\Domains\Colaboradores\UI\Controllers\JobTitleController;
 use App\Domains\Etiquetas\UI\Controllers\TagController;
 use App\Domains\Institucional\UI\Controllers\InstitutionalHoursController;
 use App\Domains\Institucional\UI\Controllers\InstitutionalProfileController;
+use App\Domains\Itens\UI\Controllers\FinancialRegistryController;
+use App\Domains\Itens\UI\Controllers\ItemController;
+use App\Domains\Itens\UI\Controllers\ItemUnitController;
 use App\Domains\Midia\UI\Controllers\MediaController;
 use App\Domains\Organizacao\Domain\ValueObjects\OrganizationCode;
 use App\Domains\Organizacao\UI\Controllers\CompanyController;
@@ -60,6 +63,13 @@ Route::middleware(['auth', 'verified', 'account'])
     ->group(function () {
         Route::get('/', [ClientController::class, 'accountDashboard'])
             ->name('dashboard');
+
+        Route::prefix('unidades-de-medida')->name('item-units.')->group(function () {
+            Route::get('/', [ItemUnitController::class, 'index'])->name('index');
+            Route::post('/', [ItemUnitController::class, 'store'])->name('store');
+            Route::patch('{id}', [ItemUnitController::class, 'update'])->whereNumber('id')->name('update');
+            Route::delete('{id}', [ItemUnitController::class, 'delete'])->whereNumber('id')->name('delete');
+        });
 
         Route::get('organizacao', OrganizationController::class)
             ->name('organization');
@@ -361,6 +371,13 @@ Route::middleware(['auth', 'verified', 'account'])
                     ->name('home');
 
                 // E07: relações comerciais das empresas das unidades da URL, sem repetir a empresa.
+                Route::get('itens', [ItemController::class, 'index'])->name('items.index');
+
+                foreach (['plano-de-contas' => 'plan', 'centros-de-custo' => 'center'] as $segment => $registry) {
+                    Route::get($segment, [FinancialRegistryController::class, 'index'])
+                        ->defaults('registry', $registry)->name('financial-registry.'.$registry);
+                }
+
                 Route::get('clientes', [CommercialRelationController::class, 'index'])
                     ->defaults('role', 'customer')
                     ->name('customers.index');
@@ -420,6 +437,32 @@ Route::middleware(['auth', 'verified', 'account'])
             ->middleware('organization:company')
             ->name('company.')
             ->group(function () {
+                foreach (['plano-de-contas' => 'plan', 'centros-de-custo' => 'center'] as $segment => $registry) {
+                    Route::prefix($segment)->name('financial-registry.'.$registry.'.')->group(function () use ($registry) {
+                        Route::get('/', [FinancialRegistryController::class, 'branch'])
+                            ->defaults('registry', $registry)->name('branch');
+                        Route::post('/', [FinancialRegistryController::class, 'store'])
+                            ->defaults('registry', $registry)->name('store');
+                        Route::patch('{id}', [FinancialRegistryController::class, 'update'])
+                            ->whereNumber('id')->defaults('registry', $registry)->name('update');
+                        Route::delete('{id}', [FinancialRegistryController::class, 'delete'])
+                            ->whereNumber('id')->defaults('registry', $registry)->name('delete');
+                    });
+                }
+
+                Route::prefix('itens')->name('items.')->group(function () {
+                    Route::get('/', [ItemController::class, 'index'])->name('index');
+                    Route::get('cadastro', [ItemController::class, 'create'])->name('create');
+                    Route::get('buscar-compartilhados', [ItemController::class, 'search'])->name('search');
+                    Route::post('/', [ItemController::class, 'store'])->name('store');
+                    Route::get('{id}/visualizar', [ItemController::class, 'show'])->whereNumber('id')->name('view');
+                    Route::get('{id}/editar', [ItemController::class, 'edit'])->whereNumber('id')->name('edit');
+                    Route::patch('{id}', [ItemController::class, 'update'])->whereNumber('id')->name('update');
+                    Route::patch('{id}/ativar', [ItemController::class, 'activate'])->whereNumber('id')->name('activate');
+                    Route::patch('{id}/inativar', [ItemController::class, 'deactivate'])
+                        ->whereNumber('id')->name('deactivate');
+                });
+
                 foreach (['clientes' => 'customer', 'fornecedores' => 'supplier'] as $segment => $role) {
                     $name = $role === 'customer' ? 'customers.' : 'suppliers.';
 

@@ -55,6 +55,10 @@ function sectionFor(path: string, tenant: boolean, userPage: boolean): string {
   if (path === '/contas') return 'accounts';
   if (/^\/conta\/estabelecimento\/[^/]+\/clientes(?:\/cadastrar)?$/.test(path)) return 'customers';
   if (/^\/conta\/estabelecimento\/[^/]+\/fornecedores(?:\/cadastrar)?$/.test(path)) return 'suppliers';
+  if (/^\/conta\/estabelecimento\/[^/]+\/itens$/.test(path)) return 'items';
+  if (path.endsWith('/plano-de-contas')) return 'chart-of-accounts';
+  if (path.endsWith('/centros-de-custo')) return 'cost-centers';
+  if (path === '/conta/unidades-de-medida') return 'item-units';
   if (path === '/conta/departamentos') return 'departments';
   if (path === '/conta/funcoes') return 'job-titles';
   if (/^\/conta\/colaboradores(?:\/|$)/.test(path)) return 'employees';

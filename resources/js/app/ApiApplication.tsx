@@ -32,7 +32,7 @@ const screens = import.meta.glob<{ default: ComponentType }>([
   './saas/{organization,companies,company-form,establishments,establishment-form,establishment-home}.tsx',
   './saas/{departments,job-titles,employees,employee-form}.tsx',
   './saas/{institutional-profile,institutional-profiles,media-library,media-owners}.tsx',
-  './saas/{commercial-relations,commercial-registration}.tsx',
+  './saas/{commercial-relations,commercial-registration,items,financial-registry,item-units}.tsx',
   './saas/{account-select,invitation}.tsx',
 ]);
 
@@ -48,6 +48,9 @@ const routes: Array<[RegExp, string]> = [
   [/^\/conta\/empresas$/, 'saas/companies'],
   [/^\/conta\/empresas\/(?:cadastrar|[0-9]+\/editar)$/, 'saas/company-form'],
   [/^\/conta\/estabelecimentos$/, 'saas/establishments'],
+  [/^\/conta\/estabelecimento\/[^/]+\/itens$/, 'saas/items'],
+  [/^\/conta\/estabelecimento\/[^/]+\/(?:plano-de-contas|centros-de-custo)$/, 'saas/financial-registry'],
+  [/^\/conta\/unidades-de-medida$/, 'saas/item-units'],
   [/^\/conta\/departamentos$/, 'saas/departments'],
   [/^\/conta\/funcoes$/, 'saas/job-titles'],
   [/^\/conta\/institucional$/, 'saas/institutional-profiles'],
@@ -106,6 +109,10 @@ export default function ApiApplication(): JSX.Element {
   const [failedAssetUrl, setFailedAssetUrl] = useState('');
   const [contextFailure, setContextFailure] = useState<'account' | 'unit' | null>(null);
   const request = useRef<AbortController>(null);
+  const navigationGuard = useRef<(() => boolean) | null>(null);
+  const setNavigationGuard = useCallback((guard: (() => boolean) | null) => {
+    navigationGuard.current = guard;
+  }, []);
   const currentPageUrl = useRef<string | undefined>(undefined);
 
   const navigate = useCallback(
@@ -116,6 +123,15 @@ export default function ApiApplication(): JSX.Element {
         url = contextualUrl(address, currentPageUrl.current ?? location.href);
       } catch (failure) {
         setError(failure instanceof Error ? failure.message : 'Não foi possível abrir a página.');
+        return false;
+      }
+
+      const current = currentPageUrl.current;
+      if (current && new URL(current, location.origin).href !== new URL(url, location.origin).href
+        && navigationGuard.current?.() === false) {
+        if (options.replace && location.href === new URL(url, location.origin).href) {
+          history.pushState(null, '', current);
+        }
         return false;
       }
 
@@ -306,7 +322,7 @@ export default function ApiApplication(): JSX.Element {
   );
 
   return (
-    <ApiPageContext.Provider value={{ ...page, navigate }}>
+    <ApiPageContext.Provider value={{ ...page, navigate, setNavigationGuard }}>
       <FlashLayout>
         {component.startsWith('settings/') ? (
           <SettingsLayout>{content}</SettingsLayout>

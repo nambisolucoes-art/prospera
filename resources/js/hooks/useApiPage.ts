@@ -7,6 +7,7 @@ type ApiPage = {
   component: string;
   transitionId?: number;
   props: SessionProps;
+  setNavigationGuard: (guard: (() => boolean) | null) => void;
   navigate: (url: string, options?: NavigationOptions) => Promise<boolean>;
 };
 

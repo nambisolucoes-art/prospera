@@ -43,7 +43,7 @@ No código, o tenant se chama `account` (`account_id`, `AccountContext`). A pala
 | Matriz e filial | Classificação jurídica explícita do estabelecimento (DA-04), nunca deduzida da ordem do CNPJ | Sinônimo de principal |
 | Estabelecimento principal | Unidade padrão da empresa, criada com ela e sempre ativa | Necessariamente a matriz |
 | Estabelecimento operacional | Qualquer estabelecimento ativo onde acontecem operações de unidade (vendas, caixa, estoque, OS) | Depósito nem ponto de venda, que serão entidades do módulo |
-| Cadastro compartilhado | Dado do tenant usado por todas as empresas: Pessoas (dados centrais) e Etiquetas convencionais | Dado comercial de uma empresa |
+| Cadastro compartilhado | Dado do tenant usado por todas as empresas: Pessoas e Itens (dados centrais), e Etiquetas convencionais | Dado comercial de uma empresa |
 | Recurso de empresa | Dado cuja responsável é uma empresa: relações comerciais, catálogo, financeiro, centros de custo | Dado de uma unidade |
 | Recurso de estabelecimento | Dado operacional de uma unidade: saldos, preços locais, vendas, caixas, OS, depósitos | Dado da empresa inteira |
 
@@ -57,7 +57,7 @@ Uma empresa com CNPJ tem raiz própria. Estabelecimentos com CNPJ têm a mesma r
 4. Cada empresa tem no máximo uma matriz.
 5. Inativar o estabelecimento principal exige promover outro antes. O último estabelecimento ativo só fica inativo junto com a empresa.
 6. Empresas e estabelecimentos não são excluídos fisicamente na v1, apenas inativados.
-7. Nada é compartilhado automaticamente entre tenants. Entre empresas do mesmo tenant, só se compartilham os dados centrais de Pessoas e as etiquetas convencionais.
+7. Nada é compartilhado automaticamente entre tenants. Entre empresas do mesmo tenant, podem ser compartilhados os dados centrais de Pessoas e Itens e as etiquetas convencionais. A ficha de Item só entra no catálogo de uma empresa mediante vínculo explícito.
 8. Operações administrativas da conta não recebem empresa nem estabelecimento fictícios.
 9. Empresa, estabelecimento e pessoa são únicos por documento dentro do tenant (PD-03). Nenhuma validação feita por usuário de tenant consulta outro tenant. `clients.document` mantém a unicidade global do contratante, validada só pela plataforma (PD-07).
 
@@ -80,7 +80,7 @@ Não use restrições adiáveis (`DEFERRABLE`): a suíte roda em SQLite em memó
 | --- | --- | --- | --- |
 | Plataforma | nenhuma de tenant | catálogo de permissões, planos | plataforma |
 | Tenant | `account_id` | cargos, empresas, estabelecimentos (cadastro), pessoas, etiquetas, vínculos, dados da conta | `tenant` |
-| Empresa | `account_id`, `company_id` | clientes, fornecedores, produtos, contas financeiras, centros de custo | `company:{id}` |
+| Empresa | `account_id`, `company_id` | clientes, fornecedores, adesões de itens, contas financeiras, centros de custo | `company:{id}` |
 | Estabelecimento | `account_id`, `company_id`, `establishment_id` | saldos, preços locais, vendas, caixas, OS, depósitos | `establishment:{id}` |
 | Habilitação | pivô com `establishment_id` | produto habilitado numa unidade | empresa dona do catálogo |
 

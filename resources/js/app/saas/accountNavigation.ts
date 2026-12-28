@@ -69,6 +69,13 @@ export function accountNavigation(
   if (!tenant) return [...platformEntries, ...shared];
   if (!inAccount) return [...identityEntries, ...shared];
   const records: SidebarEntry[] = [
+    ...entry(permissions, 'items', { key: 'items', label: 'Itens', href: workspaceHref('itens'), iconClass: 'ti-package' }),
+    ...entry(permissions, 'financial-registry', { key: 'chart-of-accounts', label: 'Plano de contas',
+      href: workspaceHref('plano-de-contas'), iconClass: 'ti-list' }),
+    ...entry(permissions, 'financial-registry', { key: 'cost-centers', label: 'Centros de custo',
+      href: workspaceHref('centros-de-custo'), iconClass: 'ti-layers' }),
+    ...entry(permissions, 'item-units', { key: 'item-units', label: 'Unidades de medida',
+      href: '@/unidades-de-medida', iconClass: 'ti-ruler' }),
     ...entry(permissions, 'tags', { key: 'tags', label: 'Etiquetas', href: '@/etiquetas', iconClass: 'ti-tag' }, '@/etiquetas/cadastrar'),
     // Relações comerciais (E07): abrem na área de trabalho, com as empresas das unidades selecionadas.
     ...entry(permissions, 'customers', { key: 'customers', label: 'Clientes', href: workspaceHref('clientes'), iconClass: 'ti-face-smile' }),
