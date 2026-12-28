@@ -1,7 +1,7 @@
-import type { TourDemo, TourStep } from '@/components/GuidedTour/GuidedTour.types';
-import { article, catalogEditorCloseDemo, type CatalogConfig } from './CompanyCatalog.types';
+import type { TourStep } from '@/components/GuidedTour/GuidedTour.types';
+import { article, type CatalogConfig } from './CompanyCatalog.types';
 
-/** Passos da janela de cadastro de departamentos e funções. O tour pertence à tela, nunca ao modal. */
+/** Passos do formulário de cadastro de departamentos e funções. O tour pertence à tela, nunca ao modal. */
 export function catalogFormTourSteps(config: CatalogConfig): TourStep[] {
   const the = article(config);
   const inactive = config.masculine ? 'inativos' : 'inativas';
@@ -31,45 +31,8 @@ export function catalogFormTourSteps(config: CatalogConfig): TourStep[] {
       id: `${config.tour}-modal-actions`,
       target: `[data-tour="${config.tour}-modal-actions"]`,
       title: 'Salvar ou cancelar',
-      text: 'Salvar valida os dados e atualiza a lista. Cancelar fecha a janela sem gravar. O tutorial não salva dados.',
+      text: 'Salvar valida os dados e atualiza a lista. Cancelar sai do formulário sem gravar. O tutorial não salva dados.',
       group: `Cadastro d${the} ${config.noun}`,
     },
   ];
-}
-
-/** Abre a janela de cadastro pelo botão Cadastrar e fecha somente a janela que a demonstração abriu. */
-export function catalogListFormTourSteps(config: CatalogConfig): TourStep[] {
-  let owned = false;
-  let timer: number | undefined;
-  const open = (): TourDemo => {
-    window.clearTimeout(timer);
-    if (!document.querySelector(`[data-tour="${config.tour}-editor"]`)) {
-      const button = document.querySelector<HTMLButtonElement>('[data-tour="page-actions"] button');
-      if (button) {
-        button.click();
-        owned = true;
-      }
-    }
-    return {
-      note: owned
-        ? 'Abrimos o cadastro para você conhecer os campos. A janela fecha ao terminar esta parte do tutorial.'
-        : undefined,
-      undo: () => {
-        timer = window.setTimeout(() => {
-          if (owned) {
-            document
-              .querySelector(`[data-tour="${config.tour}-editor"]`)
-              ?.dispatchEvent(new Event(catalogEditorCloseDemo));
-          }
-          owned = false;
-        }, 80);
-      },
-    };
-  };
-
-  return catalogFormTourSteps(config).map((step) => ({
-    ...step,
-    availableWith: '[data-tour="page-actions"] button',
-    onEnter: open,
-  }));
 }

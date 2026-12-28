@@ -1,3 +1,7 @@
+.app-content-placeholder:has(> .app-content-placeholder__inner > .saas-content > .record-tabs) {
+  background: var(--bold-color-surface);
+}
+
 .saas-content {
   width: 100%;
   min-width: 0;

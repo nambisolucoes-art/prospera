@@ -45,7 +45,7 @@ export default function CompanyForm({
   return (
     <SaasLayout
       tenant
-      title={company ? 'Editar empresa' : 'Cadastrar empresa'}
+      title={company ? `Editar empresa: ${company.trade_name || company.name}` : 'Cadastrar empresa'}
       breadcrumb={company ? [
         { label: 'Organização', href: organizationEntryHref(auth.permissions) },
         { label: company.trade_name || company.name },

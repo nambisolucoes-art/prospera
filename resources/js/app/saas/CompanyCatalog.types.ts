@@ -57,4 +57,3 @@ export const jobTitlesConfig: CatalogConfig = {
 export const article = (config: CatalogConfig) => (config.masculine ? 'o' : 'a');
 
 /** Evento que o tour da tela usa para fechar somente a janela de cadastro que ele próprio abriu. */
-export const catalogEditorCloseDemo = 'catalog-editor:close-demo';

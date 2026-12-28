@@ -5,13 +5,16 @@ import BusinessList, { type BusinessColumn, type PageSummary } from '@/component
 import BusinessListSearch from '@/components/BusinessList/BusinessListSearch';
 import { useBusinessListFilters } from '@/components/BusinessList/useBusinessListFilters';
 import Modal from '@/components/Modal/Modal';
-import MembershipAssignmentsModal, { type AssignmentSummary } from './MembershipAssignmentsModal';
+import MembershipAssignmentsEditor, { type AssignmentSummary } from './MembershipAssignmentsEditor';
 import { useApiForm } from '@/hooks/useApiForm';
 import Button from '@/components/Button/Button';
 import TagLabel from '@/components/TagLabel/TagLabel';
 import ProfileAvatar from '@/components/ProfileAvatar/ProfileAvatar';
 import type { SessionProps } from '@/types/Session.types';
 import PreviewSection from './PreviewSection';
+import UserForm from './user-form';
+import RemoteRecordForm from './RemoteRecordForm';
+import { useRecordDetails } from './useRecordDetails';
 import SaasLayout from './SaasLayout';
 import './AccountPreview.css';
 import './UserDirectory.css';
@@ -40,7 +43,7 @@ export default function Users({ users, tenant, search = '', invitations = [] }: 
   const can = (permission: string) => auth.permissions.includes(permission);
   const to = useContextUrl();
   const base = tenant ? to('@/usuarios') : '/saas/usuarios';
-  const [assignments, setAssignments] = useState<UserRow>();
+  const record = useRecordDetails();
   const status = useApiForm({});
   const [preview, setPreview] = useState<UserRow>();
   const trigger = useRef<HTMLElement | null>(null);
@@ -48,7 +51,6 @@ export default function Users({ users, tenant, search = '', invitations = [] }: 
 
   function close() {
     setPreview(undefined);
-    setAssignments(undefined);
     requestAnimationFrame(() => trigger.current?.focus());
   }
 
@@ -63,8 +65,10 @@ export default function Users({ users, tenant, search = '', invitations = [] }: 
           )}
           {!readOnly && user.can_assign && (
             <Button iconOnly tone="primary" leftIconClass="fa fa-sitemap" title="Editar atribuições"
-              aria-label={`Editar atribuições de ${user.name}`} aria-haspopup="dialog"
-              onClick={(event) => { trigger.current = event.currentTarget; setAssignments(user); }} />
+              aria-label={`Editar atribuições de ${user.name}`}
+              onClick={(event) => record.open(event.currentTarget, (cancel) =>
+                <MembershipAssignmentsEditor membership={user.id} name={user.name} onClose={cancel} />,
+              )} />
           )}
         </div>
       ),
@@ -86,7 +90,10 @@ export default function Users({ users, tenant, search = '', invitations = [] }: 
 
   return (
     <SaasLayout title={tenant ? 'Usuários da conta' : 'Usuários da plataforma'} tenant={tenant} userPage
-      actions={!readOnly && can(tenant ? 'account.users.create' : 'platform.users.create') && <Button href={`${base}/cadastrar`} tone="primary" labelIconClass="fa fa-plus" aria-label="Cadastrar usuário">Cadastrar</Button>}>
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={!readOnly && can(tenant ? 'account.users.create' : 'platform.users.create') ? { render: (close) => tenant
+        ? <RemoteRecordForm form={UserForm} href={`${base}/cadastrar`} onCancel={close} />
+        : <UserForm tenant={false} /> } : undefined}>
       {tenant && invitations.length > 0 && (
         <section aria-label="Convites pendentes" data-tour="user-pending-invitations">
           <h2>Convites pendentes</h2>
@@ -109,7 +116,6 @@ export default function Users({ users, tenant, search = '', invitations = [] }: 
         filters={tenant ? <BusinessListSearch label="Pesquisar usuários" placeholder="Nome ou e-mail de acesso"
           value={query} onChange={setQuery} onSubmit={submit} /> : undefined}
         columns={columns} rowKey={(user) => user.id} empty="Nenhum usuário cadastrado." />
-      {assignments && <MembershipAssignmentsModal membership={assignments.id} name={assignments.name} onClose={close} />}
       {preview && (
         <Modal open title={preview.name} onClose={close} size="default" contentClassName="account-preview"
           bootstrap manageFocus>

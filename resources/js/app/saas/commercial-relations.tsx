@@ -12,6 +12,9 @@ import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import { contextualUrl } from '@/utils/organizationContext';
 import PersonPreview from './PersonPreview';
+import CommercialRegistration from './commercial-registration';
+import RemoteRecordForm from './RemoteRecordForm';
+import { useRecordDetails } from './useRecordDetails';
 import SaasLayout from './SaasLayout';
 import './CommercialRelations.css';
 import './Directory.css';
@@ -45,6 +48,7 @@ export default function CommercialRelations({ role, relations, companies, filter
   companies: Company[];
   filters: { search: string; status: string; company: string };
 }) {
+  const record = useRecordDetails();
   const { props, url } = useApiPage<SessionProps>();
   const text = copy[role];
   const writable = props.auth.inspection_mode !== 'read-only';
@@ -65,13 +69,10 @@ export default function CommercialRelations({ role, relations, companies, filter
       tenant
       title={text.title}
       breadcrumb={[{ label: text.title }]}
-      actions={writable && canRegister && (
-        <span data-tour="commercial-register">
-          <Button href={registrationUrl} tone="primary" labelIconClass="fa fa-plus">
-            Cadastrar
-          </Button>
-        </span>
-      )}
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={writable && canRegister ? { render: (close) => (
+        <RemoteRecordForm form={CommercialRegistration} href={registrationUrl} onCancel={close} />
+      ) } : undefined}
     >
       <div className="commercial-relations__directory" data-tour="commercial-list">
         <BusinessList
@@ -110,7 +111,7 @@ export default function CommercialRelations({ role, relations, companies, filter
                   {writable && relation.company.active && relation.can_edit && (
                     <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" title={`Editar ${text.singular}`}
                       aria-label={`Editar ${text.singular} ${relation.name} em ${relation.company.name}`}
-                      href={contextualUrl(`~/${text.segment}/${relation.company.code}/${relation.id}/editar`, url)} />
+                      onClick={(event) => record.remote(event.currentTarget, CommercialRegistration, contextualUrl(`~/${text.segment}/${relation.company.code}/${relation.id}/editar`, url))} />
                   )}
                   {writable && relation.company.active && (
                     relation.active && relation.can_deactivate ? (

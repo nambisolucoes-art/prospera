@@ -284,7 +284,7 @@ final class OrganizationContextTest extends TestCase
             ->assertOk()
             ->assertJsonPath('organization_context.mode', 'tenant')
             ->assertJsonPath('organization_context.company', null);
-        $this->getJson('/conta/organizacao')->assertOk()->assertJsonPath('organization_context.mode', 'tenant');
+        $this->getJson('/conta/configuracoes/organizacao')->assertOk()->assertJsonPath('organization_context.mode', 'tenant');
     }
 
     public function test_consolidated_view_is_limited_to_supporting_modules_and_authorized_units(): void

@@ -1,6 +1,6 @@
 import { tagModules } from './tagModules';
 import { useContextUrl } from '@/hooks/useContextUrl';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import BusinessList, {
   type PageSummary,
 } from '@/components/BusinessList/BusinessList';
@@ -12,9 +12,10 @@ import SelectControl from '@/components/SelectControl/SelectControl';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import SaasLayout from './SaasLayout';
+import { useRecordDetails } from './useRecordDetails';
 import { AccessPreview } from './AccessList';
 import type { TagRow } from './Directory.types';
-import TagEditorModal from './TagEditorModal';
+import TagEditor from './TagEditor';
 import ApiForm from '@/components/ApiForm/ApiForm';
 import Modal from '@/components/Modal/Modal';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
@@ -37,21 +38,9 @@ export default function Tags({
     navigate,
     props: { auth },
   } = useApiPage<SessionProps>();
-  const [editor, setEditor] = useState<TagRow | null | undefined>(
-    formOpen ? tag : undefined,
-  );
-  useEffect(() => {
-    setEditor(formOpen ? tag : undefined);
-  }, [formOpen, tag]);
-  const closeEditor = (restoreFocus = true) => {
-    setEditor(undefined);
-    if (restoreFocus) requestAnimationFrame(() => trigger.current?.focus());
-    if (formOpen && canList)
-      void navigate('@/etiquetas', {
-        replace: true,
-        preserveScroll: true,
-      });
-  };
+  const record = useRecordDetails();
+  const [directVersion, setDirectVersion] = useState(0);
+  const closeDirectEditor = () => { void navigate(canList ? '@/etiquetas' : '@', { replace: true }); };
   const [deleting, setDeleting] = useState<TagRow>();
   const [preview, setPreview] = useState<TagRow>();
   const trigger = useRef<HTMLElement | null>(null);
@@ -63,23 +52,10 @@ export default function Tags({
     <SaasLayout
       tenant
       title="Etiquetas"
-      actions={
-        writable &&
-        can('create') && (
-          <Button
-            onClick={(event) => {
-              trigger.current = event.currentTarget;
-              setEditor(null);
-            }}
-            aria-haspopup="dialog"
-            tone="primary"
-            labelIconClass="fa fa-plus"
-            aria-label="Cadastrar etiqueta"
-          >
-            Cadastrar
-          </Button>
-        )
-      }
+      records={canList && !formOpen} recordDetails={record.details} onCloseRecord={record.close}
+      registration={canList && !formOpen && writable && can('create') ? { render: (close) =>
+        <TagEditor tag={null} onClose={close} />,
+      } : undefined}
     >
       {canList ? (
         <div data-tour="tags-list">
@@ -133,11 +109,9 @@ export default function Tags({
                         leftIconClass="fa fa-pencil"
                         title="Editar cadastro"
                         aria-label={`Editar etiqueta ${tag.name}`}
-                        onClick={(event) => {
-                          trigger.current = event.currentTarget;
-                          setEditor(tag);
-                        }}
-                        aria-haspopup="dialog"
+                        onClick={(event) => record.open(event.currentTarget, (close) =>
+                          <TagEditor tag={tag} onClose={close} />,
+                        )}
                       />
                     )}
                     {writable && can('delete') && !tag.system_key && (
@@ -209,9 +183,8 @@ export default function Tags({
           </ApiForm>
         </Modal>
       )}
-      {editor !== undefined && (
-        <TagEditorModal tag={editor} onClose={closeEditor} />
-      )}
+      {formOpen && <TagEditor key={directVersion} tag={tag} onClose={closeDirectEditor}
+        onSave={() => setDirectVersion((version) => version + 1)} />}
       {preview && (
         <AccessPreview
           base={to('@/etiquetas')}

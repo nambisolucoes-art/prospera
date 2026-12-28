@@ -10,7 +10,7 @@ import { useApiForm } from '@/hooks/useApiForm';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import InstitutionalHoursPanel from './InstitutionalHoursPanel';
-import InstitutionalPublishModal from './InstitutionalPublishModal';
+import InstitutionalPublish from './InstitutionalPublish';
 import Tabs from '@/components/Tabs/Tabs';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { organizationEntryHref } from './organizationNavigation';
@@ -93,7 +93,7 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, can
       ]}
       actions={writable && canPublish && (
         <span data-tour="institutional-publish">
-          <Button tone="primary" labelIconClass="fa fa-cloud-upload" aria-haspopup="dialog" disabled={pending.length === 0}
+          <Button tone="primary" labelIconClass="fa fa-cloud-upload" disabled={pending.length === 0}
             onClick={() => setPublishing(true)}>
             Publicar alterações{pending.length > 0 ? ` (${pending.length})` : ''}
           </Button>
@@ -186,7 +186,7 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, can
         </CardBox>
       )}
 
-      {publishing && <InstitutionalPublishModal owner={owner} sections={sections} onClose={() => setPublishing(false)} />}
+      {publishing && <InstitutionalPublish owner={owner} sections={sections} onClose={() => setPublishing(false)} />}
     </SaasLayout>
   );
 }

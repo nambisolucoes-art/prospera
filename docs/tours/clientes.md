@@ -11,7 +11,7 @@ Artigo: [Clientes](../ajuda/clientes.html). Tela: `/conta/estabelecimento/{codig
 
 ## Página de cadastro
 
-O botão **Cadastrar** abre uma página própria com tutorial na barra superior. O tour destaca a empresa quando houver escolha, os dados da pessoa, o endereço, os contatos, as etiquetas e as ações **Salvar** e **Cancelar**. A lupa localiza uma ficha já existente. Use **Descartar** para retirar essa seleção e pesquisar outro documento.
+O botão **Cadastrar** abre a aba **Cadastro**, com tutorial na barra superior. O tour destaca a empresa quando houver escolha, os dados da pessoa, o endereço, os contatos, as etiquetas e as ações **Salvar** e **Cancelar**. A lupa localiza uma ficha já existente. Use **Descartar** para retirar essa seleção e pesquisar outro documento.
 
 Revisar alvos e ordem quando a posição de Cadastrar, dos filtros ou das ações mudar. Conferido em 1440, 1024, 768, 390 e 320 px no registro da E07.
 

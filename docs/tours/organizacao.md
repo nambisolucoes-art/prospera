@@ -5,7 +5,7 @@ Os tours são abertos em **Tutorial desta tela**. Os passos comuns de título, n
 | Tela | Passos específicos |
 | --- | --- |
 | Início | Faixa de pendência fiscal com os nomes das empresas quando houver documentos a completar. Cartões de Dados da conta, Empresas e Estabelecimentos abrem os cadastros disponíveis conforme as permissões. |
-| Organização | Selo Conta contratante e ações da conta. Selo Empresa e sinais de mais e menos para expandir e recolher as unidades. Selo Estabelecimento, classificação fiscal e situação das unidades visíveis. |
+| Configurações > Organização | Busca, situação e tabela com conta contratante e empresas. Use os ícones circulares da empresa ou os controles Expandir tudo e Recolher tudo. Os estabelecimentos aparecem nas mesmas colunas, com uma transição curta quando o dispositivo permite movimento. Cadastro e edição abrem na aba Cadastro. |
 | Dados da conta | Cadastro do contratante e ações do formulário. |
 | Empresas | Busca por identificação, situação, quantidade de unidades e visualização de detalhes. |
 | Cadastro e edição de empresa | Identificação e consulta de CNPJ, dados fiscais, criação da unidade principal com a pergunta sobre sede ou filial, endereço da unidade e ações do formulário. |

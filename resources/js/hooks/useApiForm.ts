@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useApiPage, type NavigationOptions } from '@/hooks/useApiPage';
 import { ApiError, apiRequest, type ApiErrors } from '@/utils/apiRequest';
 import { contextualUrl } from '@/utils/organizationContext';
@@ -7,6 +7,7 @@ type Values = Record<string, string | number | boolean | File | null>;
 export type SubmitOptions = NavigationOptions & {
   successHref?: string;
   beforeNavigate?: () => Promise<void>;
+  afterSave?: () => Promise<void>;
   onSuccess?: () => void;
   onError?: (errors: ApiErrors) => void;
 };
@@ -15,6 +16,11 @@ type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 export function useApiForm<T extends Values>(initial: T) {
   const defaults = useRef(initial);
   const busy = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const { url: pageUrl, navigate } = useApiPage();
   const [data, setValues] = useState(initial);
   const [errors, setErrors] = useState<ApiErrors>({});
@@ -58,14 +64,20 @@ export function useApiForm<T extends Values>(initial: T) {
         // Laravel reads multipart data on POST, including method overrides for update and delete forms.
         if (method !== 'post') body.set('_method', method.toUpperCase());
         const result = await apiRequest<{ redirect?: string }>(endpoint, { method: 'POST', body });
+        if (!mounted.current) return;
         await options.beforeNavigate?.();
-        const destination = result.redirect ?? options.successHref ?? pageUrl;
-        const samePage = new URL(destination, location.origin).href === new URL(pageUrl, location.origin).href;
-        if (!await navigate(destination, { replace: samePage, preserveScroll: samePage, ...options })) return;
+        if (options.afterSave) {
+          await options.afterSave();
+        } else {
+          const destination = result.redirect ?? options.successHref ?? pageUrl;
+          const samePage = new URL(destination, location.origin).href === new URL(pageUrl, location.origin).href;
+          if (!await navigate(destination, { replace: samePage, preserveScroll: samePage, ...options })) return;
+        }
       }
-      setRecentlySuccessful(true);
-      options.onSuccess?.();
+      if (mounted.current) setRecentlySuccessful(true);
+      if (!options.afterSave || mounted.current) options.onSuccess?.();
     } catch (error) {
+      if (!mounted.current) return;
       if (error instanceof ApiError && (error.status === 401 || error.status === 419)) {
         await navigate('/login', { replace: true });
         return;
@@ -76,7 +88,7 @@ export function useApiForm<T extends Values>(initial: T) {
       options.onError?.(fields);
     } finally {
       busy.current = false;
-      setProcessing(false);
+      if (mounted.current) setProcessing(false);
     }
   }
 

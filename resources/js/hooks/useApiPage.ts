@@ -1,13 +1,12 @@
 import { createContext, useContext } from 'react';
 import type { SessionProps } from '@/types/Session.types';
 
-export type NavigationOptions = { preserveScroll?: boolean; replace?: boolean };
+export type NavigationOptions = { preserveScroll?: boolean; replace?: boolean; onlyIfCurrent?: boolean };
 type ApiPage = {
   url: string;
   component: string;
   transitionId?: number;
   props: SessionProps;
-  setNavigationGuard: (guard: (() => boolean) | null) => void;
   navigate: (url: string, options?: NavigationOptions) => Promise<boolean>;
 };
 

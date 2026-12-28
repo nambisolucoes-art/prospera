@@ -3,7 +3,7 @@ import BusinessForm, { BusinessFormActions, BusinessFormSection } from '@/compon
 import { Field, Select } from '@/components/BusinessForm/BusinessFormFields';
 import CardBox from '@/components/CardBox/CardBox';
 import Label from '@/components/Label/Label';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip';
 import Table from '@/components/Table/Table';
 import TagLabel from '@/components/TagLabel/TagLabel';
@@ -30,7 +30,7 @@ export type Link = {
   can_change_status: boolean;
 };
 
-// Vínculos empresariais da pessoa: uma linha por empresa, editada num modal dentro da ficha (tabela do tema).
+// Vínculos empresariais da pessoa: uma linha por empresa, editada dentro da ficha (tabela do tema).
 export default function EmployeeLinksTable({ personId, links, tags, writable }: {
   personId: number;
   links: Link[];
@@ -88,13 +88,13 @@ export default function EmployeeLinksTable({ personId, links, tags, writable }: 
                       </td>
                       <td className="employees__links-actions">
                         <button type="button" className="employees__icon-button" title="Lotações"
-                          aria-label={`Lotações em ${link.company_name}`} aria-haspopup="dialog"
+                          aria-label={`Lotações em ${link.company_name}`}
                           onClick={() => setAssigning(link.id)}>
                           <i className="fa fa-building-o" aria-hidden="true" />
                         </button>
                         {canEdit && (
                           <button type="button" className="employees__icon-button" title="Editar vínculo"
-                            aria-label={`Editar o vínculo em ${link.company_name}`} aria-haspopup="dialog"
+                            aria-label={`Editar o vínculo em ${link.company_name}`}
                             onClick={() => setEditing(link)}>
                             <i className="fa fa-pencil" aria-hidden="true" />
                           </button>
@@ -112,18 +112,18 @@ export default function EmployeeLinksTable({ personId, links, tags, writable }: 
         <EmployeeAssignments personId={personId} link={assigningLink} writable={writable}
           onClose={() => setAssigning(undefined)} />
       )}
-      {editing && <LinkModal personId={personId} link={editing} tags={tags} onClose={() => setEditing(undefined)} />}
+      {editing && <LinkEditor personId={personId} link={editing} tags={tags} onClose={() => setEditing(undefined)} />}
     </CardBox>
   );
 }
 
-function LinkModal({ personId, link, tags, onClose }: { personId: number; link: Link; tags: Tag[]; onClose: () => void }) {
+function LinkEditor({ personId, link, tags, onClose }: { personId: number; link: Link; tags: Tag[]; onClose: () => void }) {
   const [tagIds, setTagIds] = useState(link.tag_ids);
   const [status, setStatus] = useState(link.active ? '1' : '0');
 
   return (
-    <Modal open bootstrap manageFocus size="large" title={`Editar vínculo em ${link.company_name}`} onClose={onClose}>
-      <BusinessForm className="business-form--wide-labels" action={`@/colaboradores/${personId}/vinculos/${link.id}`}
+    <RecordDialog inline open bootstrap manageFocus size="large" title={`Editar vínculo em ${link.company_name}`} onClose={onClose}>
+      <BusinessForm keepRecordOpen className="business-form--wide-labels" action={`@/colaboradores/${personId}/vinculos/${link.id}`}
         method="patch" options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => {
           const disabled = !link.can_update || processing;
@@ -153,6 +153,6 @@ function LinkModal({ personId, link, tags, onClose }: { personId: number; link: 
           );
         }}
       </BusinessForm>
-    </Modal>
+    </RecordDialog>
   );
 }

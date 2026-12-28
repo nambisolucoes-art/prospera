@@ -4,7 +4,6 @@ import { Field, Select } from '@/components/BusinessForm/BusinessFormFields';
 import Button from '@/components/Button/Button';
 import CardBox from '@/components/CardBox/CardBox';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import { usePendingFormNavigation } from '@/hooks/usePendingFormNavigation';
 import { apiRequest } from '@/utils/apiRequest';
 import ItemFinancialFields from './ItemFinancialFields';
 import type { EditorData, Rate, SharedItem } from './ItemCatalog.types';
@@ -62,7 +61,7 @@ function SharedItemSearch({ base, units, onSelect }: {
 
 export default function ItemEditor({ data, base, readOnly, onClose, companies, companyFields }: {
   data: EditorData; base: string; readOnly: boolean; onClose: () => void;
-  companies?: string[]; companyFields?: (confirmDiscard: () => boolean) => ReactNode;
+  companies?: string[]; companyFields?: () => ReactNode;
 }) {
   const { item } = data;
   const [shared, setShared] = useState<SharedItem>();
@@ -79,15 +78,9 @@ export default function ItemEditor({ data, base, readOnly, onClose, companies, c
   const [expenseRates, setExpenseRates] = useState<Rate[]>(() => (item?.expense_allocation ?? [])
     .map((row) => ({ center_id: String(row.center_id), percent: row.percent })));
   const [units, setUnits] = useState(item?.establishment_ids ?? []);
-  const form = usePendingFormNavigation();
   const sharedLocked = readOnly || Boolean(shared) || !data.can_edit_shared;
 
-  function close() {
-    if (form.confirmDiscard()) onClose();
-  }
-
   function selectShared(next?: SharedItem) {
-    form.markDirty();
     setShared(next);
     if (next) {
       setDescription(next.description);
@@ -97,10 +90,9 @@ export default function ItemEditor({ data, base, readOnly, onClose, companies, c
 
   return <CardBox>
     <BusinessForm action={item ? base + '/' + item.id : base} method={item ? 'patch' : 'post'}
-      data-tour="items-editor" onChange={form.markDirty}
-      options={{ beforeNavigate: form.markSaved }} onSuccess={onClose}>
+      data-tour="items-editor">
       {({ errors, processing }) => <>
-        {companyFields?.(form.confirmDiscard)}
+        {companyFields?.()}
         {companies?.map((code) => <input type="hidden" key={code} name="additional_companies[]" value={code} />)}
         {!item && <SharedItemSearch base={base} units={data.units} onSelect={selectShared} />}
         {shared && <input name="catalog_item_id" type="hidden" value={shared.id} />}
@@ -112,7 +104,7 @@ export default function ItemEditor({ data, base, readOnly, onClose, companies, c
             <Field label="Unidade de medida" value={data.units.find((option) => option.value === unit)?.label ?? unit} readOnly />
             <input name="unit" type="hidden" value={unit} />
           </> : <Select label="Unidade de medida" name="unit" value={unit} onChange={(next) => {
-            setUnit(next); form.markDirty();
+            setUnit(next);
           }} required error={errors.unit}
             options={[{ value: '', label: 'Selecione' }, ...data.units]} />}
           <Field label="Código interno" name="code" defaultValue={item?.code ?? ''} readOnly={readOnly}
@@ -145,12 +137,12 @@ export default function ItemEditor({ data, base, readOnly, onClose, companies, c
         {errors.financial && <p role="alert" className="formField__error">{errors.financial}</p>}
         {revenue && <ItemFinancialFields kind="revenue" plan={revenuePlan} rates={revenueRates}
           references={data.references} disabled={readOnly} errors={errors} onPlan={(value) => {
-            setRevenuePlan(value); form.markDirty();
-          }} onRates={(value) => { setRevenueRates(value); form.markDirty(); }} />}
+            setRevenuePlan(value);
+          }} onRates={(value) => { setRevenueRates(value); }} />}
         {expense && <ItemFinancialFields kind="expense" plan={expensePlan} rates={expenseRates}
           references={data.references} disabled={readOnly} errors={errors} onPlan={(value) => {
-            setExpensePlan(value); form.markDirty();
-          }} onRates={(value) => { setExpenseRates(value); form.markDirty(); }} />}
+            setExpensePlan(value);
+          }} onRates={(value) => { setExpenseRates(value); }} />}
         {stock && <BusinessFormSection title="Estoque" tourTarget="items-stock"
           note="Habilite o item nas unidades que poderão operar com ele.">
           <div className="business-form__control-start items-choices">
@@ -168,8 +160,8 @@ export default function ItemEditor({ data, base, readOnly, onClose, companies, c
           </div>
         </BusinessFormSection>}
         {readOnly
-          ? <div className="business-form__actions"><Button tone="white" onClick={close}>Voltar</Button></div>
-          : <BusinessFormActions processing={processing} submitDisabled={data.units.length === 0} onCancel={close} />}
+          ? <div className="business-form__actions"><Button tone="white" onClick={onClose}>Voltar</Button></div>
+          : <BusinessFormActions processing={processing} submitDisabled={data.units.length === 0} onCancel={onClose} />}
       </>}
     </BusinessForm>
   </CardBox>;

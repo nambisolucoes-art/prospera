@@ -36,7 +36,7 @@ export default function RoleForm({
   return (
     <SaasLayout
       tenant
-      title={role ? 'Editar cargo' : 'Cadastrar cargo'}
+      title={role ? `Editar cargo: ${role.name}` : 'Cadastrar cargo'}
       breadcrumb={[
         { label: 'Cargos', href: auth.permissions.includes('account.roles.list') ? '@/cargos' : undefined },
         { label: role ? 'Editar' : 'Cadastrar' },

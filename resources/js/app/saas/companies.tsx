@@ -9,6 +9,9 @@ import SelectControl from '@/components/SelectControl/SelectControl';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
+import CompanyForm from './company-form';
+import RemoteRecordForm from './RemoteRecordForm';
+import { useRecordDetails } from './useRecordDetails';
 import SaasLayout from './SaasLayout';
 import CompanyPreview from './CompanyPreview';
 import type { CompanyRow } from './Organization.types';
@@ -19,6 +22,7 @@ export default function Companies({
   companies: PageSummary & { data: CompanyRow[] };
   filters: { search: string; status: string };
 }) {
+  const record = useRecordDetails();
   const { auth } = useApiPage<SessionProps>().props;
   const writable = auth.inspection_mode !== 'read-only';
   const can = (action: string) =>
@@ -30,14 +34,10 @@ export default function Companies({
     <SaasLayout
       tenant
       title="Empresas"
-      actions={
-        writable &&
-        can('create') && (
-          <Button href="@/empresas/cadastrar" tone="primary" labelIconClass="fa fa-plus" aria-label="Cadastrar empresa">
-            Cadastrar
-          </Button>
-        )
-      }
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={writable && can('create') ? { render: (close) => (
+        <RemoteRecordForm form={CompanyForm} href={'@/empresas/cadastrar'} onCancel={close} />
+      ) } : undefined}
     >
       <div data-tour="companies-list">
         <BusinessList
@@ -81,7 +81,7 @@ export default function Companies({
                   )}
                   {writable && can('update') && (
                     <Button
-                      href={`@/empresas/${company.id}/editar`}
+                      onClick={(event) => record.remote(event.currentTarget, CompanyForm, `@/empresas/${company.id}/editar`)}
                       iconOnly
                       tone="primary"
                       leftIconClass="fa fa-pencil"

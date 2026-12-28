@@ -9,9 +9,12 @@ import SelectControl from '@/components/SelectControl/SelectControl';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
+import EstablishmentForm from './establishment-form';
+import RemoteRecordForm from './RemoteRecordForm';
+import { useRecordDetails } from './useRecordDetails';
 import SaasLayout from './SaasLayout';
 import EstablishmentPreview from './EstablishmentPreview';
-import PromoteEstablishmentModal from './PromoteEstablishmentModal';
+import PromoteEstablishmentEditor from './PromoteEstablishmentEditor';
 import EstablishmentLabels from './EstablishmentLabels';
 import { companyName, type CompanyLabel, type EstablishmentRow } from './Organization.types';
 import './Organization.css';
@@ -24,12 +27,12 @@ export default function Establishments({
   companies: CompanyLabel[];
   filters: { search: string; company: string; status: string };
 }) {
+  const record = useRecordDetails();
   const { auth } = useApiPage<SessionProps>().props;
   const writable = auth.inspection_mode !== 'read-only';
   const can = (action: string) =>
     auth.permissions.includes(`account.establishments.${action}`);
   const [preview, setPreview] = useState<EstablishmentRow>();
-  const [promoting, setPromoting] = useState<EstablishmentRow>();
   const trigger = useRef<HTMLElement | null>(null);
   const restoreFocus = () => requestAnimationFrame(() => trigger.current?.focus());
   const { query, setQuery, submit, apply } = useBusinessListFilters('@/estabelecimentos', filters.search);
@@ -38,19 +41,10 @@ export default function Establishments({
     <SaasLayout
       tenant
       title="Estabelecimentos"
-      actions={
-        writable &&
-        can('create') && (
-          <Button
-            href={filters.company ? `@/estabelecimentos/cadastrar?empresa=${filters.company}` : '@/estabelecimentos/cadastrar'}
-            tone="primary"
-            labelIconClass="fa fa-plus"
-            aria-label="Cadastrar estabelecimento"
-          >
-            Cadastrar
-          </Button>
-        )
-      }
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={writable && can('create') ? { render: (close) => (
+        <RemoteRecordForm form={EstablishmentForm} href={filters.company ? `@/estabelecimentos/cadastrar?empresa=${filters.company}` : '@/estabelecimentos/cadastrar'} onCancel={close} />
+      ) } : undefined}
     >
       <div data-tour="establishments-list">
         <BusinessList
@@ -102,7 +96,7 @@ export default function Establishments({
                   )}
                   {writable && can('update') && (
                     <Button
-                      href={`@/estabelecimentos/${establishment.id}/editar`}
+                      onClick={(event) => record.remote(event.currentTarget, EstablishmentForm, `@/estabelecimentos/${establishment.id}/editar`)}
                       iconOnly
                       tone="primary"
                       leftIconClass="fa fa-pencil"
@@ -117,11 +111,9 @@ export default function Establishments({
                       leftIconClass="fa fa-flag"
                       title="Tornar principal"
                       aria-label={`Tornar ${establishment.name} o estabelecimento principal`}
-                      aria-haspopup="dialog"
-                      onClick={(event) => {
-                        trigger.current = event.currentTarget;
-                        setPromoting(establishment);
-                      }}
+                      onClick={(event) => record.open(event.currentTarget, (close) =>
+                        <PromoteEstablishmentEditor establishment={establishment} onClose={close} />,
+                      )}
                     />
                   )}
                 </div>
@@ -177,15 +169,6 @@ export default function Establishments({
           establishment={preview}
           onClose={() => {
             setPreview(undefined);
-            restoreFocus();
-          }}
-        />
-      )}
-      {promoting && (
-        <PromoteEstablishmentModal
-          establishment={promoting}
-          onClose={() => {
-            setPromoting(undefined);
             restoreFocus();
           }}
         />

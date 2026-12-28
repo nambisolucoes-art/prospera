@@ -7,10 +7,11 @@ import SelectControl from '@/components/SelectControl/SelectControl';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
-import CatalogEditorModal from './CatalogEditorModal';
+import CatalogEditor from './CatalogEditor';
 import CatalogPreview from './CatalogPreview';
 import { article, type CatalogConfig, type CatalogRow, type CompanyOption } from './CompanyCatalog.types';
 import SaasLayout from './SaasLayout';
+import { useRecordDetails } from './useRecordDetails';
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -28,15 +29,11 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
   const { auth } = useApiPage<SessionProps>().props;
   const writable = auth.inspection_mode !== 'read-only';
   const can = (action: string) => auth.permissions.includes(`account.${config.module}.${action}`);
-  const [editor, setEditor] = useState<CatalogRow | null | undefined>(undefined);
+  const record = useRecordDetails();
   const [preview, setPreview] = useState<CatalogRow>();
   const trigger = useRef<HTMLElement | null>(null);
   const { query, setQuery, submit, apply } = useBusinessListFilters(`@/${config.segment}`, filters.search);
   const restoreFocus = () => requestAnimationFrame(() => trigger.current?.focus());
-  const closeEditor = (restore = true) => {
-    setEditor(undefined);
-    if (restore) restoreFocus();
-  };
   const plural = config.title.toLowerCase();
   const the = article(config);
 
@@ -45,22 +42,10 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
       tenant
       title={config.title}
       breadcrumb={[{ label: 'Institucional' }, { label: config.title }]}
-      actions={
-        writable && can('create') && creatable.length > 0 && (
-          <Button
-            onClick={(event) => {
-              trigger.current = event.currentTarget;
-              setEditor(null);
-            }}
-            aria-haspopup="dialog"
-            tone="primary"
-            labelIconClass="fa fa-plus"
-            aria-label={`Cadastrar ${config.noun}`}
-          >
-            Cadastrar
-          </Button>
-        )
-      }
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={writable && can('create') && creatable.length > 0 ? { render: (close) =>
+        <CatalogEditor config={config} row={null} creatable={creatable} onClose={close} />,
+      } : undefined}
     >
       <div data-tour={`${config.tour}-list`}>
         <BusinessList
@@ -127,11 +112,9 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
                       leftIconClass="fa fa-pencil"
                       title="Editar cadastro"
                       aria-label={`Editar ${config.noun} ${row.name}`}
-                      aria-haspopup="dialog"
-                      onClick={(event) => {
-                        trigger.current = event.currentTarget;
-                        setEditor(row);
-                      }}
+                      onClick={(event) => record.open(event.currentTarget, (close) =>
+                        <CatalogEditor config={config} row={row} creatable={creatable} onClose={close} />,
+                      )}
                     />
                   )}
                 </div>
@@ -169,7 +152,6 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
           ]}
         />
       </div>
-      {editor !== undefined && <CatalogEditorModal config={config} row={editor} creatable={creatable} onClose={closeEditor} />}
       {preview && (
         <CatalogPreview
           config={config}

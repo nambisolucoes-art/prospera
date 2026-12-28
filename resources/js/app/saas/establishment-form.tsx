@@ -15,7 +15,7 @@ import ContactFields from './ContactFields';
 import OrganizationProfileNav from './OrganizationProfileNav';
 import SaasLayout from './SaasLayout';
 import { organizationEntryHref, organizationFormNavigation } from './organizationNavigation';
-import PromoteEstablishmentModal from './PromoteEstablishmentModal';
+import PromoteEstablishmentEditor from './PromoteEstablishmentEditor';
 import {
   companyName,
   type CompanyLabel,
@@ -75,7 +75,7 @@ export default function EstablishmentForm({
   return (
     <SaasLayout
       tenant
-      title={establishment ? 'Editar estabelecimento' : 'Cadastrar estabelecimento'}
+      title={establishment ? `Editar estabelecimento: ${establishment.trade_name || establishment.name}` : 'Cadastrar estabelecimento'}
       breadcrumb={establishment ? [
         { label: 'Organização', href: organizationEntryHref(auth.permissions) },
         { label: establishment.trade_name || establishment.name },
@@ -85,7 +85,7 @@ export default function EstablishmentForm({
         { label: 'Cadastrar' },
       ]}
       actions={mayPromote && (
-        <Button tone="primary" leftIconClass="fa fa-flag" aria-haspopup="dialog"
+        <Button tone="primary" leftIconClass="fa fa-flag"
           onClick={(event) => { trigger.current = event.currentTarget; setPromoting(true); }}>
           Tornar principal
         </Button>
@@ -225,7 +225,7 @@ export default function EstablishmentForm({
         </BusinessForm>
       </CardBox>
       {promoting && establishment && (
-        <PromoteEstablishmentModal
+        <PromoteEstablishmentEditor
           establishment={establishment}
           actionSuffix={navigation.suffix}
           onClose={() => {

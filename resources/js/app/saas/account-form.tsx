@@ -8,7 +8,7 @@ import { organizationFormNavigation } from './organizationNavigation';
 export default function AccountFormPage({ client, tenant = false }: { client?: ClientData; tenant?: boolean }) {
   const { url } = useApiPage();
   const navigation = organizationFormNavigation(url);
-  const title = tenant ? 'Dados da conta' : client ? 'Editar conta' : 'Cadastrar conta';
+  const title = tenant ? 'Dados da conta' : client ? `Editar conta: ${client.name}` : 'Cadastrar conta';
   return (
     <SaasLayout title={title} tenant={tenant}
       breadcrumb={tenant ? [...(navigation.back ? [{ label: 'Organização', href: navigation.back }] : []), { label: title }] : [{ label: 'Contas', href: '/dashboard' }, { label: title }]}>

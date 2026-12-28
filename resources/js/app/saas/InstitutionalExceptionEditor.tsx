@@ -4,7 +4,7 @@ import { DateField, Field, Select } from '@/components/BusinessForm/BusinessForm
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import FormField from '@/components/FormField/FormField';
 import FormHelp from '@/components/FormHelp/FormHelp';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
 import InstitutionalShiftsEditor, { blankShift } from './InstitutionalShiftsEditor';
@@ -16,7 +16,7 @@ import './Institutional.css';
 
 // Cadastro e edição de uma exceção de horário. Na empresa, mostra o alcance sobre as unidades e, para atingir as que têm
 // horário próprio, exige a confirmação do resumo; o servidor recalcula o alcance e recusa se ele tiver mudado.
-export default function InstitutionalExceptionModal({ owner, exception, onClose }: {
+export default function InstitutionalExceptionEditor({ owner, exception, onClose }: {
   owner: ProfileOwner; exception?: HourException; onClose: () => void;
 }) {
   const contextUrl = useContextUrl();
@@ -53,7 +53,7 @@ export default function InstitutionalExceptionModal({ owner, exception, onClose 
   const action = exception ? `${ownerBase(owner)}/excecoes/${exception.id}` : `${ownerBase(owner)}/excecoes`;
 
   return (
-    <Modal open bootstrap manageFocus size="large" title={exception ? 'Editar exceção de horário' : 'Cadastrar exceção de horário'} onClose={onClose}>
+    <RecordDialog inline open bootstrap manageFocus size="large" title={exception ? 'Editar exceção de horário' : 'Cadastrar exceção de horário'} onClose={onClose}>
       <BusinessForm className="business-form--wide-labels" action={action} method={exception ? 'patch' : 'post'}
         options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => {
@@ -126,6 +126,6 @@ export default function InstitutionalExceptionModal({ owner, exception, onClose 
           );
         }}
       </BusinessForm>
-    </Modal>
+    </RecordDialog>
   );
 }

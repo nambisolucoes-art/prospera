@@ -59,6 +59,12 @@ export function businessListTourSteps({
       onEnter: openDisclosure,
     },
     at(
+      'business-create',
+      'Cadastrar',
+      'Use Cadastrar, à direita de Colunas, ou selecione a aba Cadastro. Ao salvar, você volta à mesma listagem.',
+      'Tabela',
+    ),
+    at(
       'business-table',
       'Consultar registros',
       table ??
@@ -120,9 +126,15 @@ export function businessListTourSteps({
         '[data-tour="business-row-actions"] button, [data-tour="business-row-actions"] a',
     },
     at(
+      'business-pagination',
+      'Paginação',
+      'Use as setas para abrir a primeira, anterior, próxima ou última página. As setas indisponíveis ficam desativadas.',
+      'Páginas',
+    ),
+    at(
       'business-page-size',
       'Registros por página',
-      'Escolha a quantidade de registros exibida em cada página. O tutorial não muda a seleção.',
+      'À direita da paginação, escolha a quantidade de registros exibida em cada página. O tutorial não muda a seleção.',
       'Páginas',
     ),
     {
@@ -139,11 +151,5 @@ export function businessListTourSteps({
       ],
       onEnter: openDisclosure,
     },
-    at(
-      'business-pagination',
-      'Paginação',
-      'Use as setas para abrir a primeira, anterior, próxima ou última página. As setas indisponíveis ficam desativadas.',
-      'Páginas',
-    ),
   ];
 }

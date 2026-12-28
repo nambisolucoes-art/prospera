@@ -16,6 +16,13 @@ export function pageHeaderTourSteps(title: string): TourStep[] {
       text: 'A trilha mostra a sua localização no sistema. Use os links para retornar às telas anteriores.',
     },
     {
+      id: 'record-tabs',
+      target: '[data-tour="record-tabs"]',
+      group: 'Conheça a tela',
+      title: 'Listagem e Cadastro',
+      text: 'Alterne entre a lista e o formulário na mesma página. Voltar à Listagem mantém a busca, os filtros e a página.',
+    },
+    {
       id: 'page-actions',
       target: '[data-tour="page-actions"]',
       group: 'Ações da tela',

@@ -67,7 +67,7 @@ assert.equal(
         .count(),
     0,
 );
-await a.goto(root + "/contas/laboratorio-conta-1/organizacao", {
+await a.goto(root + "/contas/laboratorio-conta-1/configuracoes/organizacao", {
     waitUntil: "domcontentloaded",
 });
 await a.goBack({ waitUntil: "domcontentloaded" });

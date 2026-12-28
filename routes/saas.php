@@ -17,10 +17,6 @@ Route::middleware(['auth', 'can:access-saas', 'verified'])->group(function () {
             ->name('index')
             ->middleware('can:platform.users.list');
 
-        Route::get('cadastrar', [UserController::class, 'create'])
-            ->name('create')
-            ->middleware('can:platform.users.create');
-
         Route::get('{userId}/foto/{version}', [ProfilePhotoController::class, 'showDirectory'])
             ->whereNumber('userId')
             ->whereUuid('version')
@@ -37,15 +33,12 @@ Route::middleware(['auth', 'can:access-saas', 'verified'])->group(function () {
             ->name('index')
             ->middleware('can:platform.accounts.list');
 
-        Route::get('cadastrar', [ClientController::class, 'create'])
-            ->name('create')
-            ->middleware('can:platform.accounts.create');
-
         Route::post('/', [ClientController::class, 'store'])
             ->name('store')
             ->middleware('can:platform.accounts.create');
 
         Route::get('{client}', [ClientController::class, 'show'])
+            ->whereNumber('client')
             ->name('show')
             ->middleware('can:platform.accounts.view');
 
@@ -76,6 +69,7 @@ Route::middleware(['auth', 'can:access-saas', 'verified'])->group(function () {
             ->middleware('can:platform.inspection.start');
 
         Route::patch('{client}', [ClientController::class, 'update'])
+            ->whereNumber('client')
             ->name('update')
             ->middleware('can:platform.accounts.update');
     });

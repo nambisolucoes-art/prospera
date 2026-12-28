@@ -90,15 +90,24 @@ export function accountNavigation(
     ...entry(permissions, 'job-titles', { key: 'job-titles', label: 'Funções', href: '@/funcoes', iconClass: 'ti-bookmark-alt' }),
   ];
   const organizationHref = organizationEntryHref(permissions);
-  const organization: SidebarEntry[] = organizationHref
-    ? [{ key: 'organization', label: 'Organização', href: organizationHref, iconClass: 'ti-layout-grid2' }]
+  const settings: SidebarEntry[] = organizationHref
+    ? [{
+        key: 'settings', label: 'Configurações', iconClass: 'ti-settings',
+        children: [{
+          key: 'organization',
+          label: organizationHref === '@/institucional' ? 'Perfis institucionais'
+            : organizationHref === '@/midia' ? 'Biblioteca de mídia' : 'Organização',
+          href: organizationHref,
+          iconClass: 'ti-layout-grid2',
+        }],
+      }]
     : [];
   return [
     ...(permissions.includes('account.dashboard.view') ? accountEntries : []),
     ...(records.length ? [{ key: 'records', title: 'Cadastros' }, ...records] : []),
-    ...organization,
     ...(institutional.length ? [{ key: 'institutional', title: 'Institucional' }, ...institutional] : []),
     ...entry(permissions, 'users', { key: 'users', label: 'Usuários', href: '@/usuarios', iconClass: 'ti-user' }, '@/usuarios/cadastrar'),
+    ...settings,
     ...shared,
   ];
 }

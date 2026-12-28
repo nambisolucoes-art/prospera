@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import BusinessForm, { BusinessFormActions, BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { Accordion } from '@/components/Tabs/Tabs';
 import { apiRequest } from '@/utils/apiRequest';
 import AssignmentFields, { type AssignmentOption } from './AssignmentFields';
@@ -12,7 +12,7 @@ import './Access.css';
 export type AssignmentSummary = { id: number; role: string; scope: string; location: string; coverage: string; effective_permissions?: string[]; can_remove?: boolean };
 type Summary = { assignments: AssignmentSummary[]; options: AssignmentOption[] };
 
-export default function MembershipAssignmentsModal({ membership, name, onClose }: {
+export default function MembershipAssignmentsEditor({ membership, name, onClose }: {
   membership: number;
   name: string;
   onClose: () => void;
@@ -31,7 +31,7 @@ export default function MembershipAssignmentsModal({ membership, name, onClose }
   }, [action]);
 
   return (
-    <Modal open title={'Atribuições de ' + name} onClose={onClose} size="large" contentClassName="membership-assignment-dialog" bootstrap manageFocus>
+    <RecordDialog inline open title={'Atribuições de ' + name} onClose={onClose} size="large" contentClassName="membership-assignment-dialog" bootstrap manageFocus>
       {data ? (
         <BusinessForm action={action} method="patch" onSuccess={onClose}>
           {({ processing, errors }) => (
@@ -63,7 +63,7 @@ export default function MembershipAssignmentsModal({ membership, name, onClose }
           )}
         </BusinessForm>
       ) : <p role={error ? 'alert' : 'status'}>{error ? 'Não foi possível abrir as atribuições.' : 'Carregando…'}</p>}
-    </Modal>
+    </RecordDialog>
   );
 }
 

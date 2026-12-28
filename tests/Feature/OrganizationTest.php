@@ -141,21 +141,27 @@ final class OrganizationTest extends TestCase
         $foreign = $this->createCompany($other);
         $primary = $company->primaryEstablishment()->sole();
 
-        $this->actingAs($owner)->getJson('/conta/organizacao')
+        $this->actingAs($owner)->getJson('/conta/configuracoes/organizacao')
             ->assertOk()
             ->assertJsonCount(1, 'companies.data')
             ->assertJsonPath('establishments.data.0.id', $primary->id);
 
-        $this->getJson('/conta/organizacao?recolhida=1')
+        $this->getJson('/conta/configuracoes/organizacao?recolhida=1')
             ->assertOk()
             ->assertJsonPath('establishments', null);
 
-        $branch = '/conta/organizacao?empresa='.$company->id;
+        $this->getJson('/conta/configuracoes/organizacao?search=sem-correspondencia')
+            ->assertOk()
+            ->assertJsonCount(0, 'companies.data')
+            ->assertJsonPath('filters.search', 'sem-correspondencia');
+        $this->getJson('/conta/organizacao')->assertNotFound();
+
+        $branch = '/conta/configuracoes/organizacao?empresa='.$company->id;
         $this->getJson($branch)
             ->assertOk()
             ->assertJsonPath('expandedCompany', $company->id)
             ->assertJsonPath('establishments.data.0.id', $primary->id);
-        $this->getJson('/conta/organizacao?empresa='.$foreign->id)->assertNotFound();
+        $this->getJson('/conta/configuracoes/organizacao?empresa='.$foreign->id)->assertNotFound();
 
         $this->patch('/conta/empresas/'.$company->id.'?origem=organizacao', ['name' => 'Empresa editada'])
             ->assertSessionHasNoErrors()
@@ -167,16 +173,52 @@ final class OrganizationTest extends TestCase
 
         $this->patch('/conta?origem=organizacao', ['name' => 'Conta editada'])
             ->assertSessionHasNoErrors()
-            ->assertRedirect($this->accountPath('/conta/organizacao?nivel=conta'));
+            ->assertRedirect($this->accountPath('/conta/configuracoes/organizacao?nivel=conta'));
 
         $member = Role::where('account_id', $company->account_id)->where('system_key', 'member')->sole();
         $reader = User::factory()->forAccount($company->account_id, $member)->create();
 
-        $this->actingAs($reader)->getJson('/conta/organizacao')
+        $this->actingAs($reader)->getJson('/conta/configuracoes/organizacao')
             ->assertOk()
             ->assertJsonPath('companies', null)
             ->assertJsonPath('establishments.data.0.id', $primary->id);
-        $this->getJson('/conta/organizacao?empresa='.$foreign->id)->assertNotFound();
+        $this->getJson('/conta/configuracoes/organizacao?empresa='.$foreign->id)->assertNotFound();
+    }
+
+    public function test_organization_expands_visible_branches_together_and_paginates_one_branch(): void
+    {
+        [, $owner] = $this->account();
+        $first = $this->createCompany($owner);
+        $second = $this->createCompany($owner, ['document' => '99.888.777/0001-00']);
+        [, $other] = $this->account('Outra conta');
+        $foreign = $this->createCompany($other);
+
+        $this->actingAs($owner);
+        for ($index = 1; $index <= 25; $index++) {
+            $this->post('/conta/estabelecimentos', $this->establishmentPayload($first, [
+                'name' => sprintf('Loja %02d', $index),
+            ]))->assertSessionHasNoErrors();
+        }
+
+        $path = '/conta/configuracoes/organizacao';
+        $this->getJson($path.'?expandir=1')
+            ->assertOk()
+            ->assertJsonCount(25, "branches.{$first->id}.data")
+            ->assertJsonPath("branches.{$first->id}.total", 26)
+            ->assertJsonCount(1, "branches.{$second->id}.data")
+            ->assertJsonMissingPath("branches.{$foreign->id}");
+
+        $this->getJson($path.'?expandir=1&unidade_empresa='.$first->id.'&unidades=2')
+            ->assertOk()
+            ->assertJsonCount(1, "branches.{$first->id}.data")
+            ->assertJsonPath("branches.{$first->id}.current_page", 2)
+            ->assertJsonPath("branches.{$second->id}.current_page", 1);
+
+        $this->getJson($path.'?expandidas='.$second->id.','.$foreign->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'branches')
+            ->assertJsonMissingPath("branches.{$first->id}")
+            ->assertJsonMissingPath("branches.{$foreign->id}");
     }
 
     public function test_an_account_with_several_companies_lists_counts_and_filters_in_the_database(): void

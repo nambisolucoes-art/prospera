@@ -13,6 +13,7 @@ use App\Domains\Organizacao\Application\Queries\Companies\ListCompaniesQuery;
 use App\Domains\Organizacao\Application\Queries\Companies\ListCompanyOptionsQuery;
 use App\Domains\Organizacao\Application\Queries\Companies\ShowCompanyQuery;
 use App\Domains\Organizacao\Application\Queries\Establishments\ListEstablishmentsQuery;
+use App\Domains\Organizacao\Application\Queries\Establishments\ListOrganizationBranchesQuery;
 use App\Domains\Organizacao\Domain\Models\Company;
 use App\Domains\Organizacao\Domain\Models\Establishment;
 use App\Models\User;
@@ -30,6 +31,7 @@ final class OrganizationController
         ShowCompanyQuery $showCompany,
         ListCompanyOptionsQuery $listCompanyOptions,
         ListEstablishmentsQuery $listEstablishments,
+        ListOrganizationBranchesQuery $listBranches,
         EffectivePermissions $permissions,
     ): JsonResponse|View {
         $user = $request->user();
@@ -45,10 +47,11 @@ final class OrganizationController
         );
 
         $account = $context->requireAccount();
-        $path = $context->path('organizacao');
+        $path = $context->path('configuracoes/organizacao');
+        $filters = ListCompaniesData::fromInput($request->query());
         $requestedCompany = $request->integer('empresa') ?: null;
         $companyPage = $canListCompanies
-            ? $listCompanies->execute($account->id, ListCompaniesData::fromInput([]), $path, $companyNodes)
+            ? $listCompanies->execute($account->id, $filters, $path, $companyNodes)
             : null;
 
         $expanded = null;
@@ -57,7 +60,7 @@ final class OrganizationController
         if ($canListCompanies && $requestedCompany !== null) {
             abort_unless($companyNodes->covers(AccessNode::company($account->id, $requestedCompany)), 404);
             $listedCompany = $companyPage?->getCollection()->find($requestedCompany);
-            $focusedCompany = $listedCompany === null
+            $focusedCompany = $listedCompany === null && $filters->search === '' && $filters->active === null
                 ? $showCompany->execute($account->id, $requestedCompany)
                 : null;
 
@@ -73,34 +76,81 @@ final class OrganizationController
             $expanded = $companyPage?->first()?->id;
         }
 
-        $unitPage = $canListUnits && (! $canListCompanies || $expanded !== null)
+        $expandedInput = $request->query('expandidas');
+        $expanding = $canListCompanies && $canListUnits
+            && ($request->boolean('expandir') || is_string($expandedInput));
+        $branches = [];
+        if ($expanding && $companyPage !== null) {
+            $visibleIds = $companyPage->getCollection()->modelKeys();
+            if ($focusedCompany !== null) {
+                $visibleIds[] = $focusedCompany->id;
+            }
+            $requestedIds = is_string($expandedInput) ? explode(',', $expandedInput) : [];
+            $selected = $request->boolean('expandir')
+                ? $visibleIds
+                : array_values(array_filter($visibleIds, fn (int $id): bool => in_array((string) $id, $requestedIds, true)));
+            $pagedCompany = $request->integer('unidade_empresa');
+            $pageSize = ListEstablishmentsData::fromInput([])->pageSize;
+            $firstPageIds = array_values(array_filter($selected, fn (int $id): bool => $id !== $pagedCompany));
+            $branches = $listBranches->execute($account->id, $firstPageIds, $unitNodes, $pageSize);
+
+            if (in_array($pagedCompany, $selected, true)) {
+                $branches[$pagedCompany] = $listEstablishments->execute(
+                    $account->id,
+                    ListEstablishmentsData::fromInput(['company' => $pagedCompany]),
+                    $path,
+                    'unidades',
+                    $unitNodes,
+                );
+            }
+
+            foreach ($branches as $companyId => $branch) {
+                $branch->withPath($path)->withQueryString()->appends('unidade_empresa', (string) $companyId);
+                $branch->through(fn (Establishment $unit): array => $this->unit($user, $unit));
+            }
+        }
+
+        $unitPage = ! $expanding && $canListUnits && (! $canListCompanies || $expanded !== null)
             ? $listEstablishments->execute(
                 $account->id,
-                ListEstablishmentsData::fromInput(['company' => $expanded]),
+                ListEstablishmentsData::fromInput([
+                    ...($canListCompanies ? [] : $request->query()),
+                    'company' => $expanded,
+                ]),
                 $path,
-                'unidades',
+                $canListCompanies ? 'unidades' : 'page',
                 $unitNodes,
             )
             : null;
 
         return ApiPage::respond([
             'account' => $account->only(['name']),
+            'filters' => $filters->toArray(),
             'companies' => $companyPage?->through(fn (Company $company) => $this->company($user, $company)),
             'focusedCompany' => $focusedCompany === null ? null : $this->company($user, $focusedCompany),
-            'establishments' => $unitPage?->through(fn (Establishment $unit) => [
-                'id' => $unit->id,
-                'name' => $unit->name,
-                'trade_name' => $unit->trade_name,
-                'classification' => $unit->legalClassification(),
-                'is_primary' => $unit->is_primary,
-                'active' => $unit->active,
-                'company_name' => $unit->company->trade_name ?: $unit->company->name,
-                'can_view' => $user->can('account.establishments.view', AccessNode::establishment($unit->account_id, $unit->company_id, $unit->id)),
-                'can_update' => $user->can('account.establishments.update', AccessNode::establishment($unit->account_id, $unit->company_id, $unit->id)),
-            ]),
+            'establishments' => $unitPage?->through(fn (Establishment $unit): array => $this->unit($user, $unit)),
+            'branches' => $branches,
             'expandedCompany' => $expanded,
             'level' => $request->query('nivel') === 'conta' ? 'conta' : null,
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function unit(User $user, Establishment $unit): array
+    {
+        $node = AccessNode::establishment($unit->account_id, $unit->company_id, $unit->id);
+
+        return [
+            'id' => $unit->id,
+            'name' => $unit->name,
+            'trade_name' => $unit->trade_name,
+            'classification' => $unit->legalClassification(),
+            'is_primary' => $unit->is_primary,
+            'active' => $unit->active,
+            'company_name' => $unit->company->trade_name ?: $unit->company->name,
+            'can_view' => $user->can('account.establishments.view', $node),
+            'can_update' => $user->can('account.establishments.update', $node),
+        ];
     }
 
     /** @return array<string, mixed> */

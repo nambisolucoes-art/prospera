@@ -112,7 +112,7 @@ const screens = [
     ["inicio-conta-a", A],
     ["empresas", A + "/empresas"],
     ["estabelecimentos", A + "/estabelecimentos"],
-    ["organizacao", A + "/organizacao"],
+    ["organizacao", A + "/configuracoes/organizacao"],
     ["clientes-consolidado", A + "/estabelecimento/todos/clientes?unidades=" + units.join(",")],
     ["fornecedores-consolidado", A + "/estabelecimento/todos/fornecedores?unidades=" + units.join(",")],
     ["usuarios", A + "/usuarios"],

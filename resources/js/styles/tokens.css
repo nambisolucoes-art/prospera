@@ -38,17 +38,16 @@
   --bold-color-primary: var(--prospera-blue);
   --bold-color-navigation: var(--prospera-navy);
   --bold-color-navigation-accent: var(--prospera-lime);
-  /* Tons auxiliares atualizados, independentes da marca Prospera. */
-  --bold-color-list-action: #2e5cb8;
-  --bold-color-danger: #ef4444;
-  --bold-validation-message-color: var(--bold-color-danger);
+  --bold-color-list-action: var(--bold-edit-blue);
+  --bold-color-danger: #f05050;
+  --bold-validation-message-color: #f6504d;
   --bold-validation-message-size: 12px;
-  --bold-color-info: #0284c7;
-  --bold-color-success: #16a34a;
-  --bold-color-pink: #db2777;
-  --bold-color-purple: #7c3aed;
-  --bold-color-warning: #f59e0b;
-  --bold-color-inverse: #475569;
+  --bold-color-info: #34d3eb;
+  --bold-color-success: #81c868;
+  --bold-color-pink: #fb6d9d;
+  --bold-color-purple: #7266ba;
+  --bold-color-warning: #ffbd4a;
+  --bold-color-inverse: #4c5667;
 
   --prospera-inspection-background: #fff3d6;
   --prospera-inspection-text: #664400;

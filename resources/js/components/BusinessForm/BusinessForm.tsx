@@ -1,19 +1,27 @@
 import { useApiPage } from '@/hooks/useApiPage';
 import Form from '@/components/ApiForm/ApiForm';
 import Link from '@/components/ApiLink/ApiLink';
-import type { ComponentProps, ReactNode } from 'react';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
 import Button, { type ButtonTone } from '@/components/Button/Button';
 import { navigateAfterWave } from '@/utils/initWaves';
+import { RecordFormContext } from '@/components/PageTabs/RecordTabsContext';
 import './BusinessForm.css';
 
 export default function BusinessForm({
   className,
+  options,
+  keepRecordOpen = false,
   ...props
-}: ComponentProps<typeof Form>) {
+}: ComponentProps<typeof Form> & { keepRecordOpen?: boolean }) {
+  const record = useContext(RecordFormContext);
+
+  const afterSave = keepRecordOpen ? record?.refresh ?? record?.saved : record?.saved;
+
   return (
     <Form
       data-tour="business-form"
       {...props}
+      options={afterSave ? { ...options, afterSave } : options}
       noValidate
       className={className ? `business-form ${className}` : 'business-form'}
     />
@@ -68,6 +76,7 @@ export function BusinessFormActions({
   children?: ReactNode;
 }) {
   const { navigate } = useApiPage();
+  const record = useContext(RecordFormContext);
   const Container = inline ? 'div' : 'footer';
   return (
     <Container
@@ -78,7 +87,7 @@ export function BusinessFormActions({
           : 'business-form__actions'
       }
     >
-      {cancelHref && (
+      {cancelHref && !record && (
         <Link
           href={cancelHref}
           className="button button--white waves-effect"
@@ -89,8 +98,8 @@ export function BusinessFormActions({
           Cancelar
         </Link>
       )}
-      {!cancelHref && onCancel && (
-        <Button tone="white" disabled={processing} onClick={onCancel}>
+      {(record || (!cancelHref && onCancel)) && (
+        <Button tone="white" disabled={processing} onClick={onCancel ?? record?.cancel}>
           Cancelar
         </Button>
       )}

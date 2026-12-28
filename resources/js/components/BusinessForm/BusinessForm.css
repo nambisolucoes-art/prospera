@@ -23,7 +23,7 @@
   border-top: 1px solid var(--bold-color-border);
 }
 .business-form .formField { margin-bottom: 10px; }
-.business-form .formField__label { color: var(--bold-color-text); font-size: 13px; line-height: 1.4; }
+.business-form .formField__label { font-size: 13px; line-height: 1.4; }
 .business-form .textInput { height: var(--business-control-height); padding: 5px 10px; font-size: 13px; max-width: 640px; }
 .business-form .textInputPassword { max-width: 640px; }
 .business-form .business-form__short-control { max-width: 240px; }

@@ -4,10 +4,13 @@ import BusinessList, { type BusinessColumn, type PageSummary } from '@/component
 import BusinessListSearch from '@/components/BusinessList/BusinessListSearch';
 import { useBusinessListFilters } from '@/components/BusinessList/useBusinessListFilters';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
+import { useApiPage } from '@/hooks/useApiPage';
 import AccountPreview from './AccountPreview';
 import AccountInspection from './AccountInspection';
 import { formatTaxDocument } from '@/utils/formatTaxDocument';
+import AccountForm from './account-form';
 import SaasLayout from './SaasLayout';
+import { useRecordDetails } from './useRecordDetails';
 
 type AccountRow = {
   id: number; name: string; document: string | null; person_type: string | null;
@@ -15,6 +18,9 @@ type AccountRow = {
 };
 
 export default function Accounts({ accounts, search }: { accounts: PageSummary & { data: AccountRow[] }; search: string }) {
+  const record = useRecordDetails();
+  const { props: { auth } } = useApiPage();
+  const canCreate = auth.permissions.includes('platform.accounts.create');
   const [preview, setPreview] = useState<{ id: number; name: string }>();
   const [inspection, setInspection] = useState<{ id: number; name: string }>();
   const trigger = useRef<HTMLElement | null>(null);
@@ -25,7 +31,7 @@ export default function Accounts({ accounts, search }: { accounts: PageSummary &
         <Button iconOnly tone="primary" leftIconClass="fa fa-info" title="Visualizar cadastro"
           aria-label={`Visualizar conta ${account.name}`} aria-haspopup="dialog"
           onClick={(event) => { trigger.current = event.currentTarget; setPreview({ id: account.id, name: account.name }); }} />
-        <Button href={`/saas/contas/${account.id}/editar`} iconOnly tone="primary" leftIconClass="fa fa-pencil"
+        <Button onClick={(event) => record.remote(event.currentTarget, AccountForm, `/saas/contas/${account.id}/editar`)} iconOnly tone="primary" leftIconClass="fa fa-pencil"
           title="Editar cadastro" aria-label={`Editar conta ${account.name}`} />
         <Button iconOnly tone="inverse" leftIconClass="fa fa-sign-in" title="Inspecionar conta"
           aria-label={`Inspecionar conta ${account.name}`} aria-haspopup="dialog"
@@ -45,7 +51,8 @@ export default function Accounts({ accounts, search }: { accounts: PageSummary &
   ];
 
   return (
-    <SaasLayout title="Contas" actions={<Button href="/saas/contas/cadastrar" tone="primary" labelIconClass="fa fa-plus" aria-label="Cadastrar conta">Cadastrar</Button>}>
+    <SaasLayout title="Contas" records recordDetails={record.details} onCloseRecord={record.close}
+      registration={canCreate ? { render: () => <AccountForm /> } : undefined}>
       <BusinessList label="Listagem de contas" preferenceKey="accounts" page={accounts} rows={accounts.data}
         columns={columns} rowKey={(account) => account.id} empty={search ? 'Nenhuma conta encontrada.' : 'Nenhuma conta cadastrada.'}
         filters={<BusinessListSearch label="Buscar conta" placeholder="Buscar por nome, CPF ou CNPJ" maxLength={100}

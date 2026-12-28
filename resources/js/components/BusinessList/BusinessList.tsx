@@ -1,11 +1,14 @@
+import { RecordListContext } from '@/components/PageTabs/RecordTabsContext';
+import Button from '@/components/Button/Button';
 import Link from '@/components/ApiLink/ApiLink';
 import { useApiPage as usePage } from '@/hooks/useApiPage';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import CardBox from '@/components/CardBox/CardBox';
 import SelectChecklist from '@/components/SelectControl/SelectChecklist';
 import SelectControl from '@/components/SelectControl/SelectControl';
 import Table from '@/components/Table/Table';
 import type { SessionProps } from '@/types/Session.types';
+import BusinessListBranch, { type ExpandedRows } from './BusinessListBranch';
 import './BusinessList.css';
 
 export type PageSummary = {
@@ -56,10 +59,13 @@ function readPreferences(key: string): Preferences {
   return defaultPreferences;
 }
 
-export default function BusinessList<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty }: {
+export default function BusinessList<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions }: {
   label: string; preferenceKey: string; filters?: ReactNode; page: PageSummary;
-  rows: Row[]; columns: BusinessColumn<Row>[]; rowKey: (row: Row) => number; empty: string;
+  rows: Row[]; columns: BusinessColumn<Row>[]; rowKey: (row: Row) => string | number; empty: string;
+  expandRow?: (row: Row) => ExpandedRows<Row> | undefined;
+  toolbarActions?: ReactNode;
 }) {
+  const create = useContext(RecordListContext);
   const { props, url, navigate } = usePage<SessionProps>();
   const pageSizeId = useId();
   const key = `prospera.table.${props.auth.user?.id ?? 'local'}.${preferenceKey}`;
@@ -201,84 +207,105 @@ export default function BusinessList<Row>({ label, preferenceKey, filters, page,
     setPreferences((current) => compact ? { ...current, compactHidden: next } : { ...current, hidden: next });
   }
 
+  function cells(row: Row, nested = false) {
+    return visible.map((column) => {
+      const content = <div className="business-list__cell">{column.render(row)}</div>;
+      return <td key={column.id} data-column={column.id} data-tour={column.id === 'actions' ? 'business-row-actions' : undefined}>
+        {nested ? <div className="business-list__branch-cell">
+          <div className="business-list__branch-inner">{content}</div>
+        </div> : content}
+      </td>;
+    });
+  }
+
   return (
     <CardBox className="business-list" data-tour="business-list">
       {filters && <div className="business-list__filters" data-tour="business-filters">{filters}</div>}
-      <div className="business-list__summary">
-        <span>{page.total} {page.total === 1 ? 'registro' : 'registros'}</span>
-        <div className="business-list__columns" data-tour="business-columns">
-          <SelectChecklist label="Colunas" options={orderedColumns.map((column) => ({
-            id: column.id,
-            label: column.label,
-            checked: column.locked || !hidden.includes(column.id),
-            disabled: column.locked || (visible.length === 1 && visible[0].id === column.id),
-          }))}
-            onChange={setColumnVisibility} />
-        </div>
-      </div>
-      <div ref={tableViewport} className="business-list__table" data-tour="business-table" role="region" aria-label={label}>
-        <Table hover condensed headerTone="primary">
-          <colgroup>{visible.map((column) => {
-            const share = availableWeight > 0 ? weightOf(column) / availableWeight : 0;
-            const width = hasFixedWidth(column)
-              ? fixedWidthOf(column)
-              : `calc(${share * 100}cqw - ${share * fixedWidth}px)`;
-            return <col key={column.id} style={{ width }} />;
-          })}</colgroup>
-          <thead>
-            <tr>{visible.map((column, index) => {
-              const neighbor = visible[index + 1];
-              return (
-                <th key={column.id} scope="col" data-column={column.id}>
-                  <span className="business-list__heading" title={column.label}>{column.label}</span>
-                  {!compact && !hasFixedWidth(column) && neighbor && !hasFixedWidth(neighbor) && (
-                    <span className="business-list__resize" data-tour="business-resize" role="separator" tabIndex={0} aria-orientation="vertical"
-                      aria-label={`Redimensionar colunas ${column.label} e ${neighbor.label}`}
-                      aria-valuenow={Math.round(100 * weightOf(column) / (weightOf(column) + weightOf(neighbor)))}
-                      onPointerDown={(event) => startResize(event, column, neighbor)}
-                      onPointerMove={(event) => {
-                        const current = drag.current;
-                        if (current?.pointerId === event.pointerId) resize(current.pair, event.clientX - current.x);
-                      }}
-                      onLostPointerCapture={() => { drag.current = null; }}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                        event.preventDefault();
-                        const pair = measurePair(event.currentTarget, column, neighbor);
-                        if (pair) resize(pair, event.key === 'ArrowRight' ? 10 : -10);
-                      }} />
-                  )}
-                </th>
-              );
-            })}</tr>
-          </thead>
-          <tbody>
-            {rows.length ? rows.map((row) => (
-              <tr key={rowKey(row)}>{visible.map((column) => (
-                <td key={column.id} data-column={column.id} data-tour={column.id === 'actions' ? 'business-row-actions' : undefined}>
-                  <div className="business-list__cell">{column.render(row)}</div>
-                </td>
-              ))}</tr>
-            )) : <tr><td className="business-list__empty" colSpan={Math.max(1, visible.length)}>{empty}</td></tr>}
-          </tbody>
-        </Table>
-      </div>
-      <footer className="business-list__footer">
-        <div className="business-list__range">
-          <span>{page.from !== null ? `${page.from} a ${page.to} de ${page.total}` : '0 registros'}</span>
-          <div className="business-list__page-size" data-tour="business-page-size">
-            <SelectControl menuTourTarget="business-page-size-options" id={pageSizeId} label="Registros por página" value={String(page.per_page)}
-              options={pageSizeOptions} onChange={changePageSize} />
+      <div className="business-list__frame">
+        <div className="business-list__summary">
+          <span>{page.total} {page.total === 1 ? 'registro' : 'registros'}</span>
+          <div className="business-list__toolbar">
+            {toolbarActions && <div className="business-list__toolbar-extra">{toolbarActions}</div>}
+            <div className="business-list__columns" data-tour="business-columns">
+              <SelectChecklist label="Colunas" options={orderedColumns.map((column) => ({
+                id: column.id,
+                label: column.label,
+                checked: column.locked || !hidden.includes(column.id),
+                disabled: column.locked || (visible.length === 1 && visible[0].id === column.id),
+              }))}
+                onChange={setColumnVisibility} />
+            </div>
+            {create && <div data-tour="business-create">
+              <Button className="business-list__create" tone="primary" labelIconClass="fa fa-plus" disabled={create.disabled}
+                onClick={(event) => create.open(event.currentTarget)}>Cadastrar</Button>
+            </div>}
           </div>
         </div>
-        <nav className="business-list__pages" data-tour="business-pagination" aria-label="Paginação">
-          <PageLink href={page.prev_page_url ? page.first_page_url : null} label="Primeira página" icon="fa-angle-double-left" />
-          <PageLink href={page.prev_page_url} label="Página anterior" icon="fa-angle-left" />
-          <span aria-current="page" aria-label={`Página ${page.current_page} de ${page.last_page}`}>{page.current_page}</span>
-          <PageLink href={page.next_page_url} label="Próxima página" icon="fa-angle-right" />
-          <PageLink href={page.next_page_url ? page.last_page_url : null} label="Última página" icon="fa-angle-double-right" />
-        </nav>
-      </footer>
+        <div ref={tableViewport} className="business-list__table" data-tour="business-table" role="region" aria-label={label}>
+          <Table hover condensed headerTone="primary">
+            <colgroup>{visible.map((column) => {
+              const share = availableWeight > 0 ? weightOf(column) / availableWeight : 0;
+              const width = hasFixedWidth(column)
+                ? fixedWidthOf(column)
+                : `calc(${share * 100}cqw - ${share * fixedWidth}px)`;
+              return <col key={column.id} style={{ width }} />;
+            })}</colgroup>
+            <thead>
+              <tr>{visible.map((column, index) => {
+                const neighbor = visible[index + 1];
+                return (
+                  <th key={column.id} scope="col" data-column={column.id}>
+                    <span className="business-list__heading" title={column.label}>{column.label}</span>
+                    {!compact && !hasFixedWidth(column) && neighbor && !hasFixedWidth(neighbor) && (
+                      <span className="business-list__resize" data-tour="business-resize" role="separator" tabIndex={0} aria-orientation="vertical"
+                        aria-label={`Redimensionar colunas ${column.label} e ${neighbor.label}`}
+                        aria-valuenow={Math.round(100 * weightOf(column) / (weightOf(column) + weightOf(neighbor)))}
+                        onPointerDown={(event) => startResize(event, column, neighbor)}
+                        onPointerMove={(event) => {
+                          const current = drag.current;
+                          if (current?.pointerId === event.pointerId) resize(current.pair, event.clientX - current.x);
+                        }}
+                        onLostPointerCapture={() => { drag.current = null; }}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                          event.preventDefault();
+                          const pair = measurePair(event.currentTarget, column, neighbor);
+                          if (pair) resize(pair, event.key === 'ArrowRight' ? 10 : -10);
+                        }} />
+                    )}
+                  </th>
+                );
+              })}</tr>
+            </thead>
+            <tbody>
+              {rows.length ? rows.map((row) => {
+                const expanded = expandRow?.(row);
+                return <Fragment key={rowKey(row)}>
+                  <tr className={expanded ? 'business-list__expanded-parent' : undefined}>{cells(row)}</tr>
+                  {expandRow && <BusinessListBranch branch={expanded} columnCount={visible.length}
+                    rowKey={rowKey} renderCells={cells} />}
+                </Fragment>;
+              }) : <tr><td className="business-list__empty" colSpan={Math.max(1, visible.length)}>{empty}</td></tr>}
+            </tbody>
+          </Table>
+        </div>
+        <footer className="business-list__footer">
+          <span>{page.from !== null ? `${page.from} a ${page.to} de ${page.total}` : '0 registros'}</span>
+          <div className="business-list__navigation">
+            <nav className="business-list__pages" data-tour="business-pagination" aria-label="Paginação">
+              <PageLink href={page.prev_page_url ? page.first_page_url : null} label="Primeira página" icon="fa-angle-double-left" />
+              <PageLink href={page.prev_page_url} label="Página anterior" icon="fa-angle-left" />
+              <span aria-current="page" aria-label={`Página ${page.current_page} de ${page.last_page}`}>{page.current_page}</span>
+              <PageLink href={page.next_page_url} label="Próxima página" icon="fa-angle-right" />
+              <PageLink href={page.next_page_url ? page.last_page_url : null} label="Última página" icon="fa-angle-double-right" />
+            </nav>
+            <div className="business-list__page-size" data-tour="business-page-size">
+              <SelectControl menuTourTarget="business-page-size-options" id={pageSizeId} label="Registros por página" value={String(page.per_page)}
+                options={pageSizeOptions} onChange={changePageSize} />
+            </div>
+          </div>
+        </footer>
+      </div>
     </CardBox>
   );
 }

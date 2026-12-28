@@ -10,4 +10,4 @@ Artigo: [Mídia](../ajuda/midia.html). Telas: `/conta/midia`, `/conta/empresa/{c
 | Biblioteca | `media-grid` | Imagens | Miniaturas autorizadas; a unidade vê a corporativa só para consulta; aviso de texto alternativo ausente. |
 | Biblioteca | `media-empty` | Biblioteca vazia | Aparece sem imagens; indica como enviar a primeira. |
 
-A área de envio fica aberta na aba Fotos. O tour não abre o modal de detalhes nem grava dados. Passos cujo alvo não existe na tela (por permissão, por exemplo) são ignorados. Revisar alvos e ordem quando a posição dos controles mudar.
+Envio e edição de imagens ficam na aba **Cadastro**. A confirmação de exclusão abre em uma janela. Passos cujo alvo não existe na tela (por permissão, por exemplo) são ignorados. Revisar alvos e ordem quando a posição dos controles mudar.

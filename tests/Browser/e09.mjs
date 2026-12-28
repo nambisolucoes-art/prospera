@@ -88,7 +88,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     for (const path of [
         "/contas",
         a + "/etiquetas",
-        a + "/organizacao",
+        a + "/configuracoes/organizacao",
         "/ajuda",
     ]) {
         await page.goto(root + path, { waitUntil: "domcontentloaded" });

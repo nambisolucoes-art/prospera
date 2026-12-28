@@ -50,11 +50,6 @@ final class ClientController
         ]);
     }
 
-    public function create(): JsonResponse|View
-    {
-        return ApiPage::respond();
-    }
-
     public function edit(Client $client): JsonResponse|View
     {
         return ApiPage::respond(['client' => $client]);
@@ -94,8 +89,8 @@ final class ClientController
             $context = app(AccountContext::class);
             $fallbacks = [
                 'account.tags.list' => $context->path('etiquetas'),
-                'account.companies.list' => $context->path('organizacao'),
-                'account.establishments.list' => $context->path('organizacao?nivel=estabelecimentos'),
+                'account.companies.list' => $context->path('configuracoes/organizacao'),
+                'account.establishments.list' => $context->path('configuracoes/organizacao?nivel=estabelecimentos'),
                 'account.roles.list' => $context->path('cargos'),
                 'account.users.list' => $context->path('usuarios'),
                 'account.users.create' => $context->path('usuarios/cadastrar'),

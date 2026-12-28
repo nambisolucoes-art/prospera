@@ -8,7 +8,7 @@ import CardBox from '@/components/CardBox/CardBox';
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip';
 import Label, { type LabelVariant } from '@/components/Label/Label';
 import Modal from '@/components/Modal/Modal';
-import InstitutionalExceptionModal from './InstitutionalExceptionModal';
+import InstitutionalExceptionEditor from './InstitutionalExceptionEditor';
 import {
   exceptionKinds, formatPeriod, ownerBase, shiftsText, type EffectiveNow, type HourException, type HoursOverview, type OpenStatus,
   type ProfileOwner,
@@ -66,7 +66,7 @@ function ExceptionRow({ item, source, canEdit, onEdit, onDelete }: {
       </div>
       {canEdit && source === 'own' && (
         <div className="institutional__actions">
-          <Button size="xs" tone="primary" className="institutional__edit" labelIconClass="fa fa-pencil" aria-haspopup="dialog" aria-label={`Editar ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onEdit}>Editar</Button>
+          <Button size="xs" tone="primary" className="institutional__edit" labelIconClass="fa fa-pencil" aria-label={`Editar ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onEdit}>Editar</Button>
           <CompactButton icon="fa-trash" aria-haspopup="dialog" aria-label={`Excluir ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onDelete}>Excluir</CompactButton>
         </div>
       )}
@@ -122,7 +122,7 @@ export default function InstitutionalHoursPanel({ owner, hours, writable, units 
         )}
         {writable && (
           <div className="institutional__actions">
-            <span data-tour="hours-add-exception"><CompactButton icon="fa-plus" aria-haspopup="dialog" onClick={() => setEditing('new')}>Cadastrar exceção</CompactButton></span>
+            <span data-tour="hours-add-exception"><CompactButton icon="fa-plus" onClick={() => setEditing('new')}>Cadastrar exceção</CompactButton></span>
           </div>
         )}
 
@@ -149,7 +149,7 @@ export default function InstitutionalHoursPanel({ owner, hours, writable, units 
       </div>
 
       {editing && (
-        <InstitutionalExceptionModal owner={owner} exception={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />
+        <InstitutionalExceptionEditor owner={owner} exception={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />
       )}
       {deleting && (
         <Modal open bootstrap manageFocus size="small" title="Excluir exceção de horário" onClose={() => setDeleting(undefined)}>

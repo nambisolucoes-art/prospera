@@ -4,20 +4,22 @@ import Button from '@/components/Button/Button';
 import { useApiPage } from '@/hooks/useApiPage';
 import RegistryEditor, { type RegistryEdit, type RegistryEntry } from './RegistryEditor';
 import SaasLayout from './SaasLayout';
+import { useRecordDetails } from './useRecordDetails';
 
 export default function ItemUnits({ units, abilities }: {
   units: PageSummary & { data: RegistryEntry[] };
   abilities: Record<'create' | 'update' | 'delete', boolean>;
 }) {
   const { url, props: { auth } } = useApiPage();
+  const record = useRecordDetails();
   const [edit, setEdit] = useState<RegistryEdit>();
   const base = new URL(url, window.location.origin).pathname;
   const writable = auth.inspection_mode !== 'read-only';
 
-  return <SaasLayout tenant title="Unidades de medida" breadcrumb={[
-    { label: 'Cadastros' }, { label: 'Unidades de medida' },
-  ]} actions={writable && abilities.create && <Button tone="primary" labelIconClass="fa fa-plus"
-    onClick={() => setEdit({ base })}>Cadastrar</Button>}>
+  return <SaasLayout tenant title="Unidades de medida" records recordDetails={record.details} onCloseRecord={record.close}
+    registration={writable && abilities.create ? { render: (close) =>
+      <RegistryEditor unit edit={{ base }} onClose={close} />,
+    } : undefined}>
     <BusinessList label="Unidades de medida" preferenceKey="item-units" page={units} rows={units.data}
       empty="Nenhuma unidade de medida cadastrada." rowKey={(entry) => entry.id} columns={[
         { id: 'name', label: 'Descrição', width: 250, compact: true, render: (entry) => entry.name },
@@ -26,7 +28,9 @@ export default function ItemUnits({ units, abilities }: {
           id: 'actions', label: 'Ações', width: 100, locked: true, render: (entry: RegistryEntry) =>
             <div className="business-list__actions">
               {abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil"
-                aria-label={'Editar ' + entry.name} onClick={() => setEdit({ base, entry })} />}
+                aria-label={'Editar ' + entry.name} onClick={(event) => record.open(event.currentTarget, (close) =>
+                  <RegistryEditor unit edit={{ base, entry }} onClose={close} />,
+                )} />}
               {abilities.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-trash"
                 aria-label={'Excluir ' + entry.name} onClick={() => setEdit({ base, entry, remove: true })} />}
             </div>,

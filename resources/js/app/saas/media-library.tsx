@@ -11,10 +11,11 @@ import TextInput from '@/components/TextInput/TextInput';
 import { useApiPage } from '@/hooks/useApiPage';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import type { SessionProps } from '@/types/Session.types';
-import MediaDetailsModal from './MediaDetailsModal';
-import MediaUploadModal from './MediaUploadModal';
+import MediaDetails from './MediaDetails';
+import MediaUpload from './MediaUpload';
 import { formatBytes, mediaBase, type MediaItem, type MediaLimits, type MediaOwner, type MediaPageData, type MediaPurposeOption } from './Media.types';
 import SaasLayout from './SaasLayout';
+import { useRecordDetails } from './useRecordDetails';
 import './Institutional.css';
 import './Media.css';
 
@@ -30,10 +31,8 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
   const { navigate, url } = page;
   const contextUrl = useContextUrl();
   const writable = auth.inspection_mode !== 'read-only';
-  const [uploadVersion, setUploadVersion] = useState(0);
-  const [selectedId, setSelectedId] = useState<number>();
+  const editor = useRecordDetails();
   const [search, setSearch] = useState(filters.search);
-  const selected = media.data.find((item) => item.id === selectedId);
   const base = mediaBase(owner);
   const unit = owner.type === 'establishment';
 
@@ -56,9 +55,14 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
     void navigate(`${url.split('?')[0]}${qs ? `?${qs}` : ''}`);
   };
 
+  const upload = writable && canCreate ? (close: () => void) =>
+    <MediaUpload owner={owner} purposes={purposes} limits={limits} onClose={close} />
+    : undefined;
+
   return (
     <SaasLayout
-      tenant
+      tenant records recordDetails={editor.details} onCloseRecord={editor.close}
+      registration={upload ? { render: upload } : undefined}
       title={unit ? 'Fotos do estabelecimento' : 'Fotos da empresa'}
       breadcrumb={[{ label: 'Organização', href: organizationEntryHref(auth.permissions) }, { label: owner.name, href: record }, { label: 'Fotos' }]}
     >
@@ -78,11 +82,8 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
       </CardBox>
 
       <CardBox>
-        {writable && canCreate && <section data-tour="media-upload">
-          <h3>Enviar imagem</h3>
-          <MediaUploadModal inline key={uploadVersion} owner={owner} purposes={purposes}
-            limits={limits} onClose={() => setUploadVersion(version => version + 1)} />
-        </section>}
+        {upload && <Button tone="primary" labelIconClass="fa fa-plus" data-tour="media-upload"
+          onClick={(event) => editor.open(event.currentTarget, upload)}>Enviar imagem</Button>}
         {typeof logo?.value?.media_id === 'number' && (
           <figure>
             <img width={160} src={contextUrl(`${base}/${logo.value.media_id}/variantes/w160`)} alt={`Logotipo de ${owner.name}`} />
@@ -124,9 +125,11 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
         <ul className="media__grid" data-tour="media-grid" aria-label="Imagens da biblioteca">
           {media.data.map((item: MediaItem) => (
             <li key={item.id} className="media__card">
-              <button type="button" className="media__thumb" aria-haspopup="dialog"
+              <button type="button" className="media__thumb"
                 aria-label={`Detalhes da imagem ${item.id}: ${item.purpose_label}${item.alt_text ? `, ${item.alt_text}` : ''}`}
-                onClick={() => setSelectedId(item.id)}>
+                onClick={(event) => editor.open(event.currentTarget, (close) =>
+                  <MediaDetails owner={owner} item={item} writable={writable} onClose={close} />,
+                )}>
                 {item.thumb_kind
                   ? <img src={contextUrl(`${base}/${item.id}/variantes/${item.thumb_kind}`)} alt={item.alt_text ?? ''} loading="lazy" />
                   : <span className="media__nothumb">Sem miniatura</span>}
@@ -157,7 +160,6 @@ export default function MediaLibrary({ owner, media, filters, purposes, canCreat
         </nav>
       )}
 
-      {selected && <MediaDetailsModal owner={owner} item={selected} writable={writable} onClose={() => setSelectedId(undefined)} />}
     </SaasLayout>
   );
 }

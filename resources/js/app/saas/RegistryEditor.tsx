@@ -2,25 +2,21 @@ import { useState } from 'react';
 import BusinessForm, { BusinessFormActions, BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
 import { Field } from '@/components/BusinessForm/BusinessFormFields';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import Modal from '@/components/Modal/Modal';
-import { usePendingFormNavigation } from '@/hooks/usePendingFormNavigation';
+import RecordDialog from './RecordDialog';
 
 export type RegistryEntry = { id: number; name: string; analytical?: boolean; abbreviation?: string };
 export type RegistryEdit = { base: string; entry?: RegistryEntry; parent?: RegistryEntry; remove?: boolean };
 
 export default function RegistryEditor({ edit, unit, onClose, onSave }: {
-  edit: RegistryEdit; unit?: boolean; onClose: () => void; onSave: () => void;
+  edit: RegistryEdit; unit?: boolean; onClose: () => void; onSave?: () => void;
 }) {
-  const form = usePendingFormNavigation();
   const [analytical, setAnalytical] = useState(edit.entry?.analytical ?? true);
   const method = edit.remove ? 'delete' : edit.entry ? 'patch' : 'post';
   const action = edit.entry ? edit.base + '/' + edit.entry.id : edit.base;
-  const close = () => { if (form.confirmDiscard()) onClose(); };
 
-  return <Modal open manageFocus onClose={close}
-    title={edit.remove ? 'Excluir cadastro' : edit.entry ? 'Editar cadastro' : 'Novo cadastro'}>
-    <BusinessForm action={action} method={method} options={{ beforeNavigate: form.markSaved }}
-      onChange={form.markDirty} onSuccess={onSave}>
+  return <RecordDialog open manageFocus onClose={onClose}
+    title={edit.remove ? 'Excluir cadastro' : edit.entry ? `Editar ${edit.entry.name}` : 'Novo cadastro'}>
+    <BusinessForm action={action} method={method} onSuccess={onSave}>
       {({ errors, processing }) => <>
         {edit.remove
           ? <p>Confirme a exclusão de <strong>{edit.entry?.name}</strong>.</p>
@@ -40,9 +36,9 @@ export default function RegistryEditor({ edit, unit, onClose, onSave }: {
                 {errors.parent_id && <p role="alert" className="formField__error">{errors.parent_id}</p>}
               </div>}
           </BusinessFormSection>}
-        <BusinessFormActions inline processing={processing} onCancel={close}
+        <BusinessFormActions inline processing={processing} onCancel={onClose}
           tone={edit.remove ? 'danger' : 'success'} submit={edit.remove ? 'Excluir' : 'Salvar'} />
       </>}
     </BusinessForm>
-  </Modal>;
+  </RecordDialog>;
 }

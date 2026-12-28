@@ -8,7 +8,7 @@ import FormField from '@/components/FormField/FormField';
 import FormHelp from '@/components/FormHelp/FormHelp';
 import Label from '@/components/Label/Label';
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import WorkContactFields from './WorkContactFields';
 import './ContactFields.css';
 import './Employees.css';
@@ -99,15 +99,15 @@ export default function EmployeeAssignments({ personId, link, writable, onClose 
   // Adicionar, corrigir, trocar, encerrar e tornar principal abrem um painel dentro do mesmo modal, sem janela aninhada.
   if (dialog && options) {
     return (
-      <Modal open bootstrap manageFocus size="large" title={`${titles[dialog.mode]} em ${link.company_name}`} onClose={onClose}>
+      <RecordDialog inline open bootstrap manageFocus size="large" title={`${titles[dialog.mode]} em ${link.company_name}`} onClose={onClose}>
         <AssignmentDialog dialog={dialog} base={base} options={options} siblings={link.assignments}
           onClose={() => setDialog(undefined)} />
-      </Modal>
+      </RecordDialog>
     );
   }
 
   return (
-    <Modal open bootstrap manageFocus size="large" onClose={onClose} title={<>
+    <RecordDialog inline open bootstrap manageFocus size="large" onClose={onClose} title={<>
       Lotações em {link.company_name}{' '}
       <InfoTooltip label="lotações"
         text="Cada lotação é um período em um estabelecimento, com função e departamento do período." />
@@ -167,7 +167,7 @@ export default function EmployeeAssignments({ personId, link, writable, onClose 
           )}
           <div className="employees__assignment-footer">
             {canAdd && (
-              <CompactButton icon="fa-plus" aria-haspopup="dialog" aria-label="Adicionar lotação" onClick={() => setDialog({ mode: 'create' })}>Lotação</CompactButton>
+              <CompactButton icon="fa-plus" aria-label="Adicionar lotação" onClick={() => setDialog({ mode: 'create' })}>Lotação</CompactButton>
             )}
             {ended.length > 0 && (
               <CompactButton icon="fa-history" aria-pressed={history} onClick={() => setHistory((value) => !value)}>{history ? 'Ocultar histórico' : `Histórico (${ended.length})`}</CompactButton>
@@ -178,7 +178,7 @@ export default function EmployeeAssignments({ personId, link, writable, onClose 
           <Button tone="white" onClick={onClose}>Fechar</Button>
         </div>
       </div>
-    </Modal>
+    </RecordDialog>
   );
 }
 
@@ -233,7 +233,7 @@ function AssignmentDialog({ dialog, base, options, siblings, onClose }: {
 
   return (
     <div>
-      <BusinessForm className="business-form--wide-labels employees__assignment-form" action={action} method={method}
+      <BusinessForm keepRecordOpen className="business-form--wide-labels employees__assignment-form" action={action} method={method}
         options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => (
           <>

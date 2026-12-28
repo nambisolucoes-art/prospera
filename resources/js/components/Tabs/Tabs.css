@@ -96,7 +96,7 @@
   border-bottom-color: var(--bold-color-surface);
   background: var(--bold-color-surface);
 }
-.tabs--framed .tabs__content {
+.tabs--framed .tabs__framed-panel {
   margin-top: -1px;
   border: 1px solid var(--bold-color-border);
   background: var(--bold-color-surface);

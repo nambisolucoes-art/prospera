@@ -11,6 +11,9 @@ import Button from '@/components/Button/Button';
 import Modal, { type ModalSize } from '@/components/Modal/Modal';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
+import RoleForm from './role-form';
+import RemoteRecordForm from './RemoteRecordForm';
+import { useRecordDetails } from './useRecordDetails';
 import SaasLayout from './SaasLayout';
 import type { PermissionRow, RoleRow } from './Access.types';
 import type { TagRow } from './Directory.types';
@@ -25,6 +28,7 @@ export default function AccessList({
   rows: PageSummary & { data: RoleRow[] };
   filters: { search: string; origin: string };
 }) {
+  const record = useRecordDetails();
   const { auth } = useApiPage<SessionProps>().props;
   const to = useContextUrl();
   const base = to('@/cargos');
@@ -40,19 +44,10 @@ export default function AccessList({
       tenant
       title={title}
       headerClassName="access-header"
-      actions={
-        writable &&
-        can('create') && (
-          <Button
-            href={base + '/cadastrar'}
-            tone="primary"
-            labelIconClass="fa fa-plus"
-            aria-label="Cadastrar cargo"
-          >
-            Cadastrar
-          </Button>
-        )
-      }
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={writable && can('create') ? { render: (close) => (
+        <RemoteRecordForm form={RoleForm} href={base + '/cadastrar'} onCancel={close} />
+      ) } : undefined}
     >
       <div data-tour="roles-list">
         <BusinessList
@@ -99,7 +94,7 @@ export default function AccessList({
                       'system_key' in row && row.system_key === 'administrator'
                     ) && (
                       <Button
-                        href={`${base}/${row.id}/editar`}
+                        onClick={(event) => record.remote(event.currentTarget, RoleForm, `${base}/${row.id}/editar`)}
                         iconOnly
                         tone="primary"
                         leftIconClass="fa fa-pencil"

@@ -1,8 +1,8 @@
-import ApiForm from '@/components/ApiForm/ApiForm';
+import BusinessForm from '@/components/BusinessForm/BusinessForm';
 import Button from '@/components/Button/Button';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { companyName, type EstablishmentRow } from './Organization.types';
-export default function PromoteEstablishmentModal({
+export default function PromoteEstablishmentEditor({
   establishment,
   onClose,
   actionSuffix = '',
@@ -12,8 +12,8 @@ export default function PromoteEstablishmentModal({
   actionSuffix?: string;
 }) {
   return (
-    <Modal open bootstrap manageFocus size="small" title="Tornar estabelecimento principal" onClose={onClose}>
-      <ApiForm action={`@/estabelecimentos/${establishment.id}/principal${actionSuffix}`} method="post" onSuccess={onClose}
+    <RecordDialog inline open bootstrap manageFocus size="small" title="Tornar estabelecimento principal" onClose={onClose}>
+      <BusinessForm keepRecordOpen action={`@/estabelecimentos/${establishment.id}/principal${actionSuffix}`} method="post" onSuccess={onClose}
         options={{ preserveScroll: true }}>
         {({ processing, errors }) => (
           <>
@@ -28,7 +28,7 @@ export default function PromoteEstablishmentModal({
             </div>
           </>
         )}
-      </ApiForm>
-    </Modal>
+      </BusinessForm>
+    </RecordDialog>
   );
 }

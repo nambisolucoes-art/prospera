@@ -1,30 +1,22 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import BusinessForm, { BusinessFormActions, BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
 import { Field, Select } from '@/components/BusinessForm/BusinessFormFields';
 import Button from '@/components/Button/Button';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import FormField from '@/components/FormField/FormField';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
-import { article, catalogEditorCloseDemo, type CatalogConfig, type CatalogRow, type CompanyOption } from './CompanyCatalog.types';
+import { article, type CatalogConfig, type CatalogRow, type CompanyOption } from './CompanyCatalog.types';
 
-export default function CatalogEditorModal({ config, row, creatable, onClose }: {
+export default function CatalogEditor({ config, row, creatable, onClose }: {
   config: CatalogConfig;
   row: CatalogRow | null;
   creatable: CompanyOption[];
-  onClose: (restoreFocus?: boolean) => void;
+  onClose: () => void;
 }) {
   const { auth } = useApiPage<SessionProps>().props;
-  const root = useRef<HTMLDivElement>(null);
   const companiesId = useId();
-  useEffect(() => {
-    const node = root.current;
-    const close = () => onClose(false);
-    node?.addEventListener(catalogEditorCloseDemo, close);
-    return () => node?.removeEventListener(catalogEditorCloseDemo, close);
-  }, [onClose]);
-
   const can = (action: string) => auth.permissions.includes(`account.${config.module}.${action}`);
   const readOnly = auth.inspection_mode === 'read-only';
   const active = config.masculine ? 'Ativo' : 'Ativa';
@@ -36,21 +28,20 @@ export default function CatalogEditorModal({ config, row, creatable, onClose }: 
   ];
 
   return (
-    <Modal
+    <RecordDialog inline
       open
       bootstrap
       manageFocus
       size="large"
-      title={row ? `Editar ${config.noun}` : `Cadastrar ${config.noun}`}
-      onClose={() => onClose(true)}
+      title={row ? `Editar ${config.noun}: ${row.name}` : `Cadastrar ${config.noun}`}
+      onClose={onClose}
     >
-      <div ref={root} data-tour={`${config.tour}-editor`}>
+      <div data-tour={`${config.tour}-editor`}>
         <BusinessForm
           className="business-form--wide-labels"
           action={row ? `@/${config.segment}/${row.id}` : `@/${config.segment}`}
           method={row ? 'patch' : 'post'}
           options={{ preserveScroll: true }}
-          onSuccess={() => onClose(true)}
         >
           {({ errors, processing }) => (
             <>
@@ -84,15 +75,15 @@ export default function CatalogEditorModal({ config, row, creatable, onClose }: 
               </fieldset>
               <div data-tour={`${config.tour}-modal-actions`}>
                 {readOnly ? (
-                  <Button tone="white" onClick={() => onClose(true)}>Fechar</Button>
+                  <Button tone="white" onClick={onClose}>Fechar</Button>
                 ) : (
-                  <BusinessFormActions inline processing={processing} onCancel={() => onClose(true)} />
+                  <BusinessFormActions inline processing={processing} onCancel={onClose} />
                 )}
               </div>
             </>
           )}
         </BusinessForm>
       </div>
-    </Modal>
+    </RecordDialog>
   );
 }

@@ -1,5 +1,4 @@
 import { tagModules } from './tagModules';
-import { useEffect, useRef } from 'react';
 import BusinessForm, {
   BusinessFormActions,
   BusinessFormSection,
@@ -7,46 +6,41 @@ import BusinessForm, {
 import { Field, Select } from '@/components/BusinessForm/BusinessFormFields';
 import ColorPicker from '@/components/ColorPicker/ColorPicker';
 import Button from '@/components/Button/Button';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import type { TagRow } from './Directory.types';
-import './TagEditorModal.css';
-export default function TagEditorModal({
+import './TagEditor.css';
+export default function TagEditor({
   tag,
   onClose,
+  onSave,
 }: {
   tag: TagRow | null;
-  onClose: (restoreFocus?: boolean) => void;
+  onClose: () => void;
+  onSave?: () => void;
 }) {
   const { auth } = useApiPage<SessionProps>().props;
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = root.current;
-    const close = () => onClose(false);
-    node?.addEventListener('tag-editor:close-demo', close);
-    return () => node?.removeEventListener('tag-editor:close-demo', close);
-  }, [onClose]);
   const readOnly =
     auth.inspection_mode === 'read-only' || Boolean(tag?.system_key);
-  const title = tag ? 'Editar etiqueta' : 'Cadastrar etiqueta';
+  const title = tag ? `Editar etiqueta: ${tag.name}` : 'Cadastrar etiqueta';
   return (
-    <Modal
+    <RecordDialog inline
       open
       bootstrap
       manageFocus
       size="large"
       contentClassName="tag-editor"
       title={title}
-      onClose={() => onClose(true)}
+      onClose={onClose}
     >
-      <div ref={root} data-tour="tag-editor">
+      <div data-tour="tag-editor">
         <BusinessForm
           className="business-form--wide-labels"
           action={tag ? `@/etiquetas/${tag.id}` : '@/etiquetas'}
           method={tag ? 'patch' : 'post'}
           options={{ preserveScroll: true }}
-          onSuccess={() => onClose(true)}
+          onSuccess={onSave}
         >
           {({ errors, processing }) => (
             <>
@@ -92,14 +86,14 @@ export default function TagEditorModal({
               </fieldset>
               <div data-tour="tag-modal-actions">
                 {readOnly ? (
-                  <Button tone="white" onClick={() => onClose(true)}>
+                  <Button tone="white" onClick={onClose}>
                     Fechar
                   </Button>
                 ) : (
                   <BusinessFormActions
                     inline
                     processing={processing}
-                    onCancel={() => onClose(true)}
+                    onCancel={onClose}
                   />
                 )}
               </div>
@@ -107,6 +101,6 @@ export default function TagEditorModal({
           )}
         </BusinessForm>
       </div>
-    </Modal>
+    </RecordDialog>
   );
 }

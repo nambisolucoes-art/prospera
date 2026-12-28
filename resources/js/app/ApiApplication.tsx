@@ -44,7 +44,7 @@ const routes: Array<[RegExp, string]> = [
   [/^\/(?:conta\/)?ajuda(?:\/[a-z0-9-]+)?$/, 'saas/help'],
   [/^\/dashboard$/, 'saas/clients'],
   [/^\/conta$/, 'saas/home'],
-  [/^\/conta\/organizacao$/, 'saas/organization'],
+  [/^\/conta\/configuracoes\/organizacao$/, 'saas/organization'],
   [/^\/conta\/empresas$/, 'saas/companies'],
   [/^\/conta\/empresas\/(?:cadastrar|[0-9]+\/editar)$/, 'saas/company-form'],
   [/^\/conta\/estabelecimentos$/, 'saas/establishments'],
@@ -64,7 +64,7 @@ const routes: Array<[RegExp, string]> = [
   [/^\/conta\/estabelecimento\/[a-z0-9][a-z0-9-]{1,39}\/(?:clientes|fornecedores)\/(?:cadastrar|[a-z0-9][a-z0-9-]{1,39}\/\d+\/editar)$/, 'saas/commercial-registration'],
   [/^\/conta\/estabelecimentos\/(?:cadastrar|[0-9]+\/editar)$/, 'saas/establishment-form'],
   [
-    /^\/(?:saas\/contas\/(?:cadastrar|\d+\/editar)|conta\/editar)$/,
+    /^\/(?:saas\/contas\/\d+\/editar|conta\/editar)$/,
     'saas/account-form',
   ],
   [/^\/conta\/cargos$/, 'saas/roles'],
@@ -72,7 +72,7 @@ const routes: Array<[RegExp, string]> = [
   [/^\/conta\/etiquetas$/, 'saas/tags'],
   [/^\/conta\/etiquetas\/(?:cadastrar|[0-9]+\/editar)$/, 'saas/tags'],
   [/^\/(?:saas|conta)\/usuarios$/, 'saas/users'],
-  [/^\/(?:saas|conta)\/usuarios\/cadastrar$/, 'saas/user-form'],
+  [/^\/conta\/usuarios\/cadastrar$/, 'saas/user-form'],
   [/^\/settings\/(profile|security|appearance)$/, 'settings/$1'],
   [/^\/(login|forgot-password|two-factor-challenge)$/, 'auth/$1'],
   [/^\/reset-password\/[^/]+$/, 'auth/reset-password'],
@@ -109,10 +109,6 @@ export default function ApiApplication(): JSX.Element {
   const [failedAssetUrl, setFailedAssetUrl] = useState('');
   const [contextFailure, setContextFailure] = useState<'account' | 'unit' | null>(null);
   const request = useRef<AbortController>(null);
-  const navigationGuard = useRef<(() => boolean) | null>(null);
-  const setNavigationGuard = useCallback((guard: (() => boolean) | null) => {
-    navigationGuard.current = guard;
-  }, []);
   const currentPageUrl = useRef<string | undefined>(undefined);
 
   const navigate = useCallback(
@@ -126,12 +122,7 @@ export default function ApiApplication(): JSX.Element {
         return false;
       }
 
-      const current = currentPageUrl.current;
-      if (current && new URL(current, location.origin).href !== new URL(url, location.origin).href
-        && navigationGuard.current?.() === false) {
-        if (options.replace && location.href === new URL(url, location.origin).href) {
-          history.pushState(null, '', current);
-        }
+      if (options.onlyIfCurrent && (request.current || new URL(url, location.origin).href !== location.href)) {
         return false;
       }
 
@@ -262,6 +253,7 @@ export default function ApiApplication(): JSX.Element {
         }
         return false;
       } finally {
+        if (request.current === pending) request.current = null;
         if (!committed) markAppPageTransitionReady(transitionId);
       }
     },
@@ -322,7 +314,7 @@ export default function ApiApplication(): JSX.Element {
   );
 
   return (
-    <ApiPageContext.Provider value={{ ...page, navigate, setNavigationGuard }}>
+    <ApiPageContext.Provider value={{ ...page, navigate }}>
       <FlashLayout>
         {component.startsWith('settings/') ? (
           <SettingsLayout>{content}</SettingsLayout>

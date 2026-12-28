@@ -3,6 +3,7 @@ import BusinessList from '@/components/BusinessList/BusinessList';
 import BusinessListSearch from '@/components/BusinessList/BusinessListSearch';
 import { useBusinessListFilters } from '@/components/BusinessList/useBusinessListFilters';
 import Button from '@/components/Button/Button';
+import { RecordTabTitle } from '@/components/PageTabs/RecordTabs';
 import CardBox from '@/components/CardBox/CardBox';
 import SelectChecklist from '@/components/SelectControl/SelectChecklist';
 import SelectControl from '@/components/SelectControl/SelectControl';
@@ -20,7 +21,6 @@ const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 const companyPath = (code: string) => '@/empresa/' + code + '/itens';
 
 type Editor = { data: EditorData; readOnly: boolean; base: string; companyName: string };
-type Mode = Editor | 'create' | null;
 
 function CreateForm({ companies, selected, endpoint, onClose }: {
   companies: CompanyOption[]; selected: string[]; endpoint: (code: string) => string; onClose: () => void;
@@ -42,7 +42,7 @@ function CreateForm({ companies, selected, endpoint, onClose }: {
     return () => request.abort();
   }, [primary, endpoint]);
 
-  function selector(confirmDiscard = () => true) {
+  function selector() {
     return <CardBox className="items-companies" data-tour="items-company">
       <SelectChecklist label="Empresas do cadastro" menuLabel="Empresas do cadastro"
         options={[
@@ -56,7 +56,6 @@ function CreateForm({ companies, selected, endpoint, onClose }: {
             ? [...codes, ...companies.filter((company) => !codes.includes(company.code)).map((company) => company.code)]
             : [];
           else next = checked ? [...codes, code] : codes.filter((current) => current !== code);
-          if (next[0] !== primary && !confirmDiscard()) return;
           setCodes(next);
         }} />
       {codes.length > 0 && <p>{codes.map((code) => companies.find((company) => company.code === code)?.name).join(', ')}</p>}
@@ -84,33 +83,28 @@ export default function Items({ companies, creatable, items, filters, abilities 
   const accountBase = session.account_context?.base ?? '';
   const endpoint = useCallback((code: string) => contextualUrl(companyPath(code), accountBase), [accountBase]);
   const { query, setQuery, submit, apply } = useBusinessListFilters(base, filters.search);
-  const [mode, setMode] = useState<Mode>(null);
+  const [mode, setMode] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const pending = useRef<AbortController | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
-  const listActions = useRef<HTMLDivElement>(null);
-  const editorHeading = useRef<HTMLHeadingElement>(null);
   const scrollPosition = useRef(0);
   const writable = session.auth.inspection_mode !== 'read-only';
 
   useEffect(() => () => pending.current?.abort(), []);
-  useEffect(() => {
-    if (mode) editorHeading.current?.focus();
-  }, [mode]);
 
-  function enter(next: Mode, control: HTMLElement) {
+  function enter(next: Editor, control: HTMLElement) {
     trigger.current = control;
     scrollPosition.current = window.scrollY;
     setMode(next);
   }
 
-  function close() {
+  function close(restorePosition = true) {
     setMode(null);
+    if (!restorePosition) return;
     requestAnimationFrame(() => {
       window.scrollTo(0, scrollPosition.current);
-      const control = trigger.current?.isConnected ? trigger.current : listActions.current?.querySelector('button');
-      control?.focus({ preventScroll: true });
+      if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
     });
   }
 
@@ -157,14 +151,19 @@ export default function Items({ companies, creatable, items, filters, abilities 
   }
 
   return (
-    <SaasLayout tenant title="Itens" breadcrumb={[
-      { label: 'Cadastros' }, { label: 'Itens' }, ...(companies.length === 1 ? [{ label: companies[0].name }] : []),
-    ]} actions={!mode && writable && creatable.length > 0 && <div ref={listActions} className="items-actions">
-      <Button tone="primary" labelIconClass="fa fa-plus" disabled={busy}
-        onClick={(event) => enter('create', event.currentTarget)}>Cadastrar</Button>
-    </div>}>
+    <SaasLayout tenant title="Itens" records
+      registration={writable && creatable.length > 0 ? { disabled: busy, render: (closeRegistration) => <>
+        <RecordTabTitle>Cadastrar item</RecordTabTitle>
+        <CreateForm companies={creatable} endpoint={endpoint} onClose={closeRegistration}
+          selected={companies.filter((company) => abilities[company.code]?.create).map((company) => company.code)} />
+      </> } : undefined}
+      recordDetails={mode && <section className="record-tabs__editor" aria-labelledby="items-context-heading">
+        <RecordTabTitle id="items-context-heading">{mode.readOnly ? 'Visualizar item' : 'Editar item'}</RecordTabTitle>
+        <p>{mode.companyName}</p>
+        <ItemEditor {...mode} onClose={close} />
+      </section>}
+      onCloseRecord={close}>
       {failure && <p className="formField__error" role="alert">{failure}</p>}
-      <div hidden={mode !== null} inert={mode !== null}>
         <BusinessList
           label="Itens" page={items} rows={items.data} rowKey={(row) => row.id}
           preferenceKey="items" empty="Nenhum item encontrado na área de trabalho."
@@ -210,19 +209,6 @@ export default function Items({ companies, creatable, items, filters, abilities 
             { id: 'active', label: 'Situação', width: 100, render: (row) =>
               <StatusLabel active={row.active} masculine /> },
           ]} />
-      </div>
-      {mode && <section aria-labelledby="items-context-heading">
-        <h2 id="items-context-heading" tabIndex={-1} ref={editorHeading}>
-          {mode === 'create' ? 'Cadastrar item' : (mode.readOnly ? 'Visualizar item' : 'Editar item')}
-        </h2>
-        {mode === 'create'
-          ? <CreateForm companies={creatable} endpoint={endpoint} onClose={close}
-            selected={companies.filter((company) => abilities[company.code]?.create).map((company) => company.code)} />
-          : <>
-            <p>{mode.companyName}</p>
-            <ItemEditor {...mode} onClose={close} />
-          </>}
-      </section>}
     </SaasLayout>
   );
 }

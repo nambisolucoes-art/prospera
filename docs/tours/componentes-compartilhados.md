@@ -8,7 +8,7 @@ Prévia conferida em 1440, 390 e 320 px, na entrada inicial e entre Contas, Usu�
 
 Validação do preloader no Chrome em 1440, 390 e 320 px: entrada inicial de Contas e login, navegação entre Contas, Usuários e Auditoria, módulos já carregados sem sobreposição, respostas atrasadas com conteúdo anterior visível, paginação lenta sem preloader, voltar e avançar, cancelamento seguido de outra navegação, erro de rede e movimento reduzido. Com atraso de 1200 ms, o indicador fechou cerca de 180 ms após a tela ficar pronta. Verificados favicon, oito pontos nas cores da marca, centralização, desfoque e liberação da rolagem.
 
-As cores auxiliares de badges, labels, botões, painéis e barras de progresso usam a paleta do projeto (`resources/css/tokens.css` e `resources/css/variables.css`), com os tons mais suaves atualizados: sucesso `#16a34a`, perigo `#ef4444`, aviso `#f59e0b`, informação `#0284c7`, inverse `#475569`, roxo `#7c3aed` e rosa `#db2777`. As ações das listagens usam o azul auxiliar `#2e5cb8`. A marca Prospera, primary, sidebar, dimensões, textos e alvos dos tours permanecem preservados.
+As cores auxiliares de badges, labels, botões, painéis e barras de progresso usam a paleta em `resources/js/styles/tokens.css`: sucesso `#81c868`, perigo `#f05050`, aviso `#ffbd4a`, informação `#34d3eb`, inverse `#4c5667`, roxo `#7266ba` e rosa `#fb6d9d`. As ações das listagens usam o azul auxiliar `#1b84e7`.
 
 Validação da paleta em 1440, 390 e 320 px: Auditoria (listagem, detalhe e tour de resumo), Contas, cadastro de usuário e demonstrações de botões e badges. Conferidos os tons calculados no navegador, a consistência entre listagem e detalhe, os estados de foco, hover e pressionado dos botões e a preservação dos tokens da marca, primary e navegação. Os destaques do tour mantêm os mesmos alvos e a saída fecha o detalhe aberto pela demonstração.
 
@@ -20,9 +20,9 @@ Esse ajuste visual foi conferido no login e no cadastro de usuário em 1440, 390
 
 Validação do controle de senha em 1440, 390 e 320 px: login, redefinição, cadastro de administrador da plataforma e cadastro de conta. Conferidos clique, ativação pelo teclado, preservação do valor e do envio por FormData, controles independentes e ausência de envio ao clicar no olho. O tour do cadastro de usuário destacou o campo sem revelar a senha. O login com erro de validação manteve a mensagem ao alternar a visibilidade.
 
-`PageHeaderTour.ts`: título, trilha e ações autorizadas da tela, incluindo botão de cadastro.
+`PageHeaderTour.ts`: título, trilha, ações e abas Listagem e Cadastro, conforme a tela. Nessas abas, o título aparece dentro do painel, acima dos filtros ou do formulário. Voltar à listagem ou sair do cadastro descarta as alterações que ainda não foram salvas. `BusinessListTour.ts` descreve Cadastrar à direita de Colunas nas listagens com cadastro.
 
-`BusinessListTour.ts`: filtros, Colunas, abertura das opções, tabela, linha de largura, demonstração da largura, ações de cada registro, quantidade, abertura das opções e paginação. Passos organizados em Filtros, Tabela e Páginas. Telas passam somente os textos específicos de filtros e registros.
+`BusinessListTour.ts`: filtros, Colunas, abertura das opções, tabela, linha de largura, demonstração da largura, ações de cada registro, paginação e opções de quantidade. O rodapé reúne, ao centro, o intervalo de registros, a paginação e o seletor de quantidade, nessa ordem. Passos organizados em Filtros, Tabela e Páginas. Telas passam somente os textos específicos de filtros e registros.
 
 A coluna Ações fica sempre no final da tabela e do menu Colunas. A primeira e a última coluna visíveis têm largura fixa. Somente separadores entre colunas intermediárias permitem ajustar a largura com o mouse ou as setas do teclado. O tour explica essa regra e demonstra apenas os separadores disponíveis, restaurando as larguras ao sair.
 

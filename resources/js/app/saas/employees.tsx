@@ -9,6 +9,9 @@ import SelectControl from '@/components/SelectControl/SelectControl';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import PersonPreview from './PersonPreview';
+import EmployeeForm from './employee-form';
+import RemoteRecordForm from './RemoteRecordForm';
+import { useRecordDetails } from './useRecordDetails';
 import SaasLayout from './SaasLayout';
 import './Employees.css';
 
@@ -48,6 +51,7 @@ export default function Employees({ employees, filters, filterOptions, companies
   canSeeAccess: boolean;
   canViewPeople: boolean;
 }) {
+  const record = useRecordDetails();
   const { auth } = useApiPage<SessionProps>().props;
   const writable = auth.inspection_mode !== 'read-only';
   const { query, setQuery, submit, apply } = useBusinessListFilters('@/colaboradores', filters.search);
@@ -60,12 +64,10 @@ export default function Employees({ employees, filters, filterOptions, companies
       tenant
       title="Colaboradores"
       breadcrumb={[{ label: 'Institucional' }, { label: 'Colaboradores' }]}
-      actions={writable && canCreate && (
-        <span data-tour="employees-register">
-          <Button href="@/colaboradores/cadastrar" tone="primary" labelIconClass="fa fa-plus"
-            aria-label="Cadastrar colaborador">Cadastrar</Button>
-        </span>
-      )}
+      records recordDetails={record.details} onCloseRecord={record.close}
+      registration={writable && canCreate ? { render: (close) => (
+        <RemoteRecordForm form={EmployeeForm} href={'@/colaboradores/cadastrar'} onCancel={close} />
+      ) } : undefined}
     >
       <div className="employees__directory" data-tour="employees-list">
         <BusinessList
@@ -151,7 +153,7 @@ export default function Employees({ employees, filters, filterOptions, companies
                   )}
                   {writable && row.can_edit && (
                     <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" title="Editar colaborador"
-                      aria-label={`Editar colaborador ${row.name}`} href={`@/colaboradores/${row.id}/editar`} />
+                      aria-label={`Editar colaborador ${row.name}`} onClick={(event) => record.remote(event.currentTarget, EmployeeForm, `@/colaboradores/${row.id}/editar`)} />
                   )}
                 </div>
               ),

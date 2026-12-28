@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import Button from '@/components/Button/Button';
 import { BusinessFormActions } from '@/components/BusinessForm/BusinessForm';
 import { Field, Select } from '@/components/BusinessForm/BusinessFormFields';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import Table from '@/components/Table/Table';
 import { useApiForm } from '@/hooks/useApiForm';
 import { formatMasked } from './ClientFormFields';
@@ -90,7 +90,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
       {owner.type === 'establishment' && section.can_disable && section.draft.mode !== 'disabled' &&
         <Button size="sm" tone="white" disabled={form.processing} onClick={() => changeMode('disabled')}>Desativar</Button>}
     </div>}
-    {dialog && <Modal open bootstrap manageFocus title={`${dialog.deleting ? 'Excluir' : dialog.index === rows.length ? 'Adicionar' : 'Editar'} ${noun}`}
+    {dialog && <RecordDialog inline={!dialog.deleting} open bootstrap manageFocus title={`${dialog.deleting ? 'Excluir' : dialog.index === rows.length ? 'Adicionar' : 'Editar'} ${noun}`}
       onClose={() => { if (!form.processing) setDialog(undefined); }}>
       <form className="business-form business-form--wide-labels" onSubmit={submit}>
         {dialog.deleting ? <p>Excluir {dialog.row.value}?</p> : <>
@@ -111,7 +111,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
         <BusinessFormActions inline processing={form.processing} onCancel={() => setDialog(undefined)}
           submit={dialog.deleting ? 'Excluir' : 'Salvar'} tone={dialog.deleting ? 'danger' : 'success'} />
       </form>
-    </Modal>}
+    </RecordDialog>}
     {!dialog && Object.entries(form.errors).map(([key, error]) => <p role="alert" key={key}>{error}</p>)}
   </>;
 }

@@ -72,7 +72,7 @@ export default function Tabs({ items, initialActiveId, variant = 'standard' }: T
   return (
     <div className={`tabs ${variant === 'framed' ? 'tabs--framed' : ''}`}>
       {navigation}
-      <div className="tabs__content" role="tabpanel">{activeItem?.content}</div>
+      <div className={`tabs__content ${variant === 'framed' ? 'tabs__framed-panel' : ''}`} role="tabpanel">{activeItem?.content}</div>
     </div>
   );
 }

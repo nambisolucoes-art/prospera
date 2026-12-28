@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ApiForm from '@/components/ApiForm/ApiForm';
-import '@/components/BusinessForm/BusinessForm.css';
+import BusinessForm from '@/components/BusinessForm/BusinessForm';
+import RecordDialog from './RecordDialog';
 import { Field } from '@/components/BusinessForm/BusinessFormFields';
 import Button from '@/components/Button/Button';
 import Table from '@/components/Table/Table';
@@ -12,7 +13,7 @@ import { formatBytes, formatDate, mediaBase, type MediaItem, type MediaOwner } f
 import './Media.css';
 
 // Detalhes de uma mídia: pré-visualização autorizada, metadados editáveis, variantes e exclusão conservadora.
-export default function MediaDetailsModal({ owner, item, writable, onClose }: {
+export default function MediaDetails({ owner, item, writable, onClose }: {
   owner: MediaOwner; item: MediaItem; writable: boolean; onClose: () => void;
 }) {
   const contextUrl = useContextUrl();
@@ -39,7 +40,7 @@ export default function MediaDetailsModal({ owner, item, writable, onClose }: {
   }
 
   return (
-    <Modal open bootstrap manageFocus size="large" title={`${item.purpose_label} #${item.id}`} onClose={onClose}>
+    <RecordDialog inline open title={`${writable && item.can_update ? 'Editar imagem' : 'Detalhes da imagem'}: ${item.purpose_label} #${item.id}`} onClose={onClose}>
       <div className="media__details">
         {largest && (
           <img className="media__preview" src={contextUrl(`${base}/variantes/${largest.kind}`)}
@@ -68,7 +69,7 @@ export default function MediaDetailsModal({ owner, item, writable, onClose }: {
         </Table>
 
         {item.can_update && writable ? (
-          <ApiForm className="business-form" action={base} method="patch" onSuccess={onClose} options={{ preserveScroll: true }}>
+          <BusinessForm action={base} method="patch" onSuccess={onClose} options={{ preserveScroll: true }}>
             {({ errors, processing }) => (
               <>
                 <Field label="Texto alternativo" name="alt_text" defaultValue={item.alt_text ?? ''} maxLength={300} error={errors.alt_text}
@@ -80,7 +81,7 @@ export default function MediaDetailsModal({ owner, item, writable, onClose }: {
                 </div>
               </>
             )}
-          </ApiForm>
+          </BusinessForm>
         ) : (
           <dl className="institutional__summary">
             <div><dt>Texto alternativo</dt><dd>{item.alt_text ?? 'Não informado'}</dd></div>
@@ -102,6 +103,6 @@ export default function MediaDetailsModal({ owner, item, writable, onClose }: {
           )}
         </div>
       </div>
-    </Modal>
+    </RecordDialog>
   );
 }

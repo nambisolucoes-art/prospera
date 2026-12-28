@@ -1,6 +1,6 @@
 import { screenPath } from '@/utils/organizationContext';
-import { tagListFormTourSteps } from '@/app/saas/tagTours';
-import { catalogListFormTourSteps } from '@/app/saas/catalogTours';
+import { tagFormTourSteps } from '@/app/saas/tagTours';
+import { catalogFormTourSteps } from '@/app/saas/catalogTours';
 import { departmentsConfig, jobTitlesConfig } from '@/app/saas/CompanyCatalog.types';
 import { pageHeaderTourSteps } from '@/components/PageHeader/PageHeaderTour';
 import { businessListTourSteps } from '@/components/BusinessList/BusinessListTour';
@@ -42,6 +42,11 @@ export function tourFor(
       'Revise os dados e salve. Campos obrigatórios e mensagens de validação orientam o preenchimento.',
     ),
   ];
+  const accountFields = at(
+    'business-form',
+    'Dados da conta',
+    'Preencha a identificação, o endereço e os contatos do contratante.',
+  );
   if (path === '/contas') {
     title = 'Selecionar conta';
     help = 'acesso-contas';
@@ -90,24 +95,21 @@ export function tourFor(
   } else if (path === '/dashboard' || path === '/saas/contas') {
     title = 'Contas';
     help = 'contas';
-    steps = list('contas', 'business-filters', 'business-list');
-  } else if (/^\/saas\/contas\/(cadastrar|\d+\/editar)$/.test(path)) {
-    title = 'Cadastro de conta';
-    help = 'contas';
-    steps = form([
-      at(
-        'business-form',
-        'Dados da conta',
-        'Preencha a identificação, o endereço e os contatos do contratante.',
-      ),
-      ...(path.endsWith('/cadastrar') ? [
+    steps = [
+      ...list('contas', 'business-filters', 'business-list'),
+      ...form([
+        accountFields,
         at(
           'account-first-company',
           'Primeira empresa',
           'Use Sim para criar a empresa do contratante e seu estabelecimento principal. Com CNPJ, informe se ele é da sede ou de uma filial. Use Não para editar os dados sugeridos antes de salvar.',
         ),
-      ] : []),
-    ]);
+      ]),
+    ];
+  } else if (/^\/saas\/contas\/\d+\/editar$/.test(path)) {
+    title = 'Editar conta';
+    help = 'contas';
+    steps = form([accountFields]);
   } else if (path === '/conta') {
     title = 'Início';
     help = 'dados-da-conta';
@@ -173,11 +175,6 @@ export function tourFor(
         'organization-switcher',
         'Empresas da área de trabalho',
         'A lista considera as empresas das unidades marcadas. Duas unidades da mesma empresa mostram a mesma relação uma única vez.',
-      ),
-      at(
-        'commercial-register',
-        'Cadastrar',
-        'Informe os dados da pessoa ou busque um CPF ou CNPJ já cadastrado. A etiqueta do papel vem marcada e Salvar registra o cadastro na empresa escolhida.',
       ),
       ...businessListTourSteps({
         filters: 'Busque por nome, e-mail, CPF ou CNPJ e filtre pela situação e, com várias empresas, pela empresa.',
@@ -294,11 +291,6 @@ export function tourFor(
     title = 'Colaboradores';
     help = 'colaboradores';
     steps = [
-      at(
-        'employees-register',
-        'Cadastrar',
-        'Busque a pessoa pelo CPF ou CNPJ completo para reaproveitar o cadastro, ou informe uma pessoa nova. Marque as empresas em que ela é colaboradora.',
-      ),
       ...businessListTourSteps({
         filters: 'Busque por nome, e-mail, CPF ou CNPJ e filtre pela situação do vínculo, pela empresa (quando você alcança mais de uma), por estabelecimento, departamento, função e situação da lotação. Os filtros de lotação valem para a mesma lotação: unidade e função combinadas só encontram quem tem as duas na mesma lotação. Quem lista usuários também filtra pelo acesso à conta.',
         table: 'Cada linha é uma pessoa, com as empresas em que ela é colaboradora e as unidades das lotações vigentes ou futuras (principal indicada), dentro do que o seu acesso alcança. Colaborador não é usuário: ser colaborador não concede acesso nem permissões. Use Visualizar cadastro para consultar e Editar para abrir a ficha e administrar cada vínculo.',
@@ -336,26 +328,35 @@ export function tourFor(
           ? 'Cada linha é um departamento de uma empresa, mostrada na coluna Empresa. A lista traz as empresas que o seu acesso alcança. Use Visualizar cadastro para consultar e Editar para alterar o nome ou a situação, conforme o seu cargo. Departamentos não são excluídos: inative os que não usa mais.'
           : 'Cada linha é uma função de uma empresa, mostrada na coluna Empresa. A lista traz as empresas que o seu acesso alcança. Função é a atividade profissional, diferente do Cargo, que é o papel de acesso. Use Visualizar cadastro para consultar e Editar para alterar o nome ou a situação. Funções não são excluídas: inative as que não usa mais.',
       }),
-      ...catalogListFormTourSteps(config),
+      ...catalogFormTourSteps(config),
     ];
-  } else if (path === '/conta/organizacao') {
+  } else if (path === '/conta/configuracoes/organizacao') {
     title = 'Organização';
     help = 'organizacao';
     steps = [
+      ...businessListTourSteps({
+        filters: 'Busque por nome, código ou documento e filtre pela situação.',
+        table: 'Consulte a conta contratante e os registros disponíveis conforme seu acesso.',
+      }),
       at(
         'organization-account',
         'Conta contratante',
-        'O selo Conta contratante identifica o primeiro nível. O lápis abre seus dados e o botão de adição cadastra uma empresa.',
+        'O lápis da conta contratante abre seus dados na aba Cadastro. Use Cadastrar acima da tabela para incluir uma empresa.',
       ),
       at(
         'organization-companies',
         'Empresas',
-        'O selo Empresa identifica o segundo nível. Use o sinal de mais à esquerda do nome para abrir as unidades. O botão azul de adição à direita cadastra um estabelecimento.',
+        'Use o ícone circular à esquerda do nome para expandir ou recolher os estabelecimentos dentro da tabela. O botão de adição nas ações cadastra um estabelecimento na empresa.',
+      ),
+      at(
+        'organization-expand-all',
+        'Expandir ou recolher tudo',
+        'Alterne a exibição dos estabelecimentos das empresas desta página.',
       ),
       at(
         'organization-establishments',
         'Estabelecimentos',
-        'Cada unidade tem o selo Estabelecimento. A linha também mostra a situação, a classificação fiscal e o selo Principal quando aplicável.',
+        'Nas linhas expandidas, confira situação, classificação fiscal e unidade principal. O lápis abre a edição na aba Cadastro.',
       ),
     ];
   } else if (path === '/conta/editar') {
@@ -426,7 +427,7 @@ export function tourFor(
         table:
           'Os marcadores usam a cor da etiqueta. Uma estrela identifica as etiquetas especiais.',
       }),
-      ...tagListFormTourSteps(),
+      ...tagFormTourSteps(),
     ];
   } else if (path === '/conta/cargos') {
     title = 'Cargos';
@@ -479,17 +480,16 @@ export function tourFor(
   } else if (path === '/saas/usuarios') {
     title = 'Usuários da plataforma';
     help = 'usuarios';
-    steps = list('usuários', 'business-filters', 'business-list');
-  } else if (path === '/saas/usuarios/cadastrar') {
-    title = 'Cadastrar usuário';
-    help = 'usuarios';
-    steps = form([
-      at(
-        'business-form',
-        'Acesso à plataforma',
-        'Preencha a identificação e a forma de acesso do usuário SaaS.',
-      ),
-    ]);
+    steps = [
+      ...list('usuários', 'business-filters', 'business-list'),
+      ...form([
+        at(
+          'business-form',
+          'Acesso à plataforma',
+          'Preencha a identificação e a forma de acesso do usuário SaaS.',
+        ),
+      ]),
+    ];
   } else if (path === '/settings/profile') {
     title = 'Perfil';
     help = 'perfil';

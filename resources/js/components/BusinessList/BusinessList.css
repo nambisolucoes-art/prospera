@@ -1,4 +1,5 @@
 .business-list {
+  --business-list-control-height: 32px;
   width: 100%;
   min-width: 0;
 }
@@ -23,32 +24,61 @@
   .business-list__filters > .datePicker { flex-basis: calc(50% - 5px); max-width: none; }
 }
 
+.business-list__frame {
+  border: 1px solid var(--bold-color-border);
+  border-radius: var(--bold-radius);
+  background: var(--bold-color-surface);
+}
+
 .business-list__summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   min-height: 42px;
   align-items: center;
   padding: 6px 8px;
-  border: 1px solid var(--bold-color-border);
-  border-bottom: 0;
+  border-bottom: 1px solid var(--bold-color-border);
   background: var(--bold-color-surface-alt);
   color: var(--bold-color-text);
   font-size: 13px;
 }
 
 .business-list__summary > span { grid-column: 2; }
-.business-list__columns { width: min(180px, 100%); justify-self: end; }
+.business-list__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.business-list__toolbar .business-list__toolbar-action {
+  height: var(--business-list-control-height);
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.business-list__columns { width: min(180px, 100%); min-width: 0; }
 .business-list__columns .textInput,
-.business-list__page-size .textInput { height: 32px; padding: 4px 8px; font-size: 13px; }
+.business-list__page-size .textInput { height: var(--business-list-control-height); padding: 4px 8px; font-size: 13px; }
+
+.business-list__toolbar .business-list__create {
+  --bold-color-primary: #0a396b;
+  display: inline-flex;
+  height: var(--business-list-control-height);
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 0;
+}
+
+.business-list__create .button__label {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  margin: 0;
+  padding: 0 15px;
+  background: var(--prospera-blue);
+}
 
 .business-list__table {
   container-type: inline-size;
   overflow: hidden;
-  border: 1px solid var(--bold-color-border);
-  border-radius: var(--bold-radius);
 }
 
 .business-list__table > .table {
+  --business-list-cell-padding: 3px 10px;
   width: 100%;
   table-layout: fixed;
   margin: 0;
@@ -104,14 +134,64 @@
 .business-list__resize:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 
 .business-list__table > .table > tbody > tr > td {
-  padding: 3px 10px;
+  padding: var(--business-list-cell-padding);
   vertical-align: middle;
 }
 
-.business-list__table > .table > tbody > tr > td:not(.business-list__empty) {
+.business-list__table > .table > tbody > tr > td:not(.business-list__empty, .business-list__expanded-footer > td) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.business-list__table > .table > tbody > .business-list__expanded-parent > td {
+  background: #f4f8fb;
+}
+
+.business-list__table > .table > tbody > .business-list__nested-row > td {
+  padding: 0;
+  background: var(--bold-color-surface-alt);
+  border-top-color: var(--bold-color-border);
+}
+
+.business-list__table > .table > tbody > .business-list__nested-row:hover > td {
+  background: #e3eaf0;
+}
+
+.business-list__table > .table > tbody > .business-list__expanded-footer > td {
+  padding: 0;
+  background: var(--bold-color-surface-alt);
+}
+
+.business-list__branch-cell {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: business-list-reveal-branch 180ms ease-out;
+}
+
+[data-closing] .business-list__branch-cell {
+  animation: business-list-conceal-branch 180ms ease-in forwards;
+}
+
+.business-list__branch-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.business-list__branch-inner > .business-list__cell { padding: var(--business-list-cell-padding); }
+.business-list__branch-footer { padding: 10px 12px; }
+
+@keyframes business-list-reveal-branch {
+  from { grid-template-rows: 0fr; opacity: 0; }
+}
+
+@keyframes business-list-conceal-branch {
+  to { grid-template-rows: 0fr; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .business-list__branch-cell,
+  [data-closing] .business-list__branch-cell { animation: none; }
 }
 
 .business-list__table > .table > tbody > tr > .business-list__empty {
@@ -149,6 +229,7 @@
 .business-list .tableLabel { border-radius: var(--bold-radius); }
 
 .business-list__footer,
+.business-list__navigation,
 .business-list__pages {
   display: flex;
   align-items: center;
@@ -156,14 +237,16 @@
 }
 
 .business-list__footer {
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 16px;
-  color: var(--bold-color-legacy-text);
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--bold-color-border);
+  background: var(--bold-color-surface-alt);
+  color: var(--bold-color-text);
   font-size: 13px;
 }
 
-.business-list__range { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.business-list__navigation { justify-content: center; gap: 8px 12px; }
 .business-list__page-size { width: 64px; }
 .business-list__page-size .selectControl__menu { top: auto; bottom: 100%; }
 
@@ -175,6 +258,7 @@
   margin-inline-start: -1px;
   place-items: center;
   border: 1px solid var(--bold-color-border);
+  background: var(--bold-color-surface);
   color: var(--bold-color-primary);
   text-decoration: none;
 }
@@ -188,22 +272,27 @@
 .business-list__pages [aria-disabled] { opacity: .4; }
 
 @media (max-width: 530px) {
-  .business-list__summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .business-list__summary { grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 6px; }
+  .business-list__columns { width: auto; }
+  .business-list__toolbar-extra { flex-basis: 100%; text-align: end; }
+  .business-list__toolbar .business-list__create { gap: 10px; padding-inline-end: 7px; }
+  .business-list__create .button__label { padding-inline: 12px; }
   .business-list__summary > span { grid-column: 1; }
+}
+
+@media (max-width: 400px) {
+  .business-list__summary:has([data-tour="business-create"]) { grid-template-columns: minmax(0, 1fr); }
 }
 
 @container (max-width: 560px) {
   .business-list__table > .table {
+    --business-list-cell-padding: 4px 6px;
     font-size: 13px;
   }
 
   .business-list__table > .table > thead > tr > th {
     padding: 7px 6px;
     font-size: 12px;
-  }
-
-  .business-list__table > .table > tbody > tr > td {
-    padding: 4px 6px;
   }
 
   .business-list__heading { padding-inline-end: 0; }

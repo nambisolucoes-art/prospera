@@ -22,7 +22,7 @@ export default function Home({ account, organization }: { account: { name: strin
       tenant
       title="Início"
       actions={editAccount && (
-        <Button href="@/organizacao?nivel=conta" tone="primary" leftIconClass="fa fa-sitemap">Organização</Button>
+        <Button href="@/configuracoes/organizacao?nivel=conta" tone="primary" leftIconClass="fa fa-sitemap">Organização</Button>
       )}
     >
       {!!organization.incomplete?.length && (
@@ -48,14 +48,14 @@ export default function Home({ account, organization }: { account: { name: strin
           value={account.name}
           title="Dados da conta"
           iconClass="md md-assignment text-custom"
-          href={editAccount ? '@/organizacao?nivel=conta' : undefined}
+          href={editAccount ? '@/configuracoes/organizacao?nivel=conta' : undefined}
         />
         {organization.companies !== null && (
           <DashboardTwoStatCard
             value={String(organization.companies)}
             title="Empresas"
             iconClass="md md-business text-primary"
-            href="@/organizacao"
+            href="@/configuracoes/organizacao"
           />
         )}
         {organization.establishments !== null && (
@@ -63,7 +63,7 @@ export default function Home({ account, organization }: { account: { name: strin
             value={String(organization.establishments)}
             title="Estabelecimentos"
             iconClass="md md-store-mall-directory text-pink"
-            href="@/organizacao?nivel=estabelecimentos"
+            href="@/configuracoes/organizacao?nivel=estabelecimentos"
           />
         )}
       </div>

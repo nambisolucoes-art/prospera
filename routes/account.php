@@ -71,7 +71,7 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::delete('{id}', [ItemUnitController::class, 'delete'])->whereNumber('id')->name('delete');
         });
 
-        Route::get('organizacao', OrganizationController::class)
+        Route::get('configuracoes/organizacao', OrganizationController::class)
             ->name('organization');
 
         Route::get('editar', [ClientController::class, 'editTenant'])

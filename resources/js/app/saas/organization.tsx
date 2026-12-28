@@ -1,186 +1,202 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from '@/components/ApiLink/ApiLink';
+import BusinessList, { type PageSummary } from '@/components/BusinessList/BusinessList';
+import BusinessListSearch from '@/components/BusinessList/BusinessListSearch';
+import { useBusinessListFilters } from '@/components/BusinessList/useBusinessListFilters';
 import Button from '@/components/Button/Button';
-import CardBox from '@/components/CardBox/CardBox';
 import Label from '@/components/Label/Label';
-import NestableRow from '@/components/NestableRow/NestableRow';
+import SelectControl from '@/components/SelectControl/SelectControl';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
 import { useApiPage } from '@/hooks/useApiPage';
-import { joinClassNames } from '@/utils/joinClassNames';
+import AccountForm from './account-form';
+import CompanyForm from './company-form';
+import EstablishmentForm from './establishment-form';
 import CompanyPreview from './CompanyPreview';
 import EstablishmentLabels from './EstablishmentLabels';
 import EstablishmentPreview from './EstablishmentPreview';
 import type { Classification } from './Organization.types';
+import RemoteRecordForm from './RemoteRecordForm';
 import SaasLayout from './SaasLayout';
-import '@/components/BusinessList/BusinessList.css';
+import { useRecordDetails } from './useRecordDetails';
+import '@/components/FooTable/FooTable.font.css';
 import './Organization.css';
 
-type Company = { id: number; name: string; trade_name: string | null; active: boolean; can_view?: boolean; can_update?: boolean; can_add_establishments?: boolean };
-type Establishment = Company & { is_primary: boolean; classification: Classification; company_name: string };
-type Page<T> = { data: T[]; current_page: number; last_page: number; prev_page_url: string | null; next_page_url: string | null };
-type Preview = { kind: 'company' | 'establishment'; row: { id: number; name: string } };
+type Company = {
+  id: number; name: string; trade_name: string | null; active: boolean;
+  can_view: boolean; can_update: boolean; can_add_establishments: boolean;
+};
+type Establishment = Omit<Company, 'can_add_establishments'> & {
+  is_primary: boolean; classification: Classification; company_name: string;
+};
+type Page<Row> = PageSummary & { data: Row[] };
+type Row = { kind: 'account'; name: string } | { kind: 'company'; data: Company } | { kind: 'establishment'; data: Establishment; nested?: boolean };
+type Preview = { kind: 'company' | 'establishment'; row: { id: number; name: string }; trigger: HTMLElement };
 
-function TreePages({ page, label }: { page: Page<unknown>; label: string }) {
+const path = '@/configuracoes/organizacao';
+const emptyPage: PageSummary = {
+  total: 0, from: null, to: null, current_page: 1, last_page: 1, per_page: 25,
+  first_page_url: path, last_page_url: path, prev_page_url: null, next_page_url: null,
+};
+
+function UnitPages({ page }: { page: PageSummary }) {
   if (page.last_page <= 1) return null;
 
-  return (
-    <nav className="organization-tree__pagination" aria-label={label}>
-      {page.prev_page_url && <Link href={page.prev_page_url} preserveScroll>Anterior</Link>}
-      <span>Página {page.current_page} de {page.last_page}</span>
-      {page.next_page_url && <Link href={page.next_page_url} preserveScroll>Próxima</Link>}
-    </nav>
-  );
+  return <nav className="organization-tree__pagination" aria-label="Páginas de estabelecimentos">
+    {page.prev_page_url && <Link href={page.prev_page_url} preserveScroll>Anterior</Link>}
+    <span>Página {page.current_page} de {page.last_page}</span>
+    {page.next_page_url && <Link href={page.next_page_url} preserveScroll>Próxima</Link>}
+  </nav>;
 }
 
-export default function Organization({
-  account,
-  companies,
-  focusedCompany,
-  establishments,
-  expandedCompany,
-  level,
-}: {
+export default function Organization({ account, companies, focusedCompany, establishments, expandedCompany, branches = {}, filters }: {
   account: { name: string };
   companies: Page<Company> | null;
   focusedCompany: Company | null;
   establishments: Page<Establishment> | null;
   expandedCompany: number | null;
-  level: 'conta' | null;
+  branches?: Record<number, Page<Establishment>>;
+  filters: { search: string; status: string };
 }) {
   const { props: { auth }, url } = useApiPage();
   const can = (permission: string) => auth.permissions.includes(permission);
   const writable = auth.inspection_mode !== 'read-only';
+  const canCreateCompany = writable && can('account.companies.create');
+  const canCreateUnit = writable && can('account.establishments.create');
   const [preview, setPreview] = useState<Preview>();
-  const previewTrigger = useRef<HTMLElement | null>(null);
+  const record = useRecordDetails();
+  const { query, setQuery, submit, apply } = useBusinessListFilters(path, filters.search);
   const companyRows = [...(focusedCompany ? [focusedCompany] : []), ...(companies?.data ?? [])];
-  const companyPage = new URLSearchParams(url.split('?')[1]).get('page');
-  const treePath = '@/organizacao';
-  const origin = 'origem=organizacao';
-  const companyPageParam = companyPage ? `&page=${encodeURIComponent(companyPage)}` : '';
-  const closePreview = () => {
+  const rows: Row[] = [
+    { kind: 'account', name: account.name },
+    ...(companies
+      ? companyRows.map((data): Row => ({ kind: 'company', data }))
+      : (establishments?.data ?? []).map((data): Row => ({ kind: 'establishment', data }))),
+  ];
+  const branchFor = (companyId: number) =>
+    branches[companyId] ?? (companyId === expandedCompany ? establishments : null);
+  const opened = companyRows.filter((company) => branchFor(company.id)).map((company) => company.id);
+  const allExpanded = companyRows.length > 0 && opened.length === companyRows.length;
+  const canExpand = can('account.establishments.list');
+
+  function branchHref(next: 'all' | number[]) {
+    const params = new URL(url, window.location.origin).searchParams;
+    for (const key of ['unidades', 'unidade_empresa', 'nivel', 'expandir', 'expandidas', 'recolhida']) params.delete(key);
+    if (!focusedCompany) params.delete('empresa');
+    if (next === 'all') params.set('expandir', '1');
+    else if (next.length > 0) params.set('expandidas', next.join(','));
+    else if (focusedCompany) params.set('expandidas', '0');
+    else params.set('recolhida', '1');
+    return path + '?' + params;
+  }
+
+  function closePreview() {
+    const control = preview?.trigger;
     setPreview(undefined);
-    requestAnimationFrame(() => previewTrigger.current?.focus());
-  };
+    requestAnimationFrame(() => control?.focus({ preventScroll: true }));
+  }
 
-  const renderUnits = (page: Page<Establishment>) => (
-    <>
-      {page.data.length ? (
-        <ul className="organization-tree__branch">
-          {page.data.map((unit) => (
-            <li key={unit.id}>
-              <NestableRow className="organization-tree__row" data-tour="organization-establishments">
-                <div className="organization-tree__entry">
-                  <strong>{unit.trade_name || unit.name}</strong>
-                  <Label variant="inverse">Estabelecimento</Label>
-                  {!companies && <span className="organization-tree__type">{unit.company_name}</span>}
-                  <EstablishmentLabels classification={unit.classification} primary={unit.is_primary} />
-                  <StatusLabel active={unit.active} masculine />
-                </div>
-                <div className="business-list__actions organization-tree__actions">
-                  {(unit.can_view ?? can('account.establishments.view')) && (
-                    <Button iconOnly tone="primary" leftIconClass="fa fa-info"
-                      title="Visualizar cadastro" aria-label={`Visualizar estabelecimento ${unit.name}`} aria-haspopup="dialog"
-                      onClick={(event) => {
-                        previewTrigger.current = event.currentTarget;
-                        setPreview({ kind: 'establishment', row: unit });
-                      }} />
-                  )}
-                  {writable && (unit.can_update ?? can('account.establishments.update')) && (
-                    <Button iconOnly tone="primary" leftIconClass="fa fa-pencil"
-                      title="Editar cadastro" aria-label={`Editar estabelecimento ${unit.name}`}
-                      href={`@/estabelecimentos/${unit.id}/editar?${origin}`} />
-                  )}
-                </div>
-              </NestableRow>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="organization-tree__empty">Nenhum estabelecimento cadastrado.</p>}
-      <TreePages page={page} label="Páginas de estabelecimentos" />
-    </>
-  );
+  function rowActions(kind: 'company' | 'establishment', row: Company | Establishment) {
+    const label = row.trade_name || row.name;
+    const segment = kind === 'company' ? 'empresas' : 'estabelecimentos';
+    const noun = kind === 'company' ? 'empresa' : 'estabelecimento';
+    return <div className="business-list__actions">
+      {row.can_view && <Button iconOnly tone="primary" leftIconClass="fa fa-info"
+        aria-label={`Visualizar ${noun} ${label}`} aria-haspopup="dialog"
+        onClick={(event) => setPreview({ kind, row, trigger: event.currentTarget })} />}
+      {writable && row.can_update && <Button iconOnly tone="primary" leftIconClass="fa fa-pencil"
+        aria-label={`Editar ${noun} ${label}`} onClick={(event) => {
+          const href = `@/${segment}/${row.id}/editar?origem=organizacao`;
+          if (kind === 'company') record.remote(event.currentTarget, CompanyForm, href);
+          else record.remote(event.currentTarget, EstablishmentForm, href);
+        }} />}
+      {'can_add_establishments' in row && writable && row.active && row.can_add_establishments &&
+        <Button iconOnly tone="primary" leftIconClass="fa fa-plus"
+          aria-label={`Cadastrar estabelecimento em ${label}`} onClick={(event) => record.remote(
+            event.currentTarget, EstablishmentForm, `@/estabelecimentos/cadastrar?empresa=${row.id}&origem=organizacao`,
+          )} />}
+    </div>;
+  }
 
-  return (
-    <SaasLayout tenant title="Organização" actions={can('account.institutional.view') && (
+  function expanded(row: Row) {
+    if (row.kind !== 'company') return undefined;
+    const page = branchFor(row.data.id);
+    if (!page) return undefined;
+
+    return {
+      rows: page.data.map((data): Row => ({ kind: 'establishment', data, nested: true })),
+      footer: page.data.length === 0
+        ? <span>Nenhum estabelecimento cadastrado.</span>
+        : page.last_page > 1 ? <UnitPages page={page} /> : undefined,
+    };
+  }
+
+  return <SaasLayout tenant title="Organização" records recordDetails={record.details} onCloseRecord={record.close}
+    registration={canCreateCompany || canCreateUnit ? { render: (close) => canCreateCompany
+      ? <RemoteRecordForm href="@/empresas/cadastrar?origem=organizacao" form={CompanyForm} onCancel={close} />
+      : <RemoteRecordForm href="@/estabelecimentos/cadastrar?origem=organizacao" form={EstablishmentForm} onCancel={close} />,
+    } : undefined}>
+    {can('account.institutional.view') && <div>
       <Button tone="white" href="@/institucional">Perfis institucionais</Button>
-    )}>
-      <CardBox className="organization-tree">
-        <NestableRow className={joinClassNames('organization-tree__row', level === 'conta' && 'organization-tree__row--selected')}
-          data-tour="organization-account">
-          <div className="organization-tree__entry">
-            <strong>{account.name}</strong>
-            <Label variant="inverse">Conta contratante</Label>
-          </div>
-          <div className="business-list__actions organization-tree__actions">
-            {writable && can('account.account-data.update') && (
-              <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" title="Editar dados da conta"
-                aria-label="Editar dados da conta" href={`@/editar?${origin}`} />
-            )}
-            {writable && can('account.companies.create') && (
-              <Button iconOnly tone="primary" leftIconClass="fa fa-plus" title="Cadastrar empresa"
-                aria-label="Cadastrar empresa" href={`@/empresas/cadastrar?${origin}`} />
-            )}
-          </div>
-        </NestableRow>
-        {companies && (
-          <div>
-            {companyRows.length ? (
-              <ul className="organization-tree__branch">
-                {companyRows.map((company) => {
-                  const expanded = expandedCompany === company.id;
-                  const label = company.trade_name || company.name;
-                  const branchId = `organization-company-${company.id}`;
-                  return (
-                    <li key={company.id}>
-                      <NestableRow className="organization-tree__row" data-tour="organization-companies">
-                        {can('account.establishments.list') ? (
-                          <Link className="organization-tree__expand" preserveScroll aria-expanded={expanded}
-                            aria-controls={branchId} aria-label={`${expanded ? 'Recolher' : 'Expandir'} estabelecimentos de ${label}`}
-                            href={expanded ? `${treePath}?recolhida=1${companyPageParam}` : `${treePath}?empresa=${company.id}${companyPageParam}`}>
-                            <span aria-hidden="true">{expanded ? '-' : '+'}</span>
-                          </Link>
-                        ) : null}
-                        <div className="organization-tree__entry">
-                          <strong>{label}</strong>
-                          <Label variant="inverse">Empresa</Label>
-                          <StatusLabel active={company.active} />
-                        </div>
-                        <div className="business-list__actions organization-tree__actions">
-                          {(company.can_view ?? can('account.companies.view')) && (
-                            <Button iconOnly tone="primary" leftIconClass="fa fa-info"
-                              title="Visualizar cadastro" aria-label={`Visualizar empresa ${label}`} aria-haspopup="dialog"
-                              onClick={(event) => {
-                                previewTrigger.current = event.currentTarget;
-                                setPreview({ kind: 'company', row: company });
-                              }} />
-                          )}
-                          {writable && (company.can_update ?? can('account.companies.update')) && (
-                            <Button iconOnly tone="primary" leftIconClass="fa fa-pencil"
-                              title="Editar cadastro" aria-label={`Editar empresa ${label}`}
-                              href={`@/empresas/${company.id}/editar?${origin}`} />
-                          )}
-                          {writable && company.active && (company.can_add_establishments ?? can('account.establishments.create')) && (
-                            <Button iconOnly tone="primary" leftIconClass="fa fa-plus"
-                              title="Cadastrar estabelecimento" aria-label={`Cadastrar estabelecimento em ${label}`}
-                              href={`@/estabelecimentos/cadastrar?empresa=${company.id}&${origin}`} />
-                          )}
-                        </div>
-                      </NestableRow>
-                      <div id={branchId}>{expanded && establishments && renderUnits(establishments)}</div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="organization-tree__empty">Nenhuma empresa cadastrada.</p>}
-            <TreePages page={companies} label="Páginas de empresas" />
-          </div>
-        )}
-        {!companies && establishments && renderUnits(establishments)}
-      </CardBox>
-      {preview?.kind === 'company' && (
-        <CompanyPreview company={preview.row} onClose={closePreview} />
+    </div>}
+    <BusinessList<Row> label="Organização" preferenceKey="organization" page={companies ?? establishments ?? emptyPage}
+      rows={rows} rowKey={(row) => row.kind === 'account' ? 'account' : `${row.kind}-${row.data.id}`} empty="Nenhum registro encontrado."
+      expandRow={expanded}
+      toolbarActions={canExpand && companyRows.length > 0 && (
+        <Link className="button button--white business-list__toolbar-action" preserveScroll
+          href={branchHref(allExpanded ? [] : 'all')} data-tour="organization-expand-all">
+          {allExpanded ? 'Recolher tudo' : 'Expandir tudo'}
+        </Link>
       )}
-      {preview?.kind === 'establishment' && <EstablishmentPreview establishment={preview.row} onClose={closePreview} />}
-    </SaasLayout>
-  );
+      filters={<>
+        <BusinessListSearch tour="organization-search" label="Buscar na organização"
+          placeholder={companies ? 'Buscar empresa por nome, código ou documento' : 'Buscar estabelecimento por nome ou código'}
+          value={query} onChange={setQuery} onSubmit={submit} maxLength={100} />
+        <SelectControl id="organization-status" label="Situação" value={filters.status}
+          onChange={(status) => apply({ status, unidades: '' })}
+          options={[{ value: '', label: 'Todas as situações' }, { value: 'active', label: 'Ativos' }, { value: 'inactive', label: 'Inativos' }]} />
+      </>}
+      columns={[
+        { id: 'name', label: 'Nome', width: 320, compact: true, render: (row) => {
+          if (row.kind === 'account') return <div data-tour="organization-account">
+            <strong>{row.name}</strong>
+            <span className="organization-table__kind">Conta contratante</span>
+          </div>;
+          const label = row.data.trade_name || row.data.name;
+          const isExpanded = row.kind === 'company' && Boolean(branchFor(row.data.id));
+          if (row.kind === 'establishment') return <div
+            className={row.nested ? 'organization-table__unit organization-table__unit--nested' : 'organization-table__unit'}
+            data-tour="organization-establishments">
+            <strong>{label}</strong>
+            <span className="organization-table__kind">{row.nested ? 'Estabelecimento' : row.data.company_name}</span>
+            <span className="organization-table__unit-labels">
+              <EstablishmentLabels classification={row.data.classification} primary={row.data.is_primary} />
+            </span>
+          </div>;
+          return <div className="organization-table__name" data-tour="organization-companies">
+            {canExpand &&
+              <Link className="organization-table__toggle" preserveScroll aria-expanded={isExpanded}
+                aria-label={`${isExpanded ? 'Recolher' : 'Expandir'} estabelecimentos de ${label}`}
+                href={branchHref(isExpanded ? opened.filter((id) => id !== row.data.id) : [...opened, row.data.id])}>
+                <span aria-hidden="true" />
+              </Link>}
+            <strong title={label}>{label}</strong>
+            <span className="organization-table__kind">Empresa</span>
+          </div>;
+        } },
+        { id: 'type', label: 'Tipo', width: 160, render: (row) => <Label variant="inverse">
+          {row.kind === 'account' ? 'Conta contratante' : row.kind === 'company' ? 'Empresa' : 'Estabelecimento'}
+        </Label> },
+        { id: 'status', label: 'Situação', width: 110, render: (row) => row.kind === 'account'
+          ? null : <StatusLabel active={row.data.active} masculine={row.kind === 'establishment'} /> },
+        { id: 'actions', label: 'Ações', width: 128, compactWidth: 120, locked: true, render: (row) => row.kind === 'account'
+          ? <div className="business-list__actions">
+              {writable && can('account.account-data.update') &&
+                <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" aria-label="Editar dados da conta"
+                  onClick={(event) => record.remote(event.currentTarget, AccountForm, '@/editar?origem=organizacao')} />}
+            </div>
+          : rowActions(row.kind, row.data) },
+      ]} />
+    {preview?.kind === 'company' && <CompanyPreview company={preview.row} onClose={closePreview} />}
+    {preview?.kind === 'establishment' && <EstablishmentPreview establishment={preview.row} onClose={closePreview} />}
+  </SaasLayout>;
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import BusinessForm, { BusinessFormActions, BusinessFormSection } from '@/components/BusinessForm/BusinessForm';
 import FormHelp from '@/components/FormHelp/FormHelp';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
 import type { ProfileImpact, ProfileOwner, ProfileSection } from './InstitutionalProfile.types';
@@ -10,7 +10,7 @@ import { ownerBase } from './InstitutionalProfile.types';
 import './Institutional.css';
 
 // Publicação de seções editoriais com o resumo de impacto, sempre recalculado pelo servidor.
-export default function InstitutionalPublishModal({ owner, sections, onClose }: {
+export default function InstitutionalPublish({ owner, sections, onClose }: {
   owner: ProfileOwner; sections: ProfileSection[]; onClose: () => void;
 }) {
   const contextUrl = useContextUrl();
@@ -39,7 +39,7 @@ export default function InstitutionalPublishModal({ owner, sections, onClose }: 
     setSelected((current) => (checked ? [...current, key] : current.filter((item) => item !== key)));
 
   return (
-    <Modal open bootstrap manageFocus size="large" title="Publicar alterações" onClose={onClose}>
+    <RecordDialog inline open bootstrap manageFocus size="large" title="Publicar alterações" onClose={onClose}>
       <BusinessForm className="business-form--wide-labels" action={`${ownerBase(owner)}/publicar`} method="post"
         options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => (
@@ -87,6 +87,6 @@ export default function InstitutionalPublishModal({ owner, sections, onClose }: 
           </>
         )}
       </BusinessForm>
-    </Modal>
+    </RecordDialog>
   );
 }

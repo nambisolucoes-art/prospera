@@ -176,10 +176,6 @@ final class UserController
         AssignmentOptionsQuery $options,
         EffectivePermissions $permissions,
     ): JsonResponse|View {
-        if (! $request->routeIs('account.users.*')) {
-            return ApiPage::respond(['tenant' => false]);
-        }
-
         $accountId = app(AccountContext::class)->requireId();
         $available = $options->forOperator($request->user(), $accountId, creating: true);
         abort_if($available === [], 403);

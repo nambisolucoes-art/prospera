@@ -4,7 +4,7 @@ export function organizationFormNavigation(url: string, companyId?: number) {
 
   return {
     suffix: fromTree ? '?origem=organizacao' : '',
-    back: fromTree ? `@/organizacao?${companyId ? `empresa=${companyId}` : 'nivel=conta'}` : undefined,
+    back: fromTree ? `@/configuracoes/organizacao?${companyId ? `empresa=${companyId}` : 'nivel=conta'}` : undefined,
   };
 }
 
@@ -16,7 +16,7 @@ export function organizationEntryHref(permissions: string[]) {
     'account.establishments.list',
   ].some(permission => permissions.includes(permission));
 
-  if (canOpenTree) return '@/organizacao';
+  if (canOpenTree) return '@/configuracoes/organizacao';
   if (permissions.includes('account.institutional.view')) return '@/institucional';
   if (permissions.includes('account.media.list')) return '@/midia';
   return undefined;

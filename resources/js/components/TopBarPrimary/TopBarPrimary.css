@@ -47,7 +47,7 @@
   margin-bottom: 0;
   border: 0;
   background-color: var(--bold-color-surface);
-  box-shadow: 0 2px 3px -2px var(--bold-color-shadow);
+  box-shadow: 0 3px 7px -2px var(--bold-color-shadow);
 }
 
 .topbar__container {

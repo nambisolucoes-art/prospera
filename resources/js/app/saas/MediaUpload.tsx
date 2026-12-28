@@ -5,7 +5,7 @@ import Button from '@/components/Button/Button';
 import FileDropzone from '@/components/FileDropzone/FileDropzone';
 import type { FileDropzoneHandle } from '@/components/FileDropzone/FileDropzone.types';
 import FormHelp from '@/components/FormHelp/FormHelp';
-import Modal from '@/components/Modal/Modal';
+import RecordDialog from './RecordDialog';
 import { useApiPage } from '@/hooks/useApiPage';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { mediaBase, type MediaLimits, type MediaOwner, type MediaPurposeOption } from './Media.types';
@@ -13,8 +13,8 @@ import './Media.css';
 
 // Envio de uma imagem. O processamento é síncrono: ao terminar o envio a imagem já está otimizada e pronta, sem estados
 // intermediários. O progresso é o do próprio envio do arquivo.
-export default function MediaUploadModal({ owner, purposes, limits, onClose, inline = false }: {
-  owner: MediaOwner; purposes: MediaPurposeOption[]; limits: MediaLimits; onClose: () => void; inline?: boolean;
+export default function MediaUpload({ owner, purposes, limits, onClose }: {
+  owner: MediaOwner; purposes: MediaPurposeOption[]; limits: MediaLimits; onClose: () => void;
 }) {
   const contextUrl = useContextUrl();
   const { navigate, url } = useApiPage();
@@ -41,19 +41,17 @@ export default function MediaUploadModal({ owner, purposes, limits, onClose, inl
             acceptedFiles="image/jpeg,image/png,image/webp" autoProcess={false} removeOnError
             params={{ purpose, alt_text: altText, license_note: license }}
             onFilesChange={(files) => { setHasFile(files.length > 0); if (files.length > 0) setError(undefined); }}
-            onSuccess={() => { setSending(false); onClose(); void navigate(url, { preserveScroll: true }); }}
+            onSuccess={() => { setSending(false); onClose(); void navigate(url, { preserveScroll: true, onlyIfCurrent: true }); }}
             onError={(_file, message) => { setSending(false); setError(message); }} />
         </div>
         {error && <p className="formField__error" role="alert">{error}</p>}
         <FormHelp>O texto alternativo e a licença podem ser editados depois, em Detalhes.</FormHelp>
         <div className="business-form__actions-inline business-form__control-start">
-          {!inline && <Button tone="white" onClick={onClose}>Cancelar</Button>}
+          <Button tone="white" onClick={onClose}>Cancelar</Button>
           <Button tone="success" disabled={!hasFile || sending} onClick={() => { setSending(true); setError(undefined); dropzone.current?.submit(); }}>Salvar</Button>
         </div>
       </div>
   );
 
-  if (inline) return fields;
-
-  return <Modal open bootstrap manageFocus size="large" title="Enviar imagem" onClose={onClose}>{fields}</Modal>;
+  return <RecordDialog inline open title="Enviar imagem" onClose={onClose}>{fields}</RecordDialog>;
 }

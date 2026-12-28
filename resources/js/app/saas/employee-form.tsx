@@ -344,7 +344,7 @@ function Edit({ person, links = [], linkable = [], registrationTags = [] }: Prop
 
       {writable && linkable.length > 0 && (
         <CardBox>
-          <BusinessForm action={`@/colaboradores/${person.id}/vinculos`} method="post"
+          <BusinessForm keepRecordOpen action={`@/colaboradores/${person.id}/vinculos`} method="post"
             className="business-form--wide-labels" data-tour="employee-add-link"
             onSuccess={() => setSelected([])}>
             {({ errors, processing }) => (
