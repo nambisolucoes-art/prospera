@@ -322,10 +322,10 @@ condicionava o cadastro à permissão (`availableWith`) e foi percorrido pela op
 
 Branch e HEAD inalterados (`feat/filtros-calendario-titulos`, `af96f3e`). Sem commit, push, staging, stash ou reset.
 
-Alterados: `app/Domains/Organizacao/Application/Actions/SaveCompanyAction.php`,
+Alterados: `app/Domains/Organization/Application/Actions/SaveCompanyAction.php`,
 `SaveEstablishmentAction.php`, `PromotePrimaryEstablishmentAction.php` (D1);
-`app/Domains/Pessoas/UI/Controllers/DirectoryController.php`, `routes/account.php`,
-`app/Domains/Acessos/Application/Context/EffectivePermissions.php` (D2); `docs/ajuda/etiquetas.md`;
+`app/Domains/People/UI/Controllers/DirectoryController.php`, `routes/account.php`,
+`app/Domains/Access/Application/Context/EffectivePermissions.php` (D2); `docs/ajuda/etiquetas.md`;
 `tests/Performance/OctaneMetrics.php` (campo `duplicate_sql`, só laboratório); `tests/Performance/README.md`; o plano
 oficial.
 

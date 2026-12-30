@@ -1,19 +1,19 @@
 <?php
 
-use App\Domains\Acessos\Application\Actions\AcceptAccountInvitationAction;
-use App\Domains\Acessos\Application\Actions\CreateAccountInvitationAction;
-use App\Domains\Acessos\Application\Actions\DefaultRolesAction;
-use App\Domains\Acessos\Application\Actions\RegisterAccountMembershipAction;
-use App\Domains\Acessos\Application\Actions\Roles\UpdateRoleAction;
-use App\Domains\Acessos\Application\Actions\SetMembershipStatusAction;
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Application\Data\Roles\UpdateRoleData;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Plataforma\Application\Actions\Accounts\CreateAccountAction;
-use App\Domains\Plataforma\Application\Data\Accounts\CreateAccountData;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Actions\AcceptAccountInvitationAction;
+use App\Domains\Access\Application\Actions\CreateAccountInvitationAction;
+use App\Domains\Access\Application\Actions\DefaultRolesAction;
+use App\Domains\Access\Application\Actions\RegisterAccountMembershipAction;
+use App\Domains\Access\Application\Actions\Roles\UpdateRoleAction;
+use App\Domains\Access\Application\Actions\SetMembershipStatusAction;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Application\Data\Roles\UpdateRoleData;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Platform\Application\Actions\Accounts\CreateAccountAction;
+use App\Domains\Platform\Application\Data\Accounts\CreateAccountData;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Validation\ValidationException;

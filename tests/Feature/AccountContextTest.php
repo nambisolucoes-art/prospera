@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Settings;
 
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;

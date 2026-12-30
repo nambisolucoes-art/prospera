@@ -2,15 +2,15 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Ajuda\Application\Queries\HelpCatalog;
-use App\Domains\Auditoria\Application\Actions\AuditLog;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Clientes\Domain\Models\Customer;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Pessoas\Domain\Models\Person;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Customers\Domain\Models\Customer;
+use App\Domains\Help\Application\Queries\HelpCatalog;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\People\Domain\Models\Person;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

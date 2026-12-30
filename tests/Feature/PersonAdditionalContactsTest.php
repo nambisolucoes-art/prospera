@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Clientes\Domain\Models\Customer;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Pessoas\Domain\Models\Person;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Customers\Domain\Models\Customer;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\People\Domain\Models\Person;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\BuildsCommercialScenario;

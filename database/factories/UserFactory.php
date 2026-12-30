@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
-use App\Domains\Acessos\Application\Actions\DefaultRolesAction;
-use App\Domains\Acessos\Application\Actions\RegisterAccountMembershipAction;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
+use App\Domains\Access\Application\Actions\DefaultRolesAction;
+use App\Domains\Access\Application\Actions\RegisterAccountMembershipAction;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;

@@ -1,10 +1,10 @@
 <?php
 
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Midia\Domain\Models\MediaVariant;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Plataforma\Domain\Enums\AccountInspectionMode;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Media\Domain\Models\MediaVariant;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
 
 return [
     'entities' => [

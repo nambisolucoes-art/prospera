@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Domains\Acessos\Application\Context\OrganizationContext;
-use App\Domains\Organizacao\Application\Data\WorkspaceSelectionData;
+use App\Domains\Access\Application\Context\OrganizationContext;
+use App\Domains\Organization\Application\Data\WorkspaceSelectionData;
 use App\Support\ApiPage;
 use Closure;
 use Illuminate\Http\Request;

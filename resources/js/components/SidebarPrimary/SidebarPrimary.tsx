@@ -1,12 +1,9 @@
 import { useApiPage } from '@/hooks/useApiPage';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './SidebarPrimary.css';
 import './SidebarPrimary.small.css';
-import SidebarUser from '@/components/SidebarUser/SidebarUser';
-import type { SidebarUserDetails } from '@/components/SidebarUser/SidebarUser.types';
 import type { SidebarEntry, SidebarItem } from './SidebarPrimary.types';
 import { useSidebarBranches } from './useSidebarBranches';
-import { sidebarEntries as defaultEntries } from './SidebarPrimary.data';
 import { hasActiveDescendant, isSectionTitle } from './SidebarPrimary.helpers';
 import SidebarMenu from './SidebarMenu';
 import SidebarCollapsedFlyout from './SidebarCollapsedFlyout';
@@ -15,13 +12,13 @@ import SidebarScrollbar from './SidebarScrollbar';
 interface SidebarPrimaryProps {
   collapsed: boolean;
   currentItemKey?: string;
-  entries?: SidebarEntry[];
+  entries: SidebarEntry[];
   smallMenu?: boolean;
-  user?: SidebarUserDetails;
+  header?: ReactNode;
   onNavigate?: () => void;
 }
 
-export default function SidebarPrimary({ collapsed, currentItemKey, entries = defaultEntries, smallMenu = false, user, onNavigate }: SidebarPrimaryProps): JSX.Element {
+export default function SidebarPrimary({ collapsed, currentItemKey, entries, smallMenu = false, header, onNavigate }: SidebarPrimaryProps): JSX.Element {
   const { navigate } = useApiPage();
   const { openKeyList, toggleItem } = useSidebarBranches(entries, currentItemKey);
   const [scrollbarVisible, setScrollbarVisible] = useState<boolean>(false);
@@ -32,6 +29,7 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
   const sidebarRef = useRef<HTMLElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
   const collapsedFlyoutRef = useRef<HTMLDivElement | null>(null);
+  const collapsedTrigger = useRef<HTMLLIElement | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const collapsedFlyoutHideTimerRef = useRef<number | null>(null);
 
@@ -45,6 +43,14 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
       setHoveredCollapsedItem(null);
     }
   }, [collapsed]);
+
+  useLayoutEffect(() => {
+    const flyout = collapsedFlyoutRef.current;
+    const sidebar = sidebarRef.current;
+    if (!flyout || !sidebar) return;
+    const available = sidebar.clientHeight;
+    flyout.style.top = `${Math.max(0, Math.min(hoveredCollapsedItemTop, available - flyout.offsetHeight))}px`;
+  }, [hoveredCollapsedItem, hoveredCollapsedItemTop]);
 
   useEffect(() => {
     const element = innerRef.current;
@@ -121,13 +127,17 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
   }, [thumbHeight]);
 
   function handleItemClick(event: React.MouseEvent<HTMLAnchorElement>, item: SidebarItem): void {
-    event.currentTarget.blur();
-
     if (item.children?.length) {
       event.preventDefault();
 
       if (!collapsed) {
         toggleItem(item);
+      } else {
+        const row = event.currentTarget.closest('li');
+        if (row) {
+          showCollapsedFlyout(item, row);
+          requestAnimationFrame(() => collapsedFlyoutRef.current?.querySelector('a')?.focus());
+        }
       }
 
       return;
@@ -144,6 +154,7 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
     }
 
     event.preventDefault();
+    setHoveredCollapsedItem(null);
     onNavigate?.();
 
     const targetUrl = new URL(event.currentTarget.href);
@@ -173,11 +184,12 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
   }
 
   function showCollapsedFlyout(item: SidebarItem, element: HTMLLIElement): void {
-    if (!collapsed || !item.children?.length) {
+    if (!collapsed) {
       return;
     }
 
     clearCollapsedFlyoutHideTimer();
+    collapsedTrigger.current = element;
 
     const sidebarElement = sidebarRef.current;
 
@@ -191,7 +203,7 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
     const sidebarRect = sidebarElement.getBoundingClientRect();
 
     setHoveredCollapsedItem(item);
-    setHoveredCollapsedItemTop(itemRect.top - sidebarRect.top + itemRect.height);
+    setHoveredCollapsedItemTop(itemRect.top - sidebarRect.top);
   }
 
   function queueCollapsedFlyoutHide(): void {
@@ -202,9 +214,15 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
   }
 
   return (
-    <aside id="primary-sidebar" ref={sidebarRef} className={`sidebarPrimary left side-menu ${collapsed ? 'sidebarPrimary--collapsed' : ''} ${smallMenu ? 'sidebarPrimary--small' : ''}`} aria-label="Menu lateral principal">
-      <div ref={innerRef} className="sidebarPrimary__inner sidebar-inner">
-        {user && !collapsed ? <SidebarUser user={user} /> : null}
+    <aside id="primary-sidebar" ref={sidebarRef} className={`sidebarPrimary left side-menu ${collapsed ? 'sidebarPrimary--collapsed' : ''} ${smallMenu ? 'sidebarPrimary--small' : ''}`} aria-label="Menu lateral principal"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !hoveredCollapsedItem) return;
+        collapsedTrigger.current?.querySelector('a')?.focus();
+        clearCollapsedFlyoutHideTimer();
+        setHoveredCollapsedItem(null);
+      }}>
+      <div ref={innerRef} className="sidebarPrimary__inner sidebar-inner" onScroll={() => setHoveredCollapsedItem(null)}>
+        {!collapsed && header}
         <div id="sidebar-menu" className="sidebarPrimary__menu">
           <SidebarMenu
             entries={entries}
@@ -221,7 +239,7 @@ export default function SidebarPrimary({ collapsed, currentItemKey, entries = de
         </div>
         <div className="clearfix" />
       </div>
-      {collapsed && hoveredCollapsedItem?.children?.length ? (
+      {collapsed && hoveredCollapsedItem ? (
         <SidebarCollapsedFlyout
           item={hoveredCollapsedItem}
           currentItemKey={currentItemKey}

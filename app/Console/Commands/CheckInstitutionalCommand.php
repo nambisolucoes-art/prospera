@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domains\Colaboradores\Application\Queries\Violations\ListInstitutionalViolationsQuery;
+use App\Domains\Employees\Application\Queries\Violations\ListInstitutionalViolationsQuery;
 use Illuminate\Console\Command;
 
 final class CheckInstitutionalCommand extends Command

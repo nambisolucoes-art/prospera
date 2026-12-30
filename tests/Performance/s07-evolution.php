@@ -2,10 +2,10 @@
 
 // S07: massa de lotações e leitura de situação para provar a evolução do banco. Só roda no laboratório s07.
 // Uso: php s07-evolution.php seed | status
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Domain\ValueObjects\AuthorizedNodes;
-use App\Domains\Colaboradores\Application\Data\Employees\ListEmployeesData;
-use App\Domains\Colaboradores\Application\Queries\Employees\ListEmployeesQuery;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Domain\ValueObjects\AuthorizedNodes;
+use App\Domains\Employees\Application\Data\Employees\ListEmployeesData;
+use App\Domains\Employees\Application\Queries\Employees\ListEmployeesQuery;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;

@@ -2,18 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Institucional\Application\Context\HoursResolver;
-use App\Domains\Institucional\Application\Context\ProfileResolver;
-use App\Domains\Institucional\Domain\Enums\OpenStatus;
-use App\Domains\Institucional\Domain\Models\HourException;
-use App\Domains\Institucional\Domain\Models\ProfileSection;
-use App\Domains\Institucional\Domain\ValueObjects\Hours\EffectiveHours;
-use App\Domains\Institucional\Domain\ValueObjects\ProfileOwner;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Institutional\Application\Context\HoursResolver;
+use App\Domains\Institutional\Application\Context\ProfileResolver;
+use App\Domains\Institutional\Domain\Enums\OpenStatus;
+use App\Domains\Institutional\Domain\Models\HourException;
+use App\Domains\Institutional\Domain\Models\ProfileSection;
+use App\Domains\Institutional\Domain\ValueObjects\Hours\EffectiveHours;
+use App\Domains\Institutional\Domain\ValueObjects\ProfileOwner;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -766,10 +766,10 @@ class OperatingHoursTest extends TestCase
     public function test_exceptions_are_read_only_by_the_hours_queries_and_hours_are_resolved_only_through_the_resolvers(): void
     {
         $allowed = [
-            'app/Domains/Institucional/Domain/Models/HourException.php',
-            'app/Domains/Institucional/Application/Queries/Hours/',
-            'app/Domains/Institucional/Application/Actions/Hours/',
-            'app/Domains/Colaboradores/Application/Queries/Violations/ListInstitutionalViolationsQuery.php',
+            'app/Domains/Institutional/Domain/Models/HourException.php',
+            'app/Domains/Institutional/Application/Queries/Hours/',
+            'app/Domains/Institutional/Application/Actions/Hours/',
+            'app/Domains/Employees/Application/Queries/Violations/ListInstitutionalViolationsQuery.php',
         ];
         $violations = [];
 
@@ -796,7 +796,7 @@ class OperatingHoursTest extends TestCase
         $this->assertSame([], $violations, 'Leitura de hour_exceptions fora das Queries de horários.');
 
         // O horário semanal só é lido pelo `ProfileResolver`: nenhum código de horários lê `profile_sections`.
-        foreach (glob(base_path('app/Domains/Institucional/Application/{Context,Queries/Hours,Actions/Hours}/*.php'), GLOB_BRACE) as $file) {
+        foreach (glob(base_path('app/Domains/Institutional/Application/{Context,Queries/Hours,Actions/Hours}/*.php'), GLOB_BRACE) as $file) {
             if (str_ends_with($file, 'ProfileResolver.php')) {
                 continue;
             }

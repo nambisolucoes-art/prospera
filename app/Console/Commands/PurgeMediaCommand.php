@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domains\Midia\Application\Actions\PurgeMediaResiduesAction;
+use App\Domains\Media\Application\Actions\PurgeMediaResiduesAction;
 use Illuminate\Console\Command;
 
 final class PurgeMediaCommand extends Command

@@ -1,10 +1,10 @@
 import { screenPath } from '@/utils/organizationContext';
-import { tagFormTourSteps } from '@/app/saas/tagTours';
-import { catalogFormTourSteps } from '@/app/saas/catalogTours';
-import { departmentsConfig, jobTitlesConfig } from '@/app/saas/CompanyCatalog.types';
+import { tagFormTourSteps } from '@/app/modules/tags/tagTours';
+import { catalogFormTourSteps } from '@/app/modules/employees/catalogs/catalogTours';
+import { departmentsConfig, jobTitlesConfig } from '@/app/modules/employees/catalogs/CompanyCatalog.types';
 import { pageHeaderTourSteps } from '@/components/PageHeader/PageHeaderTour';
-import { businessListTourSteps } from '@/components/BusinessList/BusinessListTour';
-import { auditDetailTourSteps } from '@/app/saas/auditTours';
+import { businessListTourSteps } from '@/components/MainTable/MainTableTour';
+import { auditDetailTourSteps } from '@/app/modules/audit/auditTours';
 import type {
   TourDefinition,
   TourStep,

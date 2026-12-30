@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domains\Organizacao\Application\Queries\Violations\ListOrganizationViolationsQuery;
-use App\Domains\Organizacao\Application\Queries\Violations\ListPendingOrganizationsQuery;
+use App\Domains\Organization\Application\Queries\Violations\ListOrganizationViolationsQuery;
+use App\Domains\Organization\Application\Queries\Violations\ListPendingOrganizationsQuery;
 use Illuminate\Console\Command;
 
 final class CheckOrganizationCommand extends Command

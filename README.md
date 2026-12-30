@@ -4,6 +4,8 @@ Aplicação Laravel 13 com PHP 8.5, Octane e FrankenPHP. O frontend **Bold**, mi
 
 As [orientações do projeto](AGENTS.md) e a [arquitetura do backend](docs/convencoes/arquitetura.md) indicam quando documentar ajuda, tours e auditoria e como verificar as telas no navegador.
 
+A [arquitetura do frontend](docs/convencoes/frontend.md) indica os componentes do produto. O [tema de referência](reference-theme/README.md) documenta onde consultar os exemplos do Bold.
+
 ## Rodar com Docker
 
 ```sh
@@ -11,14 +13,16 @@ make up
 # Equivale a docker compose up --build --wait
 ```
 
-`make help` lista os atalhos: `make migrate`, `make logs`, `make test`, `make update` (git pull e make up), `make fresh` (apaga o banco local, com confirmação), `make seed` (apaga o banco local e cria o cenário de desenvolvimento com conta, empresas, estabelecimentos, cargos, usuários, clientes e fornecedores; veja [database/seeders/README.md](database/seeders/README.md)) e outros. A imagem só recompila os assets quando o código muda.
+`make help` lista os atalhos. `make update` faz um pull fast-forward e mantém o modo Docker em uso. `make fresh` e `make seed` recriam o banco local e pedem confirmação. A imagem recompila os assets quando o código muda.
 
-Abra [http://localhost:8000](http://localhost:8000). O Laravel aguarda o PostgreSQL 18 ficar pronto e executa as migrações na inicialização. Os dados do banco ficam no volume `postgres-data`, e a chave da aplicação fica no volume `app-data`.
+Abra [http://localhost:8000](http://localhost:8000). O Laravel aguarda o PostgreSQL 18 ficar pronto e executa as migrações na inicialização. Os dados e as sessões ficam no volume `postgres-data`.
+
+Ao alternar entre os modos Docker, mantenha a mesma `APP_KEY` no `.env` da raiz. Em uma instalação existente, use a chave do ambiente que já está em uso. Se os modos usavam chaves diferentes, mantenha a antiga em `APP_PREVIOUS_KEYS` para permitir a leitura de cookies e dados criptografados com ela. Quando `make up` roda sem uma chave configurada, a aplicação usa a chave persistida no volume `app-data`. Use a mesma origem no navegador, por exemplo `http://localhost:8000`, para manter os cookies e a área de trabalho de cada aba.
 
 ### Desenvolvimento com Vite
 
 ```sh
-make dev
+make dev-up
 # Equivale a docker compose -f compose.yaml -f compose.dev.yaml up --build --wait
 ```
 
@@ -29,7 +33,7 @@ No `make dev`, o código do host é montado no container e não há rebuild a ca
 - o `.env` da raiz é usado pelo container, e `vendor` e `node_modules` ficam em volumes próprios, reinstalados quando `composer.lock` ou `package-lock.json` mudam. Os arquivos gerados pertencem ao seu usuário;
 - `VITE_PORT` altera a porta do Vite. Em sistemas de arquivos sem eventos (por exemplo, WSL com o código no Windows), use `VITE_USE_POLLING=true`.
 
-`make dev-logs` acompanha o app e o Vite. O `make up` volta à imagem de produção, que roda `npm run build` e ignora o `public/hot` do desenvolvimento.
+`make dev` também inicia esse modo. Abra a aplicação na porta 8000. A porta do Vite entrega os módulos e as atualizações, enquanto o Laravel atende as páginas e o login. Use `make dev-logs` para acompanhar os dois serviços. Se você alterar um arquivo de dependências, reinicie o serviço correspondente. Para aplicar uma migração recém-criada, execute `make migrate`. Execute `make up` quando quiser voltar à imagem com os assets compilados.
 
 O banco é acessível pela rede interna do Compose pelo nome `postgres`. Para definir o nome do banco e as credenciais antes da primeira inicialização, use `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` no `.env` da raiz. Defina `APP_PORT` para alterar a porta do frontend.
 
@@ -46,7 +50,7 @@ A raiz encaminha para o login ou para o painel correspondente ao usuário. O cad
 ## Estrutura do frontend
 
 - `resources/js/app/` contém o layout, o roteamento visual e a integração de conta com o Laravel. Os módulos das telas são carregados sob demanda.
-- `resources/js/pages/` organiza as telas do Bold por recurso. Os componentes reutilizáveis ficam em `resources/js/components/`, com seus estilos locais.
+- `resources/js/pages/` contém a página pública de apresentação. Os componentes reutilizáveis ficam em `resources/js/components/`, com seus estilos locais. Os exemplos administrativos do Bold ficam em `resources/js/reference/`.
 - Formulários e modais usam **Salvar** para gravar e **Excluir** para confirmar exclusões, sem acrescentar o nome do recurso. Os componentes de formulário oferecem esses textos como padrão.
 - Badges de situação usam `StatusLabel`: Ativa em verde e Inativa em vermelho.
 - Badges e etiquetas usam os tokens `--bold-label-*`, medidos na tabela de ordens de serviço da referência visual: fonte de 10,5 px e altura aproximada de 20 px em uma linha, inclusive em modais e seletores.
@@ -107,7 +111,7 @@ No Docker local, os links ficam na caixa [Mailpit](http://localhost:8025). Para 
 
 ## Padrão de entrada e domínio
 
-O código de negócio se organiza em `app/Domains/{Dominio}`.
+O código de negócio se organiza em `app/Domains/{Domain}`.
 
 - A camada `UI` coleta o payload HTTP e o contexto autenticado.
 - As classes `Application/Data` normalizam valores, aplicam as regras e retornam dados validados.

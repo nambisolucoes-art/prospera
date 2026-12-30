@@ -1,0 +1,66 @@
+.form-table {
+  margin: 0;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.form-table > caption {
+  padding: 0;
+  border: 1px solid var(--bold-color-border-soft);
+  border-bottom: 0;
+  background: var(--bold-color-border);
+  color: var(--bold-color-heading);
+  font-weight: 600;
+}
+
+.form-table__toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+}
+
+.form-table__toolbar > span {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+}
+
+.form-table__actions {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.form-table > thead {
+  background: var(--bold-color-surface-alt);
+}
+
+.form-table > tbody {
+  background: var(--bold-color-surface);
+}
+
+.form-table > tfoot > tr > td {
+  padding: 0;
+}
+
+.form-table .business-list__footer {
+  --business-list-control-height: 32px;
+  border-top: 0;
+  background: var(--bold-color-border);
+}
+
+.form-table :is(th, td) {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .form-table__toolbar {
+    padding-inline: 5px;
+  }
+
+  .form-table__actions .button {
+    padding-inline: 6px;
+  }
+}

@@ -2,19 +2,19 @@
 
 // S07: medição do resolvedor de horários em PostgreSQL (laboratório s07). Mede consultas SQL, mediana e p95 do tempo e a memória.
 // Uso: php s07-perf.php prepare | measure
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Institucional\Application\Actions\Hours\CreateHourExceptionAction;
-use App\Domains\Institucional\Application\Actions\Profile\CreateProfileSectionAction;
-use App\Domains\Institucional\Application\Actions\Profile\UpdateProfileSectionAction;
-use App\Domains\Institucional\Application\Context\HoursResolver;
-use App\Domains\Institucional\Application\Data\Hours\CreateHourExceptionData;
-use App\Domains\Institucional\Application\Data\Profile\CreateProfileSectionData;
-use App\Domains\Institucional\Application\Data\Profile\UpdateProfileSectionData;
-use App\Domains\Institucional\Application\Queries\Hours\HourExceptionImpactQuery;
-use App\Domains\Institucional\Application\Queries\Profile\FindProfileSectionQuery;
-use App\Domains\Institucional\Domain\Enums\HourExceptionKind;
-use App\Domains\Institucional\Domain\Enums\ProfileSectionType;
-use App\Domains\Institucional\Domain\ValueObjects\ProfileOwner;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Institutional\Application\Actions\Hours\CreateHourExceptionAction;
+use App\Domains\Institutional\Application\Actions\Profile\CreateProfileSectionAction;
+use App\Domains\Institutional\Application\Actions\Profile\UpdateProfileSectionAction;
+use App\Domains\Institutional\Application\Context\HoursResolver;
+use App\Domains\Institutional\Application\Data\Hours\CreateHourExceptionData;
+use App\Domains\Institutional\Application\Data\Profile\CreateProfileSectionData;
+use App\Domains\Institutional\Application\Data\Profile\UpdateProfileSectionData;
+use App\Domains\Institutional\Application\Queries\Hours\HourExceptionImpactQuery;
+use App\Domains\Institutional\Application\Queries\Profile\FindProfileSectionQuery;
+use App\Domains\Institutional\Domain\Enums\HourExceptionKind;
+use App\Domains\Institutional\Domain\Enums\ProfileSectionType;
+use App\Domains\Institutional\Domain\ValueObjects\ProfileOwner;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;

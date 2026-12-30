@@ -4,9 +4,9 @@
 // orientação em PHP, sem a extensão `exif`), com as orientações EXIF 1 a 8 do corpus (s08-corpus.php, quadrantes
 // vermelho, verde, azul e amarelo, 400x300, com EXIF de câmera, data e GPS). Sem banco e sem rede.
 // Uso: php s08-exif-compare.php [pasta-do-corpus]      (sai com código 1 se alguma verificação falhar)
-use App\Domains\Midia\Application\Actions\GenerateMediaVariantsAction;
-use App\Domains\Midia\Domain\Contracts\ImageInspector;
-use App\Domains\Midia\Domain\Enums\MediaPurpose;
+use App\Domains\Media\Application\Actions\GenerateMediaVariantsAction;
+use App\Domains\Media\Domain\Contracts\ImageInspector;
+use App\Domains\Media\Domain\Enums\MediaPurpose;
 use Illuminate\Contracts\Console\Kernel;
 
 require '/app/vendor/autoload.php';

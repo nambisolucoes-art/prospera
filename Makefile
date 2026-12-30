@@ -13,7 +13,7 @@ ARTISAN     := $(APP) php artisan
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up dev dev-logs update down restart build rebuild ps logs logs-all shell tinker art \
+.PHONY: help up dev dev-up dev-logs update down restart build rebuild ps logs logs-all shell tinker art \
         migrate migrate-status rollback fresh seed permissions-sync audit-check clear \
         test lint create-user prepare-sqlite
 
@@ -22,20 +22,31 @@ help: ## Lista os comandos disponíveis
 
 # Aplicação
 
-up: ## Sobe tudo, recompila a imagem e os assets se o código mudou e roda as migrations
+ifneq ($(filter dev dev-up,$(MAKECMDGOALS)),)
+up: dev
+else
+up: ## Sobe a imagem com os assets compilados e roda as migrations
 	$(COMPOSE) up $(UP_BUILD) --wait --remove-orphans
 	@echo "Aplicação: http://localhost:$${APP_PORT:-8000}  Mailpit: http://localhost:$${MAILPIT_PORT:-8025}"
+endif
 
 dev: ## Sobe em desenvolvimento: Vite com HMR e Octane --watch, sem rebuild a cada alteração
 	$(DEV_COMPOSE) up --build --wait --remove-orphans
 	@echo "Aplicação: http://localhost:$${APP_PORT:-8000}  Vite: http://localhost:$${VITE_PORT:-5174}  Mailpit: http://localhost:$${MAILPIT_PORT:-8025}"
 
+dev-up: dev ## Equivale a make dev
+
 dev-logs: ## Acompanha os logs do app e do Vite no desenvolvimento
 	$(DEV_COMPOSE) logs -f --tail=100 app vite
 
-update: ## Atualiza o código pelo git (somente fast-forward) e executa make up
+update: ## Atualiza pelo git (somente fast-forward) e mantém o modo Docker atual
 	git pull --ff-only
-	@$(MAKE) --no-print-directory up
+	@services=$$($(DEV_COMPOSE) ps --all --services) && \
+	if printf '%s\n' "$$services" | grep -qx vite; then \
+		$(DEV_COMPOSE) up --build --force-recreate --wait app vite; \
+	else \
+		$(MAKE) --no-print-directory up; \
+	fi
 
 down: ## Para os containers, inclusive os do make dev, e preserva os volumes
 	$(DEV_COMPOSE) down

@@ -1,6 +1,6 @@
 <?php
 
-use App\Domains\Acessos\Application\Actions\SyncPermissionsAction;
+use App\Domains\Access\Application\Actions\SyncPermissionsAction;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

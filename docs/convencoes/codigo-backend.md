@@ -44,7 +44,7 @@ A validação fica nas classes Data, sem FormRequests. Os testes seguem em `test
 
 declare(strict_types=1);
 
-namespace App\Domains\Colaboradores\Application\Data\Departments;
+namespace App\Domains\Employees\Application\Data\Departments;
 
 use App\Support\NormalizedName;
 use Illuminate\Support\Facades\Validator;

@@ -30,6 +30,7 @@ services:
     command: ["vite"]
     environment:
       VITE_PORT: ${VITE_PORT:-5174}
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-false}
     ports:
       # A mesma porta dentro e fora: o public/hot informa ao navegador o endereço do Vite.
       - "127.0.0.1:${VITE_PORT:-5174}:${VITE_PORT:-5174}"

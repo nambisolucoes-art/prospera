@@ -2,14 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Application\Actions\RegisterAccountMembershipAction;
-use App\Domains\Acessos\Domain\Models\AccountInvitation;
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Etiquetas\Domain\Models\Tag;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Actions\RegisterAccountMembershipAction;
+use App\Domains\Access\Domain\Models\AccountInvitation;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Tags\Domain\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

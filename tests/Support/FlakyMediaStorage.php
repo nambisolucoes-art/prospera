@@ -2,8 +2,8 @@
 
 namespace Tests\Support;
 
-use App\Domains\Midia\Domain\Contracts\MediaStorage;
-use App\Domains\Midia\Infrastructure\Storage\DiskMediaStorage;
+use App\Domains\Media\Domain\Contracts\MediaStorage;
+use App\Domains\Media\Infrastructure\Storage\DiskMediaStorage;
 use RuntimeException;
 
 /** Armazenamento de teste que falha de propósito (gravar a N-ésima variante, remover o original) e delega o resto ao disco. */

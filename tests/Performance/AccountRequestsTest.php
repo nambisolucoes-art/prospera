@@ -2,12 +2,12 @@
 
 namespace Tests\Performance;
 
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Clientes\Domain\Models\Customer;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Pessoas\Domain\Models\Person;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Customers\Domain\Models\Customer;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\People\Domain\Models\Person;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;

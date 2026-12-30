@@ -2,19 +2,19 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\Models\RoleAssignment;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Application\Actions\AuditLog;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Pessoas\Domain\Models\Person;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\Models\RoleAssignment;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\People\Domain\Models\Person;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;

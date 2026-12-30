@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../resources/js/', import.meta.url));
-const layers = new Set(['app', 'components', 'pages', 'hooks', 'utils', 'types', 'styles']);
+const layers = new Set(['app', 'components', 'pages', 'hooks', 'utils', 'types', 'styles', 'reference']);
 const problems = [];
 const files = [];
 const names = new Map();
@@ -48,7 +48,7 @@ const forbiddenLayers = {
   types: new Set(['app', 'pages', 'components', 'hooks', 'utils']),
 };
 
-function checkImport(source, specifier) {
+function checkImport(source, specifier, dynamic = false) {
   if (!specifier.startsWith('.') && !specifier.startsWith('@/')) return;
   const layer = source.split('/')[0];
   const base = specifier.startsWith('@/') ? specifier.slice(2)
@@ -61,6 +61,10 @@ function checkImport(source, specifier) {
     return;
   }
   const targetLayer = target.split('/')[0];
+  const referenceEntry = dynamic && source === 'app/ApiApplication.tsx' && target === 'reference/ThemePreview.tsx';
+  if (targetLayer === 'reference' && layer !== 'reference' && !referenceEntry) {
+    problems.push(`${source}: use componentes do produto. A referência só entra pelo carregador de demonstrações.`);
+  }
   if (forbiddenLayers[layer]?.has(targetLayer)) {
     problems.push(`${source}: a camada ${layer} não pode depender de ${targetLayer} (${specifier}).`);
   }
@@ -73,6 +77,12 @@ for (const relative of files) {
   const parts = relative.split('/');
   const layer = parts[0];
   const filename = parts.at(-1);
+  if (layer === 'app' && ['account', 'saas'].includes(parts[1])) {
+    problems.push(`${relative}: mantenha a tela em auth, settings, access, platform ou no domínio em modules.`);
+  }
+  if (layer === 'app' && parts[1] === 'modules' && parts.length < 4) {
+    problems.push(`${relative}: mantenha os arquivos de uma funcionalidade na pasta do domínio.`);
+  }
   if (['components', 'pages'].includes(layer)) {
     if (parts.length !== 3) problems.push(`${relative}: mantenha os arquivos junto ao componente ou tela responsável.`);
     if (/\.(?:tsx?|css)$/.test(filename) && !componentFile.test(filename)) {
@@ -95,7 +105,7 @@ for (const relative of files) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       checkImport(relative, node.moduleSpecifier.text);
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
-      checkImport(relative, node.arguments[0].text);
+      checkImport(relative, node.arguments[0].text, true);
     }
     ts.forEachChild(node, visit);
   }

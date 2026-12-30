@@ -3,7 +3,7 @@
 // E08: medição da consulta de auditoria e prova de autoria e isolamento em worker FrankenPHP real.
 // Uso: measure <volume>, write, isolation, endurance <lote>, race-setup, race <n> ou race-check.
 // E08_PHASE=baseline omite os recursos da E08.
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
+use App\Domains\Audit\Domain\Models\AuditRecord;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;

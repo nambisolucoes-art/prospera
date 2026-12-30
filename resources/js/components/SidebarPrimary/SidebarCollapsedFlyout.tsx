@@ -57,23 +57,24 @@ export default function SidebarCollapsedFlyout({
   onMouseEnter,
   onMouseLeave
 }: SidebarCollapsedFlyoutProps): JSX.Element {
-  if (!item.children?.length) {
-    return <></>;
-  }
-
+  const children = item.children ?? [];
   return (
     <div
       id={`sidebar-flyout-${item.key}`}
-      className={joinClassNames('sidebarPrimary__collapsedFlyout', item.children.some((entry) => Boolean(entry.children?.length)) && 'sidebarPrimary__collapsedFlyout--nested')}
+      ref={bodyRef}
+      className={joinClassNames('sidebarPrimary__collapsedFlyout', children.some((entry) => Boolean(entry.children?.length)) && 'sidebarPrimary__collapsedFlyout--nested')}
       style={{ top: `${top}px` }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      onFocus={onMouseEnter}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) onMouseLeave(); }}
     >
-      <div ref={bodyRef} className="sidebarPrimary__collapsedFlyoutBody">
+      <div className="sidebarPrimary__collapsedProjection" aria-hidden="true">{item.label}</div>
+      {children.length > 0 && <div className="sidebarPrimary__collapsedFlyoutBody">
         <ul className="list-unstyled sidebarPrimary__collapsedFlyoutMenu">
-          <FlyoutItems currentItemKey={currentItemKey} openKeyList={openKeyList} entries={item.children} onItemClick={onItemClick} />
+          <FlyoutItems currentItemKey={currentItemKey} openKeyList={openKeyList} entries={children} onItemClick={onItemClick} />
         </ul>
-      </div>
+      </div>}
     </div>
   );
 }

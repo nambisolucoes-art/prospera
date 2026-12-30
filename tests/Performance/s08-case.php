@@ -3,9 +3,9 @@
 // S08: processa UM arquivo do corpus como a requisição de envio faria (barreiras, variantes e codificação, sem banco) e
 // imprime uma linha JSON com tempo, pico de memória e resultado. Cada caso roda num processo novo: o pico é por requisição.
 // Uso: php s08-case.php <arquivo> <uso>
-use App\Domains\Midia\Application\Actions\GenerateMediaVariantsAction;
-use App\Domains\Midia\Domain\Contracts\ImageInspector;
-use App\Domains\Midia\Domain\Enums\MediaPurpose;
+use App\Domains\Media\Application\Actions\GenerateMediaVariantsAction;
+use App\Domains\Media\Domain\Contracts\ImageInspector;
+use App\Domains\Media\Domain\Enums\MediaPurpose;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Validation\ValidationException;
 

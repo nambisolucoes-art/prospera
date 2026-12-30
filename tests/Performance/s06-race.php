@@ -1,18 +1,18 @@
 <?php
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Institucional\Application\Actions\Profile\CreateProfileSectionAction;
-use App\Domains\Institucional\Application\Actions\Profile\PublishProfileSectionsAction;
-use App\Domains\Institucional\Application\Actions\Profile\UpdateProfileSectionAction;
-use App\Domains\Institucional\Application\Data\Profile\CreateProfileSectionData;
-use App\Domains\Institucional\Application\Data\Profile\PublishProfileSectionsData;
-use App\Domains\Institucional\Application\Data\Profile\UpdateProfileSectionData;
-use App\Domains\Institucional\Application\Queries\Profile\FindProfileSectionQuery;
-use App\Domains\Institucional\Application\Queries\Profile\ProfileImpactQuery;
-use App\Domains\Institucional\Domain\Enums\ProfileSectionType;
-use App\Domains\Institucional\Domain\ValueObjects\ProfileOwner;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Institutional\Application\Actions\Profile\CreateProfileSectionAction;
+use App\Domains\Institutional\Application\Actions\Profile\PublishProfileSectionsAction;
+use App\Domains\Institutional\Application\Actions\Profile\UpdateProfileSectionAction;
+use App\Domains\Institutional\Application\Data\Profile\CreateProfileSectionData;
+use App\Domains\Institutional\Application\Data\Profile\PublishProfileSectionsData;
+use App\Domains\Institutional\Application\Data\Profile\UpdateProfileSectionData;
+use App\Domains\Institutional\Application\Queries\Profile\FindProfileSectionQuery;
+use App\Domains\Institutional\Application\Queries\Profile\ProfileImpactQuery;
+use App\Domains\Institutional\Domain\Enums\ProfileSectionType;
+use App\Domains\Institutional\Domain\ValueObjects\ProfileOwner;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;

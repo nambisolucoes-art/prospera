@@ -2,15 +2,15 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\Models\RoleAssignment;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Etiquetas\Domain\Models\Tag;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\Models\RoleAssignment;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Tags\Domain\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

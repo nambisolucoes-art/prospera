@@ -51,7 +51,7 @@ Conta **Grupo Horizonte** (`Grupo Horizonte Comércio Ltda`).
 
 ## Plano de contas e centros de custo
 
-A conta recebe quatro planos analíticos (Vendas de mercadorias, Receita de serviços, Despesas administrativas e Despesas operacionais) e quatro centros analíticos (Geral, Administrativo, Comercial e Operações). Em uma base de desenvolvimento já semeada, execute `db:seed --class='Database\Seeders\Itens\ChartOfAccountsSeeder'` e `db:seed --class='Database\Seeders\Itens\CostCenterSeeder'` para incluir os exemplos que faltam.
+A conta recebe quatro planos analíticos (Vendas de mercadorias, Receita de serviços, Despesas administrativas e Despesas operacionais) e quatro centros analíticos (Geral, Administrativo, Comercial e Operações). Em uma base de desenvolvimento já semeada, execute `db:seed --class='Database\Seeders\Items\ChartOfAccountsSeeder'` e `db:seed --class='Database\Seeders\Items\CostCenterSeeder'` para incluir os exemplos que faltam.
 
 ## Como os seeders funcionam
 

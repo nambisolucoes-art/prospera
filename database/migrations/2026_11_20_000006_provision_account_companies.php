@@ -1,8 +1,8 @@
 <?php
 
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 

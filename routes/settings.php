@@ -1,9 +1,9 @@
 <?php
 
-use App\Domains\Usuarios\UI\Controllers\Settings\AccessEmailController;
-use App\Domains\Usuarios\UI\Controllers\Settings\ProfileController;
-use App\Domains\Usuarios\UI\Controllers\Settings\ProfilePhotoController;
-use App\Domains\Usuarios\UI\Controllers\Settings\SecurityController;
+use App\Domains\Users\UI\Controllers\Settings\AccessEmailController;
+use App\Domains\Users\UI\Controllers\Settings\ProfileController;
+use App\Domains\Users\UI\Controllers\Settings\ProfilePhotoController;
+use App\Domains\Users\UI\Controllers\Settings\SecurityController;
 use App\Support\ApiPage;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;

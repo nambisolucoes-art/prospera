@@ -20,7 +20,7 @@ A integração está disponível em `/ajuda`, no menu de ambos os contextos. `He
 
 ## Tipografia dos artigos
 
-Os artigos usam a tipografia do tema (UI Kit, Tipografia), com os estilos em `.help-article` (`resources/js/app/saas/Guidance.css`):
+Os artigos usam a tipografia do tema (UI Kit, Tipografia), com os estilos em `.help-article` (`resources/js/app/shared/Guidance.css`):
 
 - **Letra capitular:** o primeiro parágrafo do artigo começa com `<span class="dropcap text-primary">A</span>` seguido do restante do texto.
 - **Descrição horizontal:** `<dl class="dl-horizontal">` com `<dt>` e `<dd>` para pares termo e explicação, como os campos de um formulário ou as seções de uma ficha. Em telas estreitas, termo e descrição empilham.

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Auditoria\Application\Actions\AuditContext;
-use App\Domains\Auditoria\Application\Actions\AuditLog;
-use App\Domains\Plataforma\Application\Queries\Inspections\ShowInspectionAdministratorQuery;
-use App\Domains\Plataforma\Domain\Enums\AccountInspectionMode;
-use App\Domains\Plataforma\Domain\Models\Client;
-use App\Domains\Plataforma\Infrastructure\Session\AccountInspectionSession;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Audit\Application\Actions\AuditContext;
+use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Platform\Application\Queries\Inspections\ShowInspectionAdministratorQuery;
+use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

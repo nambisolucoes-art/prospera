@@ -1,7 +1,7 @@
 <?php
 
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Auditoria\Application\Actions\AuditLog;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Audit\Application\Actions\AuditLog;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

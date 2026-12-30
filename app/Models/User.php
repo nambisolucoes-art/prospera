@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Auditoria\Domain\Concerns\AuditsChanges;
-use App\Domains\Auditoria\Domain\Contracts\Auditable;
-use App\Domains\Usuarios\Domain\DTOs\UserIdentityDTO;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Audit\Domain\Concerns\AuditsChanges;
+use App\Domains\Audit\Domain\Contracts\Auditable;
+use App\Domains\Users\Domain\DTOs\UserIdentityDTO;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;

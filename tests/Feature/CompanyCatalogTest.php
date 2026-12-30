@@ -2,18 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\Models\RoleAssignment;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Colaboradores\Domain\DTOs\Departments\CreateDepartmentDTO;
-use App\Domains\Colaboradores\Domain\DTOs\JobTitles\CreateJobTitleDTO;
-use App\Domains\Colaboradores\Domain\Models\Department;
-use App\Domains\Colaboradores\Domain\Models\JobTitle;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\Models\RoleAssignment;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Employees\Domain\DTOs\Departments\CreateDepartmentDTO;
+use App\Domains\Employees\Domain\DTOs\JobTitles\CreateJobTitleDTO;
+use App\Domains\Employees\Domain\Models\Department;
+use App\Domains\Employees\Domain\Models\JobTitle;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;

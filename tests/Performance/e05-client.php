@@ -1,6 +1,6 @@
 <?php
 
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;

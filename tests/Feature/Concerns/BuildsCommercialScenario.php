@@ -2,17 +2,17 @@
 
 namespace Tests\Feature\Concerns;
 
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\Models\RoleAssignment;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Actions\Establishments\CreateEstablishmentAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Organizacao\Application\Data\Establishments\CreateEstablishmentData;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\Models\RoleAssignment;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Actions\Establishments\CreateEstablishmentAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Organization\Application\Data\Establishments\CreateEstablishmentData;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 
 /**

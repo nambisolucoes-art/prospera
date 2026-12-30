@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Clientes\Domain\Models\Customer;
-use App\Domains\Fornecedores\Domain\Models\Supplier;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Customers\Domain\Models\Customer;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Suppliers\Domain\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\Support\FiscalDocuments;

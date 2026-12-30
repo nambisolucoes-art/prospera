@@ -316,7 +316,7 @@ e repetidas. A elevação inicial de memória motivou o ensaio prolongado, que c
 
 ## Entrega e operação
 
-Arquivos alterados ou criados na retomada: `app/Domains/Plataforma/UI/Controllers/ClientController.php`
+Arquivos alterados ou criados na retomada: `app/Domains/Platform/UI/Controllers/ClientController.php`
 (Ajuda como tela alternativa), `bootstrap/app.php` (429 em português), `tests/Feature/AccountIsolationTest.php`
 (novo), `tests/Performance/e09-lab.sh` (`E09_METRICS`), `tests/Performance/e09-ui-fixtures.php`
 (identidade só com Ajuda), `tests/Browser/e09-limits.mjs` (novo), `tests/Browser/e09-invite.mjs`

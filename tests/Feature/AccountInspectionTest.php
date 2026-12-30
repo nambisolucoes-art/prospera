@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Plataforma\Domain\Models\Client;
-use App\Domains\Plataforma\Infrastructure\Session\AccountInspectionSession;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;

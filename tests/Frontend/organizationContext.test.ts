@@ -1,11 +1,13 @@
 // Contrato de navegação contextual (E06). Execute com: npm run test:frontend
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { activeSection } from '../../resources/js/app/navigation/activeSection.ts';
 
 Object.assign(globalThis, { window: { location: { origin: 'http://prospera.test' } } });
 
 const {
   contextualUrl,
+  screenPath,
   pageWorkspace,
   workspaceEntryUrl,
   workspaceModuleUrl,
@@ -40,7 +42,7 @@ test('endereços comuns não mudam', () => {
   }
 });
 
-test('a resolução é idempotente, para navigate aceitar endereços já resolvidos por ApiLink e useApiForm', () => {
+test('a resolução é idempotente, para navigate aceitar endereços já resolvidos por AppLink e useApiForm', () => {
   const resolved = contextualUrl('~/estoque', consolidated);
   assert.equal(contextualUrl(resolved, consolidated), resolved);
   assert.equal(contextualUrl(resolved, unit), resolved);
@@ -119,4 +121,20 @@ test('cada aba resolve sua própria conta e recusa contexto ausente', () => {
   assert.equal(contextualUrl('@/usuarios', '/contas/segunda'), '/contas/segunda/usuarios');
   assert.throws(() => contextualUrl('@/usuarios', '/contas'), /conta na URL/);
   assert.throws(() => contextualUrl('~/clientes', '/conta/estabelecimento/unidade'), /empresa ou/);
+});
+
+test('a sidebar acompanha Itens no catálogo da conta e clientes e fornecedores na ficha', () => {
+  const sections = {
+    '/contas/primeira': 'home',
+    '/contas/primeira/itens': 'items',
+    '/contas/primeira/itens/cadastro': 'items',
+    '/contas/primeira/plano-de-contas': 'chart-of-accounts',
+    '/contas/primeira/centros-de-custo': 'cost-centers',
+    '/contas/primeira/unidades-de-medida': 'item-units',
+    [`${unit}/clientes/cadastrar`]: 'customers',
+    [`${unit}/fornecedores/empresa/12/editar`]: 'suppliers',
+  };
+  for (const [path, expected] of Object.entries(sections)) {
+    assert.equal(activeSection(screenPath(path), true, false), expected, path);
+  }
 });

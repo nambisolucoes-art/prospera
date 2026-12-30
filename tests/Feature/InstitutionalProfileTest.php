@@ -2,22 +2,22 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Institucional\Application\Actions\Categories\CreatePublicCategoryAction;
-use App\Domains\Institucional\Application\Actions\Categories\UpdatePublicCategoryAction;
-use App\Domains\Institucional\Application\Context\ProfileResolver;
-use App\Domains\Institucional\Application\Data\Categories\CreatePublicCategoryData;
-use App\Domains\Institucional\Application\Data\Categories\UpdatePublicCategoryData;
-use App\Domains\Institucional\Domain\Enums\ProfileSectionType;
-use App\Domains\Institucional\Domain\Enums\ProfileState;
-use App\Domains\Institucional\Domain\Models\ProfileSection;
-use App\Domains\Institucional\Domain\Models\PublicCategory;
-use App\Domains\Institucional\Domain\ValueObjects\ProfileOwner;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
-use App\Domains\Pessoas\Domain\Models\Person;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Institutional\Application\Actions\Categories\CreatePublicCategoryAction;
+use App\Domains\Institutional\Application\Actions\Categories\UpdatePublicCategoryAction;
+use App\Domains\Institutional\Application\Context\ProfileResolver;
+use App\Domains\Institutional\Application\Data\Categories\CreatePublicCategoryData;
+use App\Domains\Institutional\Application\Data\Categories\UpdatePublicCategoryData;
+use App\Domains\Institutional\Domain\Enums\ProfileSectionType;
+use App\Domains\Institutional\Domain\Enums\ProfileState;
+use App\Domains\Institutional\Domain\Models\ProfileSection;
+use App\Domains\Institutional\Domain\Models\PublicCategory;
+use App\Domains\Institutional\Domain\ValueObjects\ProfileOwner;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
+use App\Domains\People\Domain\Models\Person;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use App\Support\Exceptions\ResourceNotAvailable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -719,14 +719,14 @@ class InstitutionalProfileTest extends TestCase
     public function test_the_profile_is_read_only_through_the_resolver_outside_the_allowed_files(): void
     {
         $allowed = [
-            'app/Domains/Institucional/Application/Context/ProfileResolver.php',
-            'app/Domains/Institucional/Domain/Models/ProfileSection.php',
-            'app/Domains/Institucional/Application/Actions/Profile/',
+            'app/Domains/Institutional/Application/Context/ProfileResolver.php',
+            'app/Domains/Institutional/Domain/Models/ProfileSection.php',
+            'app/Domains/Institutional/Application/Actions/Profile/',
             // Verifica referências em rascunho e publicação sob a trava de exclusão da mídia.
-            'app/Domains/Institucional/Application/Queries/Profile/ProfileLogoUsage.php',
-            'app/Domains/Institucional/Application/Queries/Profile/ProfileImpactQuery.php',
-            'app/Domains/Institucional/Application/Queries/Profile/FindProfileSectionQuery.php',
-            'app/Domains/Colaboradores/Application/Queries/Violations/ListInstitutionalViolationsQuery.php',
+            'app/Domains/Institutional/Application/Queries/Profile/ProfileLogoUsage.php',
+            'app/Domains/Institutional/Application/Queries/Profile/ProfileImpactQuery.php',
+            'app/Domains/Institutional/Application/Queries/Profile/FindProfileSectionQuery.php',
+            'app/Domains/Employees/Application/Queries/Violations/ListInstitutionalViolationsQuery.php',
         ];
 
         $violations = [];
@@ -877,7 +877,7 @@ class InstitutionalProfileTest extends TestCase
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(base_path($directory))) as $file) {
                 $path = str_replace(base_path().'/', '', $file->getPathname());
 
-                if ($file->getExtension() !== 'php' || str_starts_with($path, 'app/Domains/Institucional/')) {
+                if ($file->getExtension() !== 'php' || str_starts_with($path, 'app/Domains/Institutional/')) {
                     continue;
                 }
 

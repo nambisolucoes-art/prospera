@@ -1,9 +1,9 @@
 <?php
 
 // Carregado somente na cópia descartável preparada pelo runner.
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Application\Context\OrganizationContext;
-use App\Domains\Plataforma\Infrastructure\Session\AccountInspectionSession;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Application\Context\OrganizationContext;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

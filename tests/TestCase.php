@@ -2,11 +2,11 @@
 
 namespace Tests;
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Plataforma\Domain\Models\Client;
-use App\Domains\Usuarios\Application\Actions\UpdatePasswordAction;
-use App\Domains\Usuarios\Application\Data\PasswordData;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Users\Application\Actions\UpdatePasswordAction;
+use App\Domains\Users\Application\Data\PasswordData;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;

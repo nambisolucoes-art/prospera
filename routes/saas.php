@@ -1,9 +1,9 @@
 <?php
 
-use App\Domains\Plataforma\UI\Controllers\AccountInspectionController;
-use App\Domains\Plataforma\UI\Controllers\ClientController;
-use App\Domains\Usuarios\UI\Controllers\Settings\ProfilePhotoController;
-use App\Domains\Usuarios\UI\Controllers\UserController;
+use App\Domains\Platform\UI\Controllers\AccountInspectionController;
+use App\Domains\Platform\UI\Controllers\ClientController;
+use App\Domains\Users\UI\Controllers\Settings\ProfilePhotoController;
+use App\Domains\Users\UI\Controllers\UserController;
 use App\Support\ApiPage;
 use Illuminate\Support\Facades\Route;
 

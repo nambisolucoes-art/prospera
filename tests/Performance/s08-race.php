@@ -2,16 +2,16 @@
 
 // S08: cliente de concorrência da biblioteca de mídia. Cada chamada é um processo PHP independente.
 // Uso: php s08-race.php <cenário> <argumentos>. Só roda no laboratório s08.
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Midia\Application\Actions\DeleteMediaAction;
-use App\Domains\Midia\Application\Actions\UpdateMediaAction;
-use App\Domains\Midia\Application\Actions\UploadMediaAction;
-use App\Domains\Midia\Application\Data\UpdateMediaData;
-use App\Domains\Midia\Application\Data\UploadMediaData;
-use App\Domains\Midia\Application\Queries\FindMediaQuery;
-use App\Domains\Midia\Domain\ValueObjects\MediaOwner;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Media\Application\Actions\DeleteMediaAction;
+use App\Domains\Media\Application\Actions\UpdateMediaAction;
+use App\Domains\Media\Application\Actions\UploadMediaAction;
+use App\Domains\Media\Application\Data\UpdateMediaData;
+use App\Domains\Media\Application\Data\UploadMediaData;
+use App\Domains\Media\Application\Queries\FindMediaQuery;
+use App\Domains\Media\Domain\ValueObjects\MediaOwner;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\UploadedFile;

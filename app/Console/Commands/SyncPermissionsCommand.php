@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domains\Acessos\Application\Actions\SyncPermissionsAction;
+use App\Domains\Access\Application\Actions\SyncPermissionsAction;
 use Illuminate\Console\Command;
 
 final class SyncPermissionsCommand extends Command

@@ -99,7 +99,7 @@ Verificado em 24/11/2026 sobre o commit `33fd8df`. Itens [H] não foram abertos.
 | `companies`: `account_id`, `code`, `name`, `trade_name`, `person_type`, `tax_root`, `individual_document`, `tax_regime`, `main_cnae`, `active`. **Sem endereço, contatos, fuso ou identidade visual** | `database/migrations/2026_11_20_000003_create_organization_structure.php` |
 | `establishments`: `account_id`, `company_id`, `code`, `name`, `trade_name`, `tax_document`, inscrições, `is_headquarters`, `is_primary`, `active`, `address` (JSON), `phone`, `whatsapp`, `email`, `additional_phones`, `additional_emails`. **Sem fuso** | mesma migration |
 | FKs compostas `(company_id, account_id)` e unicidade `(id, account_id)`; um principal e uma matriz por empresa, por índice parcial | mesma migration |
-| Models `Company` e `Establishment` | `app/Domains/Organizacao/Domain/Models/` |
+| Models `Company` e `Establishment` | `app/Domains/Organization/Domain/Models/` |
 | Código imutável por tenant, regras de URL e nomes | seção "Nomenclatura" de `contexto-organizacional.md` |
 | `app.timezone` é `UTC` | `config/app.php` |
 
@@ -107,10 +107,10 @@ Verificado em 24/11/2026 sobre o commit `33fd8df`. Itens [H] não foram abertos.
 
 | Item | Evidência |
 | --- | --- |
-| `people` é cadastro central do tenant, com identificação, contatos, endereço, `website` e até 20 telefones e e-mails extras | `app/Domains/Pessoas/Domain/Models/Person.php`, `docs/convencoes/pessoas-e-contatos.md` |
-| `customers` e `suppliers` são relações por empresa: `account_id`, `company_id`, `person_id`, `active`, único `(company_id, person_id)`, FKs compostas para `companies` e `people` | `database/migrations/2026_11_21_000001_add_company_to_commercial_relations.php`, `app/Domains/Fornecedores/Domain/Models/Supplier.php` |
-| `CommercialRole` tem somente `Customer` e `Supplier`; o método `companies()` resolve o descritor de empresas com um `match` por papel e ação | `app/Domains/Pessoas/Domain/Enums/CommercialRole.php` |
-| Etiquetas especiais: migrations criam `supplier` e `customer` para as contas existentes; contas novas as recebem de `Tag::supplierTag` e `Tag::customerTag` (criação preguiçosa, com sufixo se o nome colide), chamadas em `RegisterAccountMembershipAction`. A derivação por relação está em `PeopleDirectoryQuery` e `PersonCommercialRelationsQuery` | `app/Domains/Etiquetas/Domain/Models/Tag.php`, `RegisterAccountMembershipAction.php`, migrations `000007` e `000010` de 18/11 |
+| `people` é cadastro central do tenant, com identificação, contatos, endereço, `website` e até 20 telefones e e-mails extras | `app/Domains/People/Domain/Models/Person.php`, `docs/convencoes/pessoas-e-contatos.md` |
+| `customers` e `suppliers` são relações por empresa: `account_id`, `company_id`, `person_id`, `active`, único `(company_id, person_id)`, FKs compostas para `companies` e `people` | `database/migrations/2026_11_21_000001_add_company_to_commercial_relations.php`, `app/Domains/Suppliers/Domain/Models/Supplier.php` |
+| `CommercialRole` tem somente `Customer` e `Supplier`; o método `companies()` resolve o descritor de empresas com um `match` por papel e ação | `app/Domains/People/Domain/Enums/CommercialRole.php` |
+| Etiquetas especiais: migrations criam `supplier` e `customer` para as contas existentes; contas novas as recebem de `Tag::supplierTag` e `Tag::customerTag` (criação preguiçosa, com sufixo se o nome colide), chamadas em `RegisterAccountMembershipAction`. A derivação por relação está em `PeopleDirectoryQuery` e `PersonCommercialRelationsQuery` | `app/Domains/Tags/Domain/Models/Tag.php`, `RegisterAccountMembershipAction.php`, migrations `000007` e `000010` de 18/11 |
 | `users` é identidade global; `account_memberships` liga identidade, conta e pessoa; `role_assignments` concede cargo por escopo (`tenant`, `company`, `establishment`) com CHECK de colunas | `2026_11_20_000007_create_contextual_access.php`, `identidade-e-vinculos.md` |
 | Não existe Departamento, função profissional, Colaborador ou lotação em `app` nem em `database` | busca por "departamento" sem resultados |
 
@@ -644,7 +644,7 @@ Regras:
 
 ### 10.1 Domínio e nomes [R]
 
-- Domínio `app/Domains/Colaboradores` com `Application/Actions`, `Application/Data`, `Application/Queries`, `Domain/Models`, `Domain/DTOs`, `Domain/Enums`, `UI/Controllers`.
+- Domínio `app/Domains/Employees` com `Application/Actions`, `Application/Data`, `Application/Queries`, `Domain/Models`, `Domain/DTOs`, `Domain/Enums`, `UI/Controllers`.
 - Models: `Employee`, `EmployeeAssignment`, `EmployeePublicProfile`, `Department`, `JobTitle`.
 - Etiqueta especial: `tags.system_key = 'employee'`, módulo `people`, cor própria, criada por migration como as de Cliente e Fornecedor, derivada das relações ativas e visíveis.
 - DTOs de domínio e Models com `register` e `revise`, Actions sem funções privadas, validação nas classes Data, conforme [Código do backend](../convencoes/codigo-backend.md).
@@ -1633,7 +1633,7 @@ O mecanismo não se limita ao enum `CommercialRole`. Para uma terceira etiqueta 
 
 | Ponto | Arquivo | O que muda |
 | --- | --- | --- |
-| Fábricas e criação preguiçosa | `Tag::supplierTag`, `customerTag`, `specialTag` (`app/Domains/Etiquetas/Domain/Models/Tag.php`) | Nova fábrica `employeeTag`; a regra de sufixo para nome colidente é reaproveitada |
+| Fábricas e criação preguiçosa | `Tag::supplierTag`, `customerTag`, `specialTag` (`app/Domains/Tags/Domain/Models/Tag.php`) | Nova fábrica `employeeTag`; a regra de sufixo para nome colidente é reaproveitada |
 | Provisionamento em contas novas | `RegisterAccountMembershipAction` (linhas 57 e 58) | Criar também a etiqueta de colaborador |
 | Contas existentes | migrations `2026_11_18_000007` e `000010` (modelo) | Nova migration idempotente por `system_key` |
 | Módulos comerciais de etiqueta | `Tag::COMMERCIAL_MODULES`, `SaveTagData` | Colaborador **não** é módulo comercial: não entra nessa lista |
@@ -1806,7 +1806,7 @@ O plano da S04 prevê `/empresa/{empresa}/colaboradores`. **Recomendação, a ra
 ### 28.2 Arquivos
 
 - **Migration:** `database/migrations/2026_11_24_000001_create_departments_and_job_titles.php` (aditiva, `down()` remove as duas tabelas; FKs `(company_id, account_id)` para `companies`, `account_id` para `clients`, únicos `(id, company_id)` e `(company_id, normalized_name)`).
-- **Domínio `app/Domains/Colaboradores`:** Models `Department` e `JobTitle` (`Auditable`, `register` e `revise`, relação `company`), `CatalogItemDTO`, Data (`SaveDepartmentData`, `SaveJobTitleData`, `CatalogFiltersData`, `CatalogCompaniesData`), Queries (`DepartmentDirectoryQuery`, `JobTitleDirectoryQuery`), Actions (`SaveDepartmentAction`, `SaveJobTitleAction`), Controllers.
+- **Domínio `app/Domains/Employees`:** Models `Department` e `JobTitle` (`Auditable`, `register` e `revise`, relação `company`), `CatalogItemDTO`, Data (`SaveDepartmentData`, `SaveJobTitleData`, `CatalogFiltersData`, `CatalogCompaniesData`), Queries (`DepartmentDirectoryQuery`, `JobTitleDirectoryQuery`), Actions (`SaveDepartmentAction`, `SaveJobTitleAction`), Controllers.
 - **Suporte e contratos:** `App\Support\NormalizedName`, `AuthorizedNodes::reachesCompanies`, `OrganizationContextQuery::companies`, `config/permissions.php` (12 ações, alvo `company`), `config/audit.php`, `EffectivePermissions` (visibilidade), `HelpCatalog`, `routes/account.php`.
 - **Frontend:** `departments.tsx`, `job-titles.tsx`, `CompanyCatalog.tsx`, `CatalogEditorModal.tsx`, `CatalogPreview.tsx`, `CompanyCatalog.types.ts`, `catalogTours.ts`, `accountNavigation.ts` (grupo **Institucional**), `SaasLayout.tsx`, `ApiApplication.tsx`, `guidance.ts`.
 - **Ajuda e tour:** `docs/ajuda/departamentos-funcoes.html`, `docs/tours/departamentos-funcoes.md`.
@@ -2200,7 +2200,7 @@ S11 lê `HoursResolver`, `EffectiveHours` e `valid_until` para a grade, as exce�
 
 ### 34.8 Arquivos e Git
 
-**Estado do Git (atualizado em 26/11/2026).** Na execução original, 84 arquivos (33 modificados e 51 novos, cerca de 5,5 mil linhas) estavam não versionados na branch `feat/s07-horarios-excecoes`. Depois da refatoração para o padrão de backend (Create e Update, refatoração das seções da S06) o conteúdo ficou em **106 arquivos, +6.612 −258**, versionados no commit `7fa9ec5` (base `a41c83b`), já na `main` e em `origin/main` junto com o commit de documentação `53852bb`. A revisão de homologação (seção 34.9) é um commit à parte, de 5 arquivos. O texto original da lista de arquivos segue abaixo como registro. Backend: `app/Domains/Institucional` (Actions, Data, Queries, Context, Models, Enums, Value Objects e controller de horários), `app/Domains/Colaboradores` (vigência por fuso), `Organizacao` (duas Queries de data e o fuso no Model), `app/Support` (`BusinessDate`, `IanaTimezone`), rotas, `config/audit.php`, `config/prospera.php` e duas migrations. Frontend: seis componentes novos de horários e ajustes no perfil, no formulário de lotação, no tour e nos tipos. Documentação: plano, convenção, ajuda e tour. Testes: `OperatingHoursTest`, `HoursTimezoneTest` e a edição das três linhas de `EmployeeAssignmentTest`. Evidências reprodutíveis em `tests/Performance/s07-*` e `tests/Browser/s07-*`, sem senha, token, cookie ou dado pessoal real (a senha sintética vem de `LAB_PASSWORD`).
+**Estado do Git (atualizado em 26/11/2026).** Na execução original, 84 arquivos (33 modificados e 51 novos, cerca de 5,5 mil linhas) estavam não versionados na branch `feat/s07-horarios-excecoes`. Depois da refatoração para o padrão de backend (Create e Update, refatoração das seções da S06) o conteúdo ficou em **106 arquivos, +6.612 −258**, versionados no commit `7fa9ec5` (base `a41c83b`), já na `main` e em `origin/main` junto com o commit de documentação `53852bb`. A revisão de homologação (seção 34.9) é um commit à parte, de 5 arquivos. O texto original da lista de arquivos segue abaixo como registro. Backend: `app/Domains/Institutional` (Actions, Data, Queries, Context, Models, Enums, Value Objects e controller de horários), `app/Domains/Employees` (vigência por fuso), `Organizacao` (duas Queries de data e o fuso no Model), `app/Support` (`BusinessDate`, `IanaTimezone`), rotas, `config/audit.php`, `config/prospera.php` e duas migrations. Frontend: seis componentes novos de horários e ajustes no perfil, no formulário de lotação, no tour e nos tipos. Documentação: plano, convenção, ajuda e tour. Testes: `OperatingHoursTest`, `HoursTimezoneTest` e a edição das três linhas de `EmployeeAssignmentTest`. Evidências reprodutíveis em `tests/Performance/s07-*` e `tests/Browser/s07-*`, sem senha, token, cookie ou dado pessoal real (a senha sintética vem de `LAB_PASSWORD`).
 
 ### 34.9 Revisão dirigida e homologação técnica
 
@@ -2237,7 +2237,7 @@ A medição (35.9) reprovou a hipótese de que 25 ms bastassem, mas **aprovou o 
 
 ### 35.3 Arquitetura e modelo de dados
 
-Domínio `app/Domains/Midia` (Domain, Application, Infrastructure, UI), no padrão do projeto: Create e Update separados, Data valida formato, Model decide (`register`/`revise`), Actions `final readonly` com `Gate::authorize` literal e `AuditLog::transaction()`.
+Domínio `app/Domains/Media` (Domain, Application, Infrastructure, UI), no padrão do projeto: Create e Update separados, Data valida formato, Model decide (`register`/`revise`), Actions `final readonly` com `Gate::authorize` literal e `AuditLog::transaction()`.
 
 - Actions: `UploadMediaAction`, `GenerateMediaVariantsAction`, `WriteMediaFilesAction`, `DiscardMediaFilesAction`, `UpdateMediaAction`, `DeleteMediaAction`, `RemoveUnusedMediaAction`, `PurgeMediaResiduesAction`, `LockMediaOwnerAction`. Queries: `ListMediaQuery`, `FindMediaQuery`, `MediaIsInUseQuery`, `ListMediaResiduesQuery`.
 - Contratos (o domínio não conhece disco nem fornecedor): `MediaStorage`, `ImageInspector`, `ImageVariantFactory`, `MediaUsageChecker`, `MediaPipelineProbe` (pontos de falha para teste). Implementações: `DiskMediaStorage`, `GdImageInspector`, `GdVariantFactory`, `ExifOrientationReader`.

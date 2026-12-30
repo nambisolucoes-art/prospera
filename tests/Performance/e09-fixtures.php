@@ -1,17 +1,17 @@
 <?php
 
 // Executar exclusivamente no PostgreSQL descartável do laboratório E09.
-use App\Domains\Acessos\Application\Actions\DefaultRolesAction;
-use App\Domains\Acessos\Application\Actions\RegisterAccountMembershipAction;
-use App\Domains\Acessos\Domain\Models\AccountInvitation;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Actions\Establishments\CreateEstablishmentAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Organizacao\Application\Data\Establishments\CreateEstablishmentData;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Actions\DefaultRolesAction;
+use App\Domains\Access\Application\Actions\RegisterAccountMembershipAction;
+use App\Domains\Access\Domain\Models\AccountInvitation;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Actions\Establishments\CreateEstablishmentAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Organization\Application\Data\Establishments\CreateEstablishmentData;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 

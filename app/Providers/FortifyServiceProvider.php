@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Domains\Usuarios\UI\Fortify\ConfirmTwoFactorSetup;
-use App\Domains\Usuarios\UI\Fortify\NeutralFailedPasswordResetResponse;
-use App\Domains\Usuarios\UI\Fortify\NeutralPasswordLinkResponse;
-use App\Domains\Usuarios\UI\Fortify\ResetUserPassword;
+use App\Domains\Users\UI\Fortify\ConfirmTwoFactorSetup;
+use App\Domains\Users\UI\Fortify\NeutralFailedPasswordResetResponse;
+use App\Domains\Users\UI\Fortify\NeutralPasswordLinkResponse;
+use App\Domains\Users\UI\Fortify\ResetUserPassword;
 use App\Models\User;
 use App\Support\ApiPage;
 use Illuminate\Cache\RateLimiting\Limit;

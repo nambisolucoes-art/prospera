@@ -2,21 +2,21 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Application\Actions\DefaultRolesAction;
-use App\Domains\Acessos\Application\Actions\RegisterAccountMembershipAction;
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Domain\Models\AccountInvitation;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Plataforma\Application\Queries\Memberships\ListAccountMembershipsQuery;
-use App\Domains\Plataforma\Domain\Models\Client;
-use App\Domains\Plataforma\Domain\ValueObjects\AccountCode;
-use App\Domains\Usuarios\Application\Actions\CreateUserAction;
-use App\Domains\Usuarios\Application\Data\CreateUserData;
-use App\Domains\Usuarios\Domain\Enums\UserRole;
+use App\Domains\Access\Application\Actions\DefaultRolesAction;
+use App\Domains\Access\Application\Actions\RegisterAccountMembershipAction;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Domain\Models\AccountInvitation;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Platform\Application\Queries\Memberships\ListAccountMembershipsQuery;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Platform\Domain\ValueObjects\AccountCode;
+use App\Domains\Users\Application\Actions\CreateUserAction;
+use App\Domains\Users\Application\Data\CreateUserData;
+use App\Domains\Users\Domain\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;

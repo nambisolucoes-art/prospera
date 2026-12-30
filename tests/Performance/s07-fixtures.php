@@ -2,17 +2,17 @@
 
 // S07: massa sintética do laboratório descartável (contas A e B, usuários com permissões distintas e uma rede de 40 unidades).
 // A senha dos usuários vem de LAB_PASSWORD, nunca versionada. Só roda no banco `s07`.
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Domain\Models\AccountMembership;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\Models\RoleAssignment;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Actions\Establishments\CreateEstablishmentAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Organizacao\Application\Data\Establishments\CreateEstablishmentData;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\Models\RoleAssignment;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Actions\Establishments\CreateEstablishmentAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Organization\Application\Data\Establishments\CreateEstablishmentData;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;

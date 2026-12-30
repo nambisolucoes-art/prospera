@@ -1,6 +1,6 @@
 <?php
 
-use App\Domains\Acessos\Domain\Models\RoleAssignment;
+use App\Domains\Access\Domain\Models\RoleAssignment;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 

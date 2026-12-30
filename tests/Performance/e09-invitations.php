@@ -1,10 +1,10 @@
 <?php
 
-use App\Domains\Acessos\Application\Actions\CreateAccountInvitationAction;
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Actions\CreateAccountInvitationAction;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Mail;

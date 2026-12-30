@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import AccountLayout from '@/components/AccountLayout/AccountLayout';
+import StandaloneLayout from '@/components/StandaloneLayout/StandaloneLayout';
 import ErrorState from '@/components/ErrorState/ErrorState';
 import type { ErrorAction, ErrorCode, ErrorDescription } from '@/components/ErrorState/ErrorState.types';
 import StatusPage from '@/components/StatusPage/StatusPage';
@@ -28,7 +28,7 @@ export default function ErrorScreen({ code, description, actions }: {
 
   if (code === '503') return <StatusPage kind="maintenance" />;
 
-  return <AccountLayout>
+  return <StandaloneLayout>
     <ErrorState code={code} description={description} actions={actions} homeHref="/dashboard" />
-  </AccountLayout>;
+  </StandaloneLayout>;
 }

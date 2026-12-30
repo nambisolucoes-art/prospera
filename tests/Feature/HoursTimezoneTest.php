@@ -2,18 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Colaboradores\Domain\Models\Employee;
-use App\Domains\Colaboradores\Domain\Models\EmployeeAssignment;
-use App\Domains\Institucional\Application\Context\HoursResolver;
-use App\Domains\Institucional\Domain\Enums\OpenStatus;
-use App\Domains\Institucional\Domain\Models\HourException;
-use App\Domains\Institucional\Domain\ValueObjects\Hours\EffectiveHours;
-use App\Domains\Institucional\Domain\ValueObjects\ProfileOwner;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
-use App\Domains\Pessoas\Domain\Models\Person;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Employees\Domain\Models\Employee;
+use App\Domains\Employees\Domain\Models\EmployeeAssignment;
+use App\Domains\Institutional\Application\Context\HoursResolver;
+use App\Domains\Institutional\Domain\Enums\OpenStatus;
+use App\Domains\Institutional\Domain\Models\HourException;
+use App\Domains\Institutional\Domain\ValueObjects\Hours\EffectiveHours;
+use App\Domains\Institutional\Domain\ValueObjects\ProfileOwner;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
+use App\Domains\People\Domain\Models\Person;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use App\Support\BusinessDate;
 use App\Support\IanaTimezone;

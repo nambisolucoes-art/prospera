@@ -1,9 +1,9 @@
 <?php
 
 // Código atual: dá a uma identidade um segundo vínculo, situação em que a contração deixa de ser reversível.
-use App\Domains\Acessos\Application\Actions\DefaultRolesAction;
-use App\Domains\Acessos\Application\Actions\RegisterAccountMembershipAction;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
+use App\Domains\Access\Application\Actions\DefaultRolesAction;
+use App\Domains\Access\Application\Actions\RegisterAccountMembershipAction;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;

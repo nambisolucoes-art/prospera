@@ -1,8 +1,8 @@
 <?php
 
 // Código pré-E09: completa a massa do seeder com preferências da Área de Trabalho e uma segunda conta.
-use App\Domains\Plataforma\Application\Actions\Accounts\CreateAccountAction;
-use App\Domains\Plataforma\Application\Data\Accounts\CreateAccountData;
+use App\Domains\Platform\Application\Actions\Accounts\CreateAccountAction;
+use App\Domains\Platform\Application\Data\Accounts\CreateAccountData;
 use App\Models\User;
 use Database\Seeders\Support\FiscalDocuments;
 use Illuminate\Contracts\Console\Kernel;

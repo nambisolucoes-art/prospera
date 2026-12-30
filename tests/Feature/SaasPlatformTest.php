@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;

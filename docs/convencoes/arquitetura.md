@@ -43,9 +43,11 @@ Controller  →  Data (valida)  →  Action (orquestra)  →  DTO  →  Model (r
 
 ## Implementações de referência
 
-- Cadastro simples: `Colaboradores/Departments` (Create, Update, Data, DTO, Queries).
-- Recurso por dono com período e invariantes no Model: `Institucional/Hours` (`HourException`, `Shifts`, `LockProfileOwnerAction`, `AssertHourExceptionPeriodFreeAction`).
-- Valor por seção com herança: `Institucional/Profile` (`CreateProfileSectionAction`, `UpdateProfileSectionAction`, `ProfileResolver`).
+Use nomes em inglês nas pastas e namespaces de domínio, como `App\Domains\Employees` e `App\Domains\Institutional`.
+
+- Cadastro simples em `Employees/Departments` (Create, Update, Data, DTO, Queries).
+- Recurso por dono com período e invariantes no Model em `Institutional/Hours` (`HourException`, `Shifts`, `LockProfileOwnerAction`, `AssertHourExceptionPeriodFreeAction`).
+- Valor por seção com herança em `Institutional/Profile` (`CreateProfileSectionAction`, `UpdateProfileSectionAction`, `ProfileResolver`).
 
 ## Economia de execução
 

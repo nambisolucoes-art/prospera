@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Application\Context\OrganizationContext;
-use App\Domains\Organizacao\Domain\ValueObjects\NavigableEstablishment;
-use App\Domains\Plataforma\Application\Queries\Memberships\CountSelectableAccountsQuery;
-use App\Domains\Plataforma\Infrastructure\Session\AccountInspectionSession;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Application\Context\OrganizationContext;
+use App\Domains\Organization\Domain\ValueObjects\NavigableEstablishment;
+use App\Domains\Platform\Application\Queries\Memberships\CountSelectableAccountsQuery;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

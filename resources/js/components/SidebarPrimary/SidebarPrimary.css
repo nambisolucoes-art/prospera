@@ -83,12 +83,24 @@
   z-index: 9999;
 }
 
+.sidebarPrimary__collapsedProjection {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 14px;
+  background: var(--bold-color-navigation);
+  color: var(--bold-color-navigation-accent);
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
 .sidebarPrimary__collapsedFlyoutBody {
   min-width: 190px;
   width: max-content;
   max-width: 320px;
-  border: 2px solid #f4f8fb;
-  margin-top: -1px;
+  border: 1px solid var(--bold-color-border);
+  border-top: 0;
   padding-top: 5px;
   background: #ffffff;
 }
@@ -110,7 +122,7 @@
   min-width: 186px;
   padding: 10px 20px 10px 15px;
   background: #ffffff;
-  color: #a2acb3;
+  color: var(--bold-color-text);
   box-shadow: none;
   font-size: 14px;
   font-weight: 400;
@@ -119,12 +131,12 @@
   z-index: 6;
 }
 
-.sidebarPrimary__collapsedFlyoutMenu a:hover {
-  color: var(--bold-color-custom);
+.sidebarPrimary__collapsedFlyoutMenu a:is(:hover, :focus-visible) {
+  color: var(--bold-color-primary);
 }
 
 .sidebarPrimary__collapsedFlyoutMenu li.active > a {
-  color: var(--bold-color-custom);
+  color: var(--bold-color-primary);
 }
 
 .sidebarPrimary__collapsedNestedMenu {
@@ -142,7 +154,7 @@
   z-index: 9999;
 }
 
-.sidebarPrimary__collapsedFlyoutMenu li:hover > .sidebarPrimary__collapsedNestedMenu {
+.sidebarPrimary__collapsedFlyoutMenu li:is(:hover, :focus-within) > .sidebarPrimary__collapsedNestedMenu {
   display: block;
 }
 

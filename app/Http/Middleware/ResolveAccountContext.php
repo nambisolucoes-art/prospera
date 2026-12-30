@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Plataforma\Infrastructure\Session\AccountInspectionSession;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Support\ApiPage;
 use Closure;
 use Illuminate\Http\Request;

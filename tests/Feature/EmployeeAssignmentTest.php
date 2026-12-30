@@ -2,17 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Colaboradores\Domain\DTOs\Employees\CreateEmployeeDTO;
-use App\Domains\Colaboradores\Domain\Models\Department;
-use App\Domains\Colaboradores\Domain\Models\Employee;
-use App\Domains\Colaboradores\Domain\Models\EmployeeAssignment;
-use App\Domains\Colaboradores\Domain\Models\JobTitle;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
-use App\Domains\Pessoas\Domain\Models\Person;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Employees\Domain\DTOs\Employees\CreateEmployeeDTO;
+use App\Domains\Employees\Domain\Models\Department;
+use App\Domains\Employees\Domain\Models\Employee;
+use App\Domains\Employees\Domain\Models\EmployeeAssignment;
+use App\Domains\Employees\Domain\Models\JobTitle;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
+use App\Domains\People\Domain\Models\Person;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use App\Support\BusinessDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;

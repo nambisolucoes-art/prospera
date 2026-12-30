@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domains\Plataforma\Domain\Models\Client;
-use App\Domains\Usuarios\Application\Actions\CreateUserAction;
-use App\Domains\Usuarios\Application\Data\CreateUserData;
-use App\Domains\Usuarios\Domain\Enums\UserRole;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Users\Application\Actions\CreateUserAction;
+use App\Domains\Users\Application\Data\CreateUserData;
+use App\Domains\Users\Domain\Enums\UserRole;
 use Illuminate\Console\Command;
 use Illuminate\Validation\ValidationException;
 

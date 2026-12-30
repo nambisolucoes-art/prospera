@@ -1,11 +1,11 @@
 <?php
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Colaboradores\Application\Actions\Assignments\SetPrimaryEmployeeAssignmentAction;
-use App\Domains\Colaboradores\Application\Actions\Assignments\UpdateEmployeeAssignmentAction;
-use App\Domains\Colaboradores\Application\Data\Assignments\AssignmentOptions;
-use App\Domains\Colaboradores\Application\Data\Assignments\UpdateEmployeeAssignmentData;
-use App\Domains\Colaboradores\Domain\Models\EmployeeAssignment;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Employees\Application\Actions\Assignments\SetPrimaryEmployeeAssignmentAction;
+use App\Domains\Employees\Application\Actions\Assignments\UpdateEmployeeAssignmentAction;
+use App\Domains\Employees\Application\Data\Assignments\AssignmentOptions;
+use App\Domains\Employees\Application\Data\Assignments\UpdateEmployeeAssignmentData;
+use App\Domains\Employees\Domain\Models\EmployeeAssignment;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;

@@ -1,4 +1,3 @@
-import Tooltip from '@/components/Tooltip/Tooltip';
 import Label from '@/components/Label/Label';
 import type { SidebarItem } from './SidebarPrimary.types';
 import { joinClassNames } from '@/utils/joinClassNames';
@@ -39,24 +38,27 @@ export default function SidebarMenuItem({
         isCollapsedFlyoutActive && 'sidebarPrimary__item--collapsedFlyoutActive'
       )}
       onMouseEnter={(event: React.MouseEvent<HTMLLIElement>) => {
-        if (collapsed && depth === 0 && hasChildren) {
+        if (collapsed && depth === 0) {
           onTopLevelHoverStart?.(item, event.currentTarget);
         }
       }}
       onFocus={(event) => {
-        if (collapsed && depth === 0 && hasChildren) onTopLevelHoverStart?.(item, event.currentTarget);
+        if (collapsed && depth === 0) onTopLevelHoverStart?.(item, event.currentTarget);
+      }}
+      onBlur={(event) => {
+        if (collapsed && depth === 0 && !event.currentTarget.contains(event.relatedTarget)) onTopLevelHoverEnd?.();
       }}
       onMouseLeave={() => {
-        if (collapsed && depth === 0 && hasChildren) {
+        if (collapsed && depth === 0) {
           onTopLevelHoverEnd?.();
         }
       }}
     >
-      <Tooltip text={item.label} side="right" disabled={!collapsed || depth !== 0} asChild>
       <a
         href={item.href ?? '#'}
         className={joinClassNames((depth === 0 || item.waves) && 'waves-effect waves-light', isActive && depth === 0 && 'active', isOpen && 'subdrop')}
         aria-label={collapsed && depth === 0 ? item.label : undefined}
+        aria-current={isActive && !hasChildren ? 'page' : undefined}
         aria-expanded={hasChildren ? (collapsed ? Boolean(isCollapsedFlyoutActive) : isOpen) : undefined}
         aria-controls={hasChildren ? `sidebar-${collapsed ? 'flyout' : 'submenu'}-${item.key}` : undefined}
         onClick={(event: React.MouseEvent<HTMLAnchorElement>) => onItemClick(event, item)}
@@ -71,7 +73,6 @@ export default function SidebarMenuItem({
 
         <span>{depth === 0 ? ` ${item.label} ` : item.label}</span>
       </a>
-      </Tooltip>
 
       {hasChildren ? children : null}
     </li>

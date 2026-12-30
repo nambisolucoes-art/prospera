@@ -1,6 +1,6 @@
 <?php
 
-use App\Domains\Auditoria\Application\Actions\AuditLog;
+use App\Domains\Audit\Application\Actions\AuditLog;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 

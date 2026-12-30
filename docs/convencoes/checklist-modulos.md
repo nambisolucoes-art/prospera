@@ -78,9 +78,9 @@ Responder antes de implementar:
 
 ### Componentes reutilizáveis
 
-- [ ] Telas usam `PageHeader`, `BusinessList`, `BusinessListSearch`, `useBusinessListFilters`, `BusinessForm`, `SelectControl`, `Modal` e `PreviewSection`; campos de documento, telefone, WhatsApp e endereço reutilizam os de Pessoas.
+- [ ] Telas usam `PageHeader`, `MainTable`, `MainTableSearch`, `useMainTableFilters`, `MainForm`, `SelectControl`, `Modal` e `PreviewSection`; campos de documento, telefone, WhatsApp e endereço reutilizam os de Pessoas.
 - [ ] Rótulos Salvar, Cancelar e Excluir; textos sem travessão nem meia-risca; "Não informado" para valores ausentes.
-- [ ] Artigo de ajuda e tour com `BusinessListTour` e `PageHeaderTour`; validação visual em 1440, 390 e 320 px.
+- [ ] Artigo de ajuda e tour com `MainTableTour` e `PageHeaderTour`; validação visual em 1440, 390 e 320 px.
 
 ### Testes
 

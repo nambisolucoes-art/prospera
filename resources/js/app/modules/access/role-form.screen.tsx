@@ -1,0 +1,118 @@
+import MainForm, {
+  MainFormActions,
+  MainFormSection,
+} from '@/components/MainForm/MainForm';
+import { Field } from '@/components/MainForm/FormFields';
+import FormField from '@/components/FormField/FormField';
+import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
+import CardBox from '@/components/CardBox/CardBox';
+import { useApiPage } from '@/hooks/useApiPage';
+import type { SessionProps } from '@/types/Session.types';
+import ModuleLayout from '@/app/navigation/ModuleLayout';
+import RoleAvailabilityFields, { type AvailabilityOptions } from './RoleAvailabilityFields';
+import type { RoleRow, PermissionRow } from './Access.types';
+export default function RoleForm({
+  role,
+  permissions,
+  modules,
+  organization,
+}: {
+  role: RoleRow | null;
+  permissions: PermissionRow[];
+  modules: Record<string, string>;
+  organization: AvailabilityOptions;
+}) {
+  const { auth } = useApiPage<SessionProps>().props;
+  const locked =
+    role?.system_key === 'administrator' ||
+    auth.inspection_mode === 'read-only';
+  const grouped = permissions.reduce<Record<string, PermissionRow[]>>(
+    (groups, permission) => {
+      (groups[permission.module] ??= []).push(permission);
+      return groups;
+    },
+    {},
+  );
+  return (
+    <ModuleLayout
+      tenant
+      title={role ? `Editar cargo: ${role.name}` : 'Cadastrar cargo'}
+      breadcrumb={[
+        { label: 'Cargos', href: auth.permissions.includes('account.roles.list') ? '@/cargos' : undefined },
+        { label: role ? 'Editar' : 'Cadastrar' },
+      ]}
+    >
+      <CardBox>
+        <MainForm
+          action={role ? `@/cargos/${role.id}` : '@/cargos'}
+          method={role ? 'patch' : 'post'}
+        >
+          {({ errors, processing }) => (
+            <>
+              <fieldset
+                disabled={locked}
+                style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+              >
+                <MainFormSection
+                  title="Dados do cargo"
+                  tourTarget="role-fields"
+                >
+                  <Field
+                    label="Nome"
+                    name="name"
+                    defaultValue={role?.name}
+                    error={errors.name}
+                    required
+                  />
+                </MainFormSection>
+                <RoleAvailabilityFields role={role} organization={organization} errors={errors} />
+                <MainFormSection
+                  title="Permissões por módulo"
+                  tourTarget="role-permissions"
+                >
+                  {Object.entries(grouped).map(([module, items]) => (
+                    <FormField
+                      key={module}
+                      id={`role-module-${module}`}
+                      label={modules[module] ?? module}
+                      info="Cada ação exige sua própria permissão. Você só pode conceder as permissões que possui."
+                      layout="horizontal"
+                      passiveLabel
+                    >
+                      {items.map((permission) => (
+                        <ChoiceControl
+                          key={permission.id}
+                          type="checkbox"
+                          tone="primary"
+                          id={`role-permission-${permission.id}`}
+                          name="permission_ids[]"
+                          value={String(permission.id)}
+                          checked={role ? role.permissions?.some((item) => item.id === permission.id) : permission.module === 'help' && auth.permissions.includes(permission.slug)}
+                          disabled={!auth.permissions.includes(permission.slug)}
+                          label={permission.name}
+                        />
+                      ))}
+                    </FormField>
+                  ))}
+                  {Object.entries(errors)
+                    .filter(([key]) => key.startsWith('permission_ids'))
+                    .map(([key, value]) => (
+                      <p role="alert" key={key}>
+                        {value}
+                      </p>
+                    ))}
+                </MainFormSection>
+              </fieldset>
+              {!locked && (
+                <MainFormActions
+                  processing={processing}
+                  cancelHref={auth.permissions.includes('account.roles.list') ? '@/cargos' : undefined}
+                />
+              )}
+            </>
+          )}
+        </MainForm>
+      </CardBox>
+    </ModuleLayout>
+  );
+}

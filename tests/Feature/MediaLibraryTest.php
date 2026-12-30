@@ -2,21 +2,21 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Midia\Application\Actions\RemoveUnusedMediaAction;
-use App\Domains\Midia\Domain\Contracts\ImageInspector;
-use App\Domains\Midia\Domain\Contracts\ImageVariantFactory;
-use App\Domains\Midia\Domain\Contracts\MediaPipelineProbe;
-use App\Domains\Midia\Domain\Contracts\MediaStorage;
-use App\Domains\Midia\Domain\Contracts\MediaUsageChecker;
-use App\Domains\Midia\Domain\Exceptions\MediaInUse;
-use App\Domains\Midia\Domain\Models\MediaAsset;
-use App\Domains\Midia\Domain\Models\MediaVariant;
-use App\Domains\Midia\Infrastructure\Storage\DiskMediaStorage;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Organizacao\Domain\Models\Establishment;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Media\Application\Actions\RemoveUnusedMediaAction;
+use App\Domains\Media\Domain\Contracts\ImageInspector;
+use App\Domains\Media\Domain\Contracts\ImageVariantFactory;
+use App\Domains\Media\Domain\Contracts\MediaPipelineProbe;
+use App\Domains\Media\Domain\Contracts\MediaStorage;
+use App\Domains\Media\Domain\Contracts\MediaUsageChecker;
+use App\Domains\Media\Domain\Exceptions\MediaInUse;
+use App\Domains\Media\Domain\Models\MediaAsset;
+use App\Domains\Media\Domain\Models\MediaVariant;
+use App\Domains\Media\Infrastructure\Storage\DiskMediaStorage;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Organization\Domain\Models\Establishment;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -912,7 +912,7 @@ class MediaLibraryTest extends TestCase
                 $violations[] = $path.' (disco)';
             }
 
-            if (str_starts_with($path, 'app/Domains/Midia/UI/') && preg_match("/'original_path'|'public_path'|->original_path|->public_path/", $source)
+            if (str_starts_with($path, 'app/Domains/Media/UI/') && preg_match("/'original_path'|'public_path'|->original_path|->public_path/", $source)
                 && ! str_contains($source, '$variant->public_path')) {
                 $violations[] = $path.' (caminho)';
             }

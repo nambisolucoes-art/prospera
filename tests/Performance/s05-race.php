@@ -1,12 +1,12 @@
 <?php
 
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Domain\ValueObjects\AuthorizedNodes;
-use App\Domains\Colaboradores\Application\Actions\Assignments\CreateEmployeeAssignmentAction;
-use App\Domains\Colaboradores\Application\Data\Assignments\CreateEmployeeAssignmentData;
-use App\Domains\Colaboradores\Application\Queries\Assignments\ListAssignmentOptionsQuery;
-use App\Domains\Colaboradores\Domain\Models\Employee;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Domain\ValueObjects\AuthorizedNodes;
+use App\Domains\Employees\Application\Actions\Assignments\CreateEmployeeAssignmentAction;
+use App\Domains\Employees\Application\Data\Assignments\CreateEmployeeAssignmentData;
+use App\Domains\Employees\Application\Queries\Assignments\ListAssignmentOptionsQuery;
+use App\Domains\Employees\Domain\Models\Employee;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;

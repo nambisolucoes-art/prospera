@@ -1,11 +1,11 @@
 <?php
 
 // Cenários sintéticos da E04, carregados somente no ambiente descartável preparado pelos runners.
-use App\Domains\Organizacao\Application\Actions\Companies\CreateCompanyAction;
-use App\Domains\Organizacao\Application\Actions\Establishments\CreateEstablishmentAction;
-use App\Domains\Organizacao\Application\Data\Companies\CreateCompanyData;
-use App\Domains\Organizacao\Application\Data\Establishments\CreateEstablishmentData;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Actions\Establishments\CreateEstablishmentAction;
+use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
+use App\Domains\Organization\Application\Data\Establishments\CreateEstablishmentData;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;

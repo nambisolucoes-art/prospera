@@ -2,20 +2,20 @@
 
 namespace Database\Seeders;
 
-use Database\Seeders\Acessos\PermissionCatalogSeeder;
-use Database\Seeders\Acessos\RoleSeeder;
-use Database\Seeders\Clientes\CustomerSeeder;
-use Database\Seeders\Etiquetas\CommercialTagSeeder;
-use Database\Seeders\Fornecedores\SupplierSeeder;
-use Database\Seeders\Itens\ChartOfAccountsSeeder;
-use Database\Seeders\Itens\CostCenterSeeder;
-use Database\Seeders\Organizacao\CompanySeeder;
-use Database\Seeders\Organizacao\EstablishmentSeeder;
-use Database\Seeders\Plataforma\PlatformAdministratorSeeder;
-use Database\Seeders\Plataforma\TenantAccountSeeder;
+use Database\Seeders\Access\PermissionCatalogSeeder;
+use Database\Seeders\Access\RoleSeeder;
+use Database\Seeders\Customers\CustomerSeeder;
+use Database\Seeders\Items\ChartOfAccountsSeeder;
+use Database\Seeders\Items\CostCenterSeeder;
+use Database\Seeders\Organization\CompanySeeder;
+use Database\Seeders\Organization\EstablishmentSeeder;
+use Database\Seeders\Platform\PlatformAdministratorSeeder;
+use Database\Seeders\Platform\TenantAccountSeeder;
+use Database\Seeders\Suppliers\SupplierSeeder;
 use Database\Seeders\Support\SeedCatalog;
 use Database\Seeders\Support\SeedSummary;
-use Database\Seeders\Usuarios\AccountUserSeeder;
+use Database\Seeders\Tags\CommercialTagSeeder;
+use Database\Seeders\Users\AccountUserSeeder;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 

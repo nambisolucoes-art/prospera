@@ -228,7 +228,7 @@ Decisões consolidadas. O registro formal está na seção 28.
 | DA-24 | Identidade autenticada, cadastro de pessoa e vínculo organizacional são separados. Nenhum administrador de tenant altera a identidade de login, mesmo com vínculo único. Alteração de e-mail e recuperação de acesso só pelos fluxos seguros da própria pessoa (revisão 4) | [DP] |
 | DA-25 | Contatos centrais da pessoa separados dos dados e contatos da relação comercial de cada empresa. Alteração local não modifica dados comerciais de outras empresas. A política campo a campo de edição e visibilidade é fechada na E02 (revisão 4) | [DP] |
 | DA-26 | O contrato organizacional é publicado em convenções separadas por assunto (`contexto-organizacional.md`, `identidade-e-vinculos.md`, `pessoas-e-contatos.md`, `performance.md`, `checklist-modulos.md`), além de `permissoes.md` e `auditoria.md` atualizadas, e referenciado no `AGENTS.md` (revisão 5) | [R] Aprovada |
-| DA-27 | Nomes de código: domínio `App\Domains\Organizacao`; `App\Support\TaxDocument`; serviços `scoped` em `App\Domains\Acessos\Application\Context` (`AccountContext`, `EffectivePermissions`, `OrganizationContext`); middleware `ResolveOrganizationContext`; models `Company`, `Establishment`, `AccountMembership`, `RoleAssignment`, `RoleAvailability`; permissões `account.account-data.update`, `account.establishments.promote`, `account.users.reactivate`, `account.users.send-password-reset` e `account.users.invite` (revisões 5 e 6) | [R] Aprovada |
+| DA-27 | Nomes de código: domínio `App\Domains\Organization`; `App\Support\TaxDocument`; serviços `scoped` em `App\Domains\Access\Application\Context` (`AccountContext`, `EffectivePermissions`, `OrganizationContext`); middleware `ResolveOrganizationContext`; models `Company`, `Establishment`, `AccountMembership`, `RoleAssignment`, `RoleAvailability`; permissões `account.account-data.update`, `account.establishments.promote`, `account.users.reactivate`, `account.users.send-password-reset` e `account.users.invite` (revisões 5 e 6) | [R] Aprovada |
 | DA-28 | URLs e identificadores: operação em `/contas/{conta}/empresa/{empresa}` e `/contas/{conta}/estabelecimento/{estabelecimento}`, consolidado pelo código reservado `todos`, tenant em `/contas/{conta}` (E09); administração com ID numérico; código com letras minúsculas, números e hífen, de 2 a 40 caracteres, único por tenant, imutável na v1, com palavras reservadas; terminologia de menus da convenção; o identificador técnico do tenant é definido na E09 (revisões 5 e 6) | [R] Aprovada |
 | DA-29 | Fluxos de identidade: troca de e-mail só depois da confirmação no novo endereço, com aviso ao anterior e encerramento das demais sessões; respostas neutras também na recuperação de senha e na troca do próprio e-mail; disparo do link de redefinição e reenvio de convite só por escopo tenant; limitação de tentativas; correções I1 e I2 na E05, com I2 como condição para disponibilizar publicamente os fluxos afetados (revisões 5 e 6) | [R] Aprovada |
 | DA-30 | Pessoas: classificação dos campos atuais (identificação central, contatos centrais, endereço, dados comerciais por empresa, contatos da relação, dados operacionais restritos), `contact_name` mantido central, seções "Dados centrais" e "Dados desta empresa" só com mais de uma empresa ativa, aviso permanente de cadastro compartilhado ao editar contatos e endereço centrais e aviso adicional para pessoa com várias empresas; "Pessoa de contato" por empresa avaliada na E07 (revisões 5 e 6) | [R] Aprovada |
@@ -812,7 +812,7 @@ Ver a seção 16.
 
 ### 12.1 `OrganizationContext` [R]
 
-Serviço `scoped` (novo, `App\Domains\Acessos\Application\Context\OrganizationContext`), preenchido pelo middleware `ResolveOrganizationContext` (novo) depois da autenticação e de `EnforceAccountInspection`.
+Serviço `scoped` (novo, `App\Domains\Access\Application\Context\OrganizationContext`), preenchido pelo middleware `ResolveOrganizationContext` (novo) depois da autenticação e de `EnforceAccountInspection`.
 
 | Campo | Origem |
 | --- | --- |
@@ -1330,7 +1330,7 @@ A E08 do briefing (padronização dos componentes) foi distribuída: cada etapa 
 **Componentes envolvidos.**
 - Existentes:
   - `app/Providers/AppServiceProvider.php`, `app/Models/User.php`, `app/Support/ApiPage.php`;
-  - `app/Domains/Ajuda/Application/Queries/HelpCatalog.php`;
+  - `app/Domains/Help/Application/Queries/HelpCatalog.php`;
   - `DirectoryController`, `AccessController`, `UserController`, `ClientController`, `ProfilePhotoController`;
   - `AssignRoleAction`, `AuditQuery`, `EnforceAccountInspection`, `EnforceAudit`.
 - Novos: `AccountContext`, `EffectivePermissions` e testes.
@@ -1426,7 +1426,7 @@ A E08 do briefing (padronização dos componentes) foi distribuída: cada etapa 
   - `audit_records.company_id` e `establishment_id` (sem índice novo);
   - remoção de `points` (com PD-05).
 - **Backend:**
-  - domínio `app/Domains/Organizacao` (novo) com models `Company` e `Establishment` (`Auditable`);
+  - domínio `app/Domains/Organization` (novo) com models `Company` e `Establishment` (`Auditable`);
   - `CreateCompanyAction`, `SaveCompanyAction`, `SaveEstablishmentAction`, `PromotePrimaryEstablishmentAction`;
   - Data e Queries correspondentes;
   - `TaxDocument` usado por Pessoas e Conta (A15);
@@ -2244,7 +2244,7 @@ Cada etapa acrescenta aqui um bloco com:
 
 **Implementação e arquivos.**
 
-- `app/Domains/Organizacao/` reúne Models, DTOs, Data, Actions, Queries e Controllers. As rotas em `routes/saas.php` usam `AccountContext` e `EffectivePermissions`. Empresa e unidade têm permissões por ação. Alterar situação exige a permissão dessa transição e promover tem operação própria. `config/permissions.php` e `DefaultRolesAction` declaram os novos acessos do RBAC por conta.
+- `app/Domains/Organization/` reúne Models, DTOs, Data, Actions, Queries e Controllers. As rotas em `routes/saas.php` usam `AccountContext` e `EffectivePermissions`. Empresa e unidade têm permissões por ação. Alterar situação exige a permissão dessa transição e promover tem operação própria. `config/permissions.php` e `DefaultRolesAction` declaram os novos acessos do RBAC por conta.
 - O cadastro de empresa provisiona a unidade principal ativa na mesma transação. As escritas de empresa e unidade serializam na linha da empresa, preservam a raiz fiscal e impedem inativar a unidade principal antes de uma substituição. A classificação jurídica é explícita, independente de principal. O CHECK da principal ativa e os índices parciais garantem condições locais. O comando somente leitura `organization:check` verifica os invariantes entre linhas e lista pendências fiscais.
 - `app/Support/TaxDocument.php` normaliza e formata CPF, CNPJ numérico ou alfanumérico e raiz. Valida os dígitos verificadores de documentos completos e compara empresas pela raiz. Conta, Pessoas, Empresas e Estabelecimentos reutilizam o validador. A compatibilidade com o módulo 11 e a conversão ASCII menos 48 foi conferida com a [documentação técnica da Receita Federal](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj).
 - `Auditable`, `AuditsChanges`, `AuditObserver`, `AuditLog`, o formatador, a configuração e `audit:check` cobrem os novos eventos. Empresa grava `company_id`. Estabelecimento grava os dois IDs. O provisionamento compartilha `operation_id`. A inspeção mantém o autor SaaS e a representação. Eventos anteriores continuam com IDs organizacionais nulos e `directory_audit_events` é preservada.
@@ -2495,7 +2495,7 @@ Não havia rota com contexto de empresa ou de unidade: todas as telas da conta s
 
 #### E06.2 a E06.4 Backend
 
-- **`OrganizationContext`** (`App\Domains\Acessos\Application\Context`, `scoped`): modo (`tenant`, `company`, `establishment`, `consolidated`), conta, vínculo (`AuditContext::membershipIdFor`), autor real (`AuditContext::actorId`, que preserva o administrador SaaS na inspeção), empresa, unidade, `node()` e `scopeFor($user, $permissao)`. O descritor em modo de unidade só contém a unidade da URL e fica vazio sem a permissão da operação; no consolidado, é o `nodesFor` da permissão. Sem grupo de contexto, o modo é `tenant` e nada fictício é criado.
+- **`OrganizationContext`** (`App\Domains\Access\Application\Context`, `scoped`): modo (`tenant`, `company`, `establishment`, `consolidated`), conta, vínculo (`AuditContext::membershipIdFor`), autor real (`AuditContext::actorId`, que preserva o administrador SaaS na inspeção), empresa, unidade, `node()` e `scopeFor($user, $permissao)`. O descritor em modo de unidade só contém a unidade da URL e fica vazio sem a permissão da operação; no consolidado, é o `nodesFor` da permissão. Sem grupo de contexto, o modo é `tenant` e nada fictício é criado.
 - **Acesso ao contexto:** `EffectivePermissions::navigableNodes` deriva da mesma consulta de atribuições os nós cobertos por alguma atribuição válida. Atribuição de estabelecimento não abre o contexto da empresa (herança descendente).
 - **`ResolveOrganizationContext`** (alias `organization`): confere o usuário, a conta e o vínculo ativos (`AccountContext::requireId`, 403), resolve o código dentro do tenant numa consulta com a empresa (FK composta), exige cobertura (404 igual para inexistente, outro tenant ou sem atribuição) e a situação ativa (403 com orientação; `history` aceita leitura). `todos` só é aceito com `consolidated` e só para leitura. Guarda na sessão apenas a última unidade aberta, fora da inspeção, para o redirecionamento sem código. A abertura direta pelo navegador recebe só o HTML inicial; a validação acontece na requisição JSON da aplicação.
 - **Rotas** (`routes/context.php`): `GET /conta/estabelecimento` (escolha automática, com `?para=modulo` validado) e `GET /conta/estabelecimento/{estabelecimento}` (início da unidade). O grupo `/conta/empresa/{empresa}` está implementado no middleware e exercitado pelo módulo-fixture; a primeira rota real de empresa fica com o módulo que a usar (E07). As rotas administrativas `/conta/...` não mudaram.
@@ -2512,7 +2512,7 @@ Não havia rota com contexto de empresa ou de unidade: todas as telas da conta s
 
 #### Arquivos
 
-- **Criados:** `app/Domains/Acessos/Application/Context/OrganizationContext.php`, `app/Http/Middleware/ResolveOrganizationContext.php`, `app/Domains/Organizacao/Application/Queries/OrganizationContextQuery.php`, `app/Domains/Organizacao/Domain/DTOs/NavigableCompany.php`, `app/Domains/Organizacao/Domain/DTOs/NavigableEstablishment.php`, `app/Domains/Organizacao/UI/Controllers/EstablishmentContextController.php`, `routes/context.php`, `resources/js/app/saas/OrganizationSwitcher.tsx`, `resources/js/app/saas/OrganizationSwitcher.css`, `resources/js/app/saas/establishment-home.tsx`, `resources/js/utils/organizationContext.ts`, `resources/js/hooks/useContextUrl.ts`, `tests/Feature/OrganizationContextTest.php`, `tests/Performance/e06-fixtures.php`, `tests/Performance/e06-client.php`, `docs/ajuda/estabelecimento-atual.md`, `docs/tours/estabelecimento-atual.md`.
+- **Criados:** `app/Domains/Access/Application/Context/OrganizationContext.php`, `app/Http/Middleware/ResolveOrganizationContext.php`, `app/Domains/Organization/Application/Queries/OrganizationContextQuery.php`, `app/Domains/Organization/Domain/DTOs/NavigableCompany.php`, `app/Domains/Organization/Domain/DTOs/NavigableEstablishment.php`, `app/Domains/Organization/UI/Controllers/EstablishmentContextController.php`, `routes/context.php`, `resources/js/app/saas/OrganizationSwitcher.tsx`, `resources/js/app/saas/OrganizationSwitcher.css`, `resources/js/app/saas/establishment-home.tsx`, `resources/js/utils/organizationContext.ts`, `resources/js/hooks/useContextUrl.ts`, `tests/Feature/OrganizationContextTest.php`, `tests/Performance/e06-fixtures.php`, `tests/Performance/e06-client.php`, `docs/ajuda/estabelecimento-atual.md`, `docs/tours/estabelecimento-atual.md`.
 - **Alterados:** `EffectivePermissions.php`, `OrganizationCode.php` (`ROUTE_PATTERN`), `HelpCatalog.php`, `ApiPage.php`, `AppServiceProvider.php`, `bootstrap/app.php`, `routes/web.php`, `ApiApplication.tsx`, `App.tsx`, `guidance.ts`, `Organization.css`, `ApiLink.tsx`, `useApiForm.ts`, `SelectControl.tsx` e `.css`, `TopBarPrimary.tsx`, `Session.types.ts`, `tests/Performance/AccountRequestsTest.php`, `octane-routes.php`, `e04-check.sh`, `e04-stack.sh`, `docs/convencoes/contexto-organizacional.md`, `docs/convencoes/performance.md`, `docs/tours/organizacao.md`, `README.md` e este plano.
 - **Banco:** nenhuma migration, tabela ou índice.
 
@@ -2625,19 +2625,19 @@ Chrome headless contra o ambiente descartável (`STACK_PREFIX=prospera-e06-visua
 **Arquivos rastreados modificados (40).** Inclui o ajuste local preexistente em `.dockerignore`, preservado.
 
 - `.dockerignore`
-- `app/Domains/Acessos/Application/Context/EffectivePermissions.php`
-- `app/Domains/Acessos/Domain/DTOs/AuthorizedNodes.php`
-- `app/Domains/Clientes/Application/Actions/SaveCustomerAction.php`
-- `app/Domains/Clientes/Domain/Models/Customer.php`
-- `app/Domains/Fornecedores/Application/Actions/SaveSupplierAction.php`
-- `app/Domains/Fornecedores/Domain/Models/Supplier.php`
-- `app/Domains/Organizacao/Application/Queries/CompanyDirectoryQuery.php`
-- `app/Domains/Pessoas/Application/Actions/SavePersonAction.php`
-- `app/Domains/Pessoas/Application/Data/SavePersonData.php`
-- `app/Domains/Pessoas/Application/Queries/PeopleDirectoryQuery.php`
-- `app/Domains/Pessoas/Application/Queries/PersonAccessQuery.php`
-- `app/Domains/Pessoas/Domain/Models/Person.php`
-- `app/Domains/Pessoas/UI/Controllers/DirectoryController.php`
+- `app/Domains/Access/Application/Context/EffectivePermissions.php`
+- `app/Domains/Access/Domain/DTOs/AuthorizedNodes.php`
+- `app/Domains/Customers/Application/Actions/SaveCustomerAction.php`
+- `app/Domains/Customers/Domain/Models/Customer.php`
+- `app/Domains/Suppliers/Application/Actions/SaveSupplierAction.php`
+- `app/Domains/Suppliers/Domain/Models/Supplier.php`
+- `app/Domains/Organization/Application/Queries/CompanyDirectoryQuery.php`
+- `app/Domains/People/Application/Actions/SavePersonAction.php`
+- `app/Domains/People/Application/Data/SavePersonData.php`
+- `app/Domains/People/Application/Queries/PeopleDirectoryQuery.php`
+- `app/Domains/People/Application/Queries/PersonAccessQuery.php`
+- `app/Domains/People/Domain/Models/Person.php`
+- `app/Domains/People/UI/Controllers/DirectoryController.php`
 - `app/Http/Middleware/EnforceAccountInspection.php`
 - `bootstrap/app.php`
 - `docs/ajuda/clientes.md`
@@ -2667,16 +2667,16 @@ Chrome headless contra o ambiente descartável (`STACK_PREFIX=prospera-e06-visua
 
 **Arquivos novos ainda não rastreados (19).**
 
-- `app/Domains/Pessoas/Application/Actions/SaveCommercialRelationsAction.php`
-- `app/Domains/Pessoas/Application/Actions/SetCommercialRelationAction.php`
-- `app/Domains/Pessoas/Application/Data/CommercialRelationFiltersData.php`
-- `app/Domains/Pessoas/Application/Data/CommercialRelationLinkData.php`
-- `app/Domains/Pessoas/Application/Data/CommercialRelationsData.php`
-- `app/Domains/Pessoas/Application/Queries/CommercialRelationDirectoryQuery.php`
-- `app/Domains/Pessoas/Application/Queries/PersonCommercialRelationsQuery.php`
-- `app/Domains/Pessoas/Domain/DTOs/PersonEditAuthority.php`
-- `app/Domains/Pessoas/Domain/Enums/CommercialRole.php`
-- `app/Domains/Pessoas/UI/Controllers/CommercialRelationController.php`
+- `app/Domains/People/Application/Actions/SaveCommercialRelationsAction.php`
+- `app/Domains/People/Application/Actions/SetCommercialRelationAction.php`
+- `app/Domains/People/Application/Data/CommercialRelationFiltersData.php`
+- `app/Domains/People/Application/Data/CommercialRelationLinkData.php`
+- `app/Domains/People/Application/Data/CommercialRelationsData.php`
+- `app/Domains/People/Application/Queries/CommercialRelationDirectoryQuery.php`
+- `app/Domains/People/Application/Queries/PersonCommercialRelationsQuery.php`
+- `app/Domains/People/Domain/DTOs/PersonEditAuthority.php`
+- `app/Domains/People/Domain/Enums/CommercialRole.php`
+- `app/Domains/People/UI/Controllers/CommercialRelationController.php`
 - `database/migrations/2026_11_21_000001_add_company_to_commercial_relations.php`
 - `resources/js/app/saas/CommercialRelationFields.tsx`
 - `resources/js/app/saas/CommercialRelations.css`

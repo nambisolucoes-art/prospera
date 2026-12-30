@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Auditoria\Domain\Models\AuditRecord;
-use App\Domains\Itens\Domain\Models\Item;
-use App\Domains\Itens\Domain\Models\ItemFinancialReference;
-use App\Domains\Itens\Domain\Models\ItemUnit;
-use App\Domains\Organizacao\Domain\Models\Company;
-use App\Domains\Plataforma\Domain\Models\Client;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Items\Domain\Models\Item;
+use App\Domains\Items\Domain\Models\ItemFinancialReference;
+use App\Domains\Items\Domain\Models\ItemUnit;
+use App\Domains\Organization\Domain\Models\Company;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\BuildsCommercialScenario;

@@ -1,10 +1,15 @@
 #!/bin/sh
 set -eu
 
+# An empty Compose value must not hide the key in Laravel's environment file.
+[ -n "${APP_KEY:-}" ] || unset APP_KEY
+
 environment_file=storage/app/.env
 if [ -f .env ] && [ ! -L .env ]; then
     # Desenvolvimento (make dev): o .env é o arquivo do host montado no container e não pode virar symlink.
-    grep -q '^APP_KEY=.' .env || php artisan key:generate --force --no-interaction
+    if [ -z "${APP_KEY:-}" ] && ! grep -q '^APP_KEY=.' .env; then
+        php artisan key:generate --force --no-interaction
+    fi
 elif [ ! -s "$environment_file" ]; then
     key=$(php artisan key:generate --show --no-ansi)
     (

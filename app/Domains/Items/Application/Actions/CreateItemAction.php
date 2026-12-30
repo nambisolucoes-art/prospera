@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Items\Application\Actions;
+
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Items\Application\Data\CreateItemData;
+use App\Domains\Items\Application\Queries\FindItemUnitQuery;
+use App\Domains\Items\Application\Queries\LockItemAccountQuery;
+use App\Domains\Items\Domain\DTOs\CreateItemDTO;
+use App\Domains\Items\Domain\Models\Item;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+final readonly class CreateItemAction
+{
+    public function __construct(
+        private LockItemAccountQuery $lockAccount,
+        private FindItemUnitQuery $findUnit,
+    ) {}
+
+    public function execute(CreateItemData $data, AccessNode $node): void
+    {
+        Gate::authorize('account.items.create', $node);
+
+        if (! $data->settings->active) {
+            Gate::authorize('account.items.deactivate', $node);
+        }
+
+        try {
+            AuditLog::transaction(function () use ($data, $node): void {
+                $this->lockAccount->execute($node->accountId);
+                $this->findUnit->execute($node->accountId, $data->unit);
+                $dto = new CreateItemDTO(
+                    description: $data->description,
+                    unit: $data->unit,
+                    settings: $data->settings,
+                );
+                $item = Item::register($dto, $node->accountId);
+                $item->saveOrFail();
+                $item->syncSettings($dto->settings);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['code' => 'Este código já está em uso nesta conta.']);
+        }
+    }
+}

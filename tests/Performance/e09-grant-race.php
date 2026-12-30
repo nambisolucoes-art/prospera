@@ -1,16 +1,16 @@
 <?php
 
-use App\Domains\Acessos\Application\Actions\Roles\UpdateRoleAction;
-use App\Domains\Acessos\Application\Context\AccountContext;
-use App\Domains\Acessos\Application\Context\EffectivePermissions;
-use App\Domains\Acessos\Application\Data\Roles\UpdateRoleData;
-use App\Domains\Acessos\Domain\Models\Permission;
-use App\Domains\Acessos\Domain\Models\Role;
-use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
-use App\Domains\Plataforma\Domain\Models\Client;
-use App\Domains\Usuarios\Application\Actions\CreateUserAction;
-use App\Domains\Usuarios\Application\Data\CreateUserData;
-use App\Domains\Usuarios\Domain\Enums\UserRole;
+use App\Domains\Access\Application\Actions\Roles\UpdateRoleAction;
+use App\Domains\Access\Application\Context\AccountContext;
+use App\Domains\Access\Application\Context\EffectivePermissions;
+use App\Domains\Access\Application\Data\Roles\UpdateRoleData;
+use App\Domains\Access\Domain\Models\Permission;
+use App\Domains\Access\Domain\Models\Role;
+use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Platform\Domain\Models\Client;
+use App\Domains\Users\Application\Actions\CreateUserAction;
+use App\Domains\Users\Application\Data\CreateUserData;
+use App\Domains\Users\Domain\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Console\Kernel;

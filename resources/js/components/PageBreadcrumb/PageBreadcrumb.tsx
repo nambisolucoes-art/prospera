@@ -1,4 +1,4 @@
-import Link from '@/components/ApiLink/ApiLink';
+import Link from '@/components/AppLink/AppLink';
 import './PageBreadcrumb.css';
 
 export interface PageBreadcrumbItem {
