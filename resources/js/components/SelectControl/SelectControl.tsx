@@ -20,6 +20,7 @@ export type SelectOption = {
 export type SelectControlProps<Option extends SelectOption = SelectOption> = {
   name?: string;
   menuTourTarget?: string;
+  menuAction?: { label: string; onSelect: () => void };
   options: readonly Option[];
   defaultValue?: string;
   value?: string;
@@ -46,6 +47,7 @@ export default function SelectControl<Option extends SelectOption>({
   invalid,
   name,
   menuTourTarget,
+  menuAction,
   options,
   defaultValue,
   value,
@@ -258,6 +260,15 @@ export default function SelectControl<Option extends SelectOption>({
         {matches.length > visible.length && (
           <p className="selectControl__empty">Digite para refinar a busca.</p>
         )}
+        {menuAction && <div className="selectControl__actions">
+          <button type="button" className="selectControl__action" aria-haspopup="dialog" onClick={() => {
+            close(true);
+            menuAction.onSelect();
+          }}>
+            <i className="fa fa-plus" aria-hidden="true" />
+            {menuAction.label}
+          </button>
+        </div>}
       </SelectMenu>
     </div>
   );

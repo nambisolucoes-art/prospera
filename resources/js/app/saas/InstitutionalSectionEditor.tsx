@@ -128,7 +128,7 @@ export function InstitutionalSectionEditor({ owner, section, fonts }: {
   ];
 
   return (
-      <BusinessForm className="business-form--wide-labels" action={`${ownerBase(owner)}/secoes/${section.key}`} method="patch"
+      <BusinessForm action={`${ownerBase(owner)}/secoes/${section.key}`} method="patch"
         options={{ preserveScroll: true }}>
         {({ errors, processing }) => (
           <>

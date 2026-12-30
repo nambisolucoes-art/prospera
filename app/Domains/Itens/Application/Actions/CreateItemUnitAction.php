@@ -17,16 +17,18 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class CreateItemUnitAction
 {
-    public function execute(CreateItemUnitData $data, AccessNode $node): void
+    public function execute(CreateItemUnitData $data, AccessNode $node): ItemUnit
     {
         Gate::authorize('account.item-units.create', $node);
 
         try {
-            AuditLog::transaction(function () use ($data, $node): void {
+            return AuditLog::transaction(function () use ($data, $node): ItemUnit {
                 Client::query()->lockForUpdate()->findOrFail($node->accountId);
                 $dto = new CreateItemUnitDTO(name: $data->name, abbreviation: $data->abbreviation);
                 $record = ItemUnit::register($dto, $node->accountId, Str::random(12));
                 $record->saveOrFail();
+
+                return $record;
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['abbreviation' => 'Esta abreviatura já está cadastrada.']);

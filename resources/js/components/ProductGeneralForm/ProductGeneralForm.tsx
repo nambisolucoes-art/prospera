@@ -1,6 +1,7 @@
 import { Fragment, useId } from "react";
 import FormField from "@/components/FormField/FormField";
 import TextInput from "@/components/TextInput/TextInput";
+import MoneyInput from "@/components/MoneyInput/MoneyInput";
 import TextArea from "@/components/TextArea/TextArea";
 import SelectField from "@/components/SelectField/SelectField";
 import ChoiceControl from "@/components/ChoiceControl/ChoiceControl";
@@ -48,7 +49,7 @@ export default function ProductGeneralForm(): JSX.Element {
         />
       </FormField>
       <FormField id={`${id}-price`} label="Preço" requiredIndicator>
-        <TextInput id={`${id}-price`} name="price" defaultValue="$ 562.56" />
+        <MoneyInput id={`${id}-price`} name="price" currency="USD" defaultValue="562.56" />
       </FormField>
       <div className="productGeneralForm__status">
         <label>

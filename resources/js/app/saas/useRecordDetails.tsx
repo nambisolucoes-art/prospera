@@ -21,8 +21,19 @@ export function useRecordDetails() {
     setSelection({ render });
   }
 
-  function remote<Props extends object>(control: HTMLElement, Form: ComponentType<Props>, href: string) {
-    open(control, (cancel) => <RemoteRecordForm key={href} href={href} form={Form} onCancel={cancel} />);
+  function remote<Props extends object>(
+    control: HTMLElement,
+    Form: ComponentType<Props>,
+    href: string,
+    { preserveOrigin = false } = {},
+  ) {
+    const render = (cancel: () => void) => <RemoteRecordForm key={href} href={href} form={Form} onCancel={cancel} />;
+    if (preserveOrigin) {
+      setSelection({ render });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } else {
+      open(control, render);
+    }
   }
 
   return { details: selection?.render(close), close, open, remote };

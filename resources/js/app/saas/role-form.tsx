@@ -44,7 +44,6 @@ export default function RoleForm({
     >
       <CardBox>
         <BusinessForm
-          className="business-form--wide-labels"
           action={role ? `@/cargos/${role.id}` : '@/cargos'}
           method={role ? 'patch' : 'post'}
         >

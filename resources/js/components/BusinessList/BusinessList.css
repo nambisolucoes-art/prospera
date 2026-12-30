@@ -221,7 +221,7 @@
 }
 
 .business-list__actions .button:focus-visible,
-.business-list__pages a:focus-visible {
+.business-list__pages :is(a, button):focus-visible {
   outline: 2px solid var(--prospera-navy) !important;
   outline-offset: 1px;
 }
@@ -247,11 +247,11 @@
 }
 
 .business-list__navigation { justify-content: center; gap: 8px 12px; }
+.business-list__pages { justify-content: center; }
 .business-list__page-size { width: 64px; }
 .business-list__page-size .selectControl__menu { top: auto; bottom: 100%; }
 
-.business-list__pages a,
-.business-list__pages span {
+.business-list__pages :is(a, button, span) {
   display: inline-grid;
   min-width: 34px;
   min-height: 32px;
@@ -268,7 +268,12 @@
   color: var(--bold-color-surface);
 }
 
-.business-list__pages a:hover { background: var(--bold-color-surface-alt); }
+.business-list__pages :is(a, button):hover { background: var(--bold-color-surface-alt); }
+.business-list__pages button { cursor: pointer; }
+
+@media (max-width: 530px) {
+  .business-list__pages :is(a, button, span) { min-width: 25px; }
+}
 .business-list__pages [aria-disabled] { opacity: .4; }
 
 @media (max-width: 530px) {

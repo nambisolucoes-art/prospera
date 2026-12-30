@@ -7,6 +7,8 @@ use Database\Seeders\Acessos\RoleSeeder;
 use Database\Seeders\Clientes\CustomerSeeder;
 use Database\Seeders\Etiquetas\CommercialTagSeeder;
 use Database\Seeders\Fornecedores\SupplierSeeder;
+use Database\Seeders\Itens\ChartOfAccountsSeeder;
+use Database\Seeders\Itens\CostCenterSeeder;
 use Database\Seeders\Organizacao\CompanySeeder;
 use Database\Seeders\Organizacao\EstablishmentSeeder;
 use Database\Seeders\Plataforma\PlatformAdministratorSeeder;
@@ -38,6 +40,8 @@ final class DatabaseSeeder extends Seeder
             CommercialTagSeeder::class,
             RoleSeeder::class,
             AccountUserSeeder::class,
+            ChartOfAccountsSeeder::class,
+            CostCenterSeeder::class,
             CustomerSeeder::class,
             SupplierSeeder::class,
         ]);

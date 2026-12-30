@@ -18,15 +18,14 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $account_id
- * @property int $company_id
- * @property int $catalog_item_id
+ * @property string $description
  * @property bool $active
  */
 #[Fillable([
-    'account_id', 'company_id', 'catalog_item_id', 'code', 'sale_price', 'reference_cost',
-    'revenue', 'expense', 'controls_stock', 'active', 'revenue_plan_id', 'expense_plan_id',
+    'account_id', 'description', 'unit', 'code', 'sale_price', 'reference_cost',
+    'revenue', 'expense', 'active', 'revenue_plan_id', 'expense_plan_id',
 ])]
-class CompanyItem extends Model implements Auditable
+class Item extends Model implements Auditable
 {
     use AuditsChanges;
 
@@ -34,28 +33,34 @@ class CompanyItem extends Model implements Auditable
     {
         return [
             'sale_price' => 'decimal:2', 'reference_cost' => 'decimal:2',
-            'revenue' => 'boolean', 'expense' => 'boolean', 'controls_stock' => 'boolean', 'active' => 'boolean',
+            'revenue' => 'boolean', 'expense' => 'boolean', 'active' => 'boolean',
         ];
     }
 
     public static function auditType(): string
     {
-        return 'company_item';
+        return 'item';
     }
 
     public static function auditedFields(): array
     {
         return [
-            'account_id' => 'Conta', 'company_id' => 'Empresa', 'catalog_item_id' => 'Item',
+            'account_id' => 'Conta', 'description' => 'Descrição', 'unit' => 'Unidade de medida',
             'code' => 'Código', 'sale_price' => 'Preço de venda', 'reference_cost' => 'Custo de referência',
-            'revenue' => 'Item de receita', 'expense' => 'Item de despesa', 'controls_stock' => 'Controla estoque',
+            'revenue' => 'Item de receita', 'expense' => 'Item de despesa',
             'active' => 'Situação', 'revenue_plan_id' => 'Plano de receita', 'expense_plan_id' => 'Plano de despesa',
         ];
     }
 
-    public static function register(CreateItemDTO $data, int $accountId, int $companyId, int $catalogItemId): self
+    public function auditName(): string
     {
-        $item = new self(['account_id' => $accountId, 'company_id' => $companyId, 'catalog_item_id' => $catalogItemId]);
+        return $this->description;
+    }
+
+    public static function register(CreateItemDTO $data, int $accountId): self
+    {
+        $item = new self(['account_id' => $accountId]);
+        $item->fill(['description' => $data->description, 'unit' => $data->unit]);
         $item->apply($data->settings);
 
         return $item;
@@ -63,19 +68,20 @@ class CompanyItem extends Model implements Auditable
 
     public function revise(UpdateItemDTO $data): void
     {
+        $this->fill(['description' => $data->description, 'unit' => $data->unit]);
         $this->apply($data->settings);
     }
 
-    public function validateReferences(ItemSettings $settings): void
+    private function validateReferences(ItemSettings $settings): void
     {
         $expected = [
             'plan' => array_filter([$settings->revenuePlan, $settings->expensePlan]),
             'center' => array_values(array_unique([
-                ...array_keys($settings->revenueAllocation), ...array_keys($settings->expenseAllocation),
+                ...array_keys($settings->revenueAllocation()), ...array_keys($settings->expenseAllocation()),
             ])),
         ];
 
-        $references = $this->companyRows('item_financial_references')
+        $references = $this->accountRows('item_financial_references')
             ->where('analytical', true)
             ->whereIn('id', array_merge(...array_values($expected)))
             ->pluck('kind', 'id');
@@ -84,7 +90,7 @@ class CompanyItem extends Model implements Auditable
             foreach ($ids as $id) {
                 if ($references->get($id) !== $kind) {
                     throw ValidationException::withMessages([
-                        'financial' => 'Selecione planos e centros de custo do tipo correto e desta empresa.',
+                        'financial' => 'Selecione planos e centros de custo analíticos da conta e do tipo correto.',
                     ]);
                 }
             }
@@ -93,40 +99,19 @@ class CompanyItem extends Model implements Auditable
 
     public function syncSettings(ItemSettings $settings): void
     {
-        $this->syncAllocation('revenue', $settings->revenueAllocation, 'Rateio de receita');
-        $this->syncAllocation('expense', $settings->expenseAllocation, 'Rateio de despesa');
-
-        $query = $this->pivot('company_item_establishments');
-        $before = (clone $query)->orderBy('establishment_id')->pluck('establishment_id')->map(intval(...))->all();
-        $after = $settings->establishments;
-        sort($after);
-
-        if ($before === $after) {
-            return;
-        }
-
-        $new = array_values(array_diff($after, $before));
-        $available = $this->companyRows('establishments')->where('active', true)->whereIn('id', $new)->count();
-        if ($available !== count($new)) {
-            throw ValidationException::withMessages(['establishment_ids' => 'Escolha unidades ativas desta empresa.']);
-        }
-
-        (clone $query)->whereIn('establishment_id', array_diff($before, $after))->delete();
-        if ($new !== []) {
-            $query->insert(array_map(fn (int $id) => $this->pivotValues() + ['establishment_id' => $id], $new));
-        }
-        $this->recordAuditFieldChange('establishment_ids', $before, $after, 'Estabelecimentos habilitados');
+        $this->syncAllocation('revenue', $settings->revenueAllocation(), 'Rateio de receita');
+        $this->syncAllocation('expense', $settings->expenseAllocation(), 'Rateio de despesa');
     }
 
     private function apply(ItemSettings $settings): void
     {
+        $this->validateReferences($settings);
         $this->fill([
             'code' => $settings->code,
             'sale_price' => $settings->salePrice,
             'reference_cost' => $settings->referenceCost,
             'revenue' => $settings->revenue,
             'expense' => $settings->expense,
-            'controls_stock' => $settings->controlsStock,
             'active' => $settings->active,
             'revenue_plan_id' => $settings->revenuePlan,
             'expense_plan_id' => $settings->expensePlan,
@@ -136,7 +121,7 @@ class CompanyItem extends Model implements Auditable
     /** @param array<int,int> $after */
     private function syncAllocation(string $kind, array $after, string $label): void
     {
-        $query = $this->pivot('company_item_allocations')->where('kind', $kind);
+        $query = $this->pivot('item_allocations')->where('kind', $kind);
         $before = (clone $query)->orderBy('center_id')->pluck('basis_points', 'center_id')->map(intval(...))->all();
 
         if ($before === $after) {
@@ -158,13 +143,12 @@ class CompanyItem extends Model implements Auditable
             id: $this->id,
             accountId: $this->account_id,
             event: 'updated',
-            label: '#'.$this->id,
+            label: $this->auditName(),
             changes: [$kind.'_allocation' => [
                 'label' => $label,
                 'before' => self::auditRates($before),
                 'after' => self::auditRates($after),
             ]],
-            companyId: $this->company_id,
         );
     }
 
@@ -181,19 +165,19 @@ class CompanyItem extends Model implements Auditable
         );
     }
 
-    private function companyRows(string $table): Builder
+    private function accountRows(string $table): Builder
     {
-        return DB::table($table)->where('account_id', $this->account_id)->where('company_id', $this->company_id);
+        return DB::table($table)->where('account_id', $this->account_id);
     }
 
     private function pivot(string $table): Builder
     {
-        return $this->companyRows($table)->where('company_item_id', $this->id);
+        return $this->accountRows($table)->where('item_id', $this->id);
     }
 
-    /** @return array{account_id:int,company_id:int,company_item_id:int} */
+    /** @return array{account_id:int,item_id:int} */
     private function pivotValues(): array
     {
-        return ['account_id' => $this->account_id, 'company_id' => $this->company_id, 'company_item_id' => $this->id];
+        return ['account_id' => $this->account_id, 'item_id' => $this->id];
     }
 }

@@ -24,7 +24,7 @@ export default function PasskeySettings({ passkeys }: { passkeys: Passkey[] }) {
   return (
     <BusinessFormSection as="section" title="Chaves de acesso" tourTarget="security-passkeys">
       {isSupported && (
-        <form className="business-form business-form--wide-labels" noValidate onSubmit={(event) => {
+        <form className="business-form" noValidate onSubmit={(event) => {
           event.preventDefault();
           const keyName = name.trim();
           setMissingName(!keyName);

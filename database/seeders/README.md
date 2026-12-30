@@ -49,6 +49,10 @@ Conta **Grupo Horizonte** (`Grupo Horizonte Comércio Ltda`).
   Farma com a mesma Pessoa; o Restaurante Sabor da Serra é cliente do Supermercados e do Atacado e também
   fornecedor do Atacado, sem duplicar o cadastro central.
 
+## Plano de contas e centros de custo
+
+A conta recebe quatro planos analíticos (Vendas de mercadorias, Receita de serviços, Despesas administrativas e Despesas operacionais) e quatro centros analíticos (Geral, Administrativo, Comercial e Operações). Em uma base de desenvolvimento já semeada, execute `db:seed --class='Database\Seeders\Itens\ChartOfAccountsSeeder'` e `db:seed --class='Database\Seeders\Itens\CostCenterSeeder'` para incluir os exemplos que faltam.
+
 ## Como os seeders funcionam
 
 Cada domínio tem seu seeder em `database/seeders/{Dominio}`. `DatabaseSeeder` só define a ordem. Os

@@ -226,7 +226,7 @@ function Register({ companies = [], canCreatePeople = false, registrationTags = 
       breadcrumb={[{ label: 'Institucional' }, { label: 'Colaboradores', href: '@/colaboradores' }, { label: 'Cadastrar' }]}>
       <CardBox>
         <BusinessForm action="@/colaboradores" method="post" options={{ successHref: '@/colaboradores' }}
-          className="business-form--wide-labels" data-tour="employees-registration-form"
+          data-tour="employees-registration-form"
           onSubmitCapture={(event) => {
             window.clearTimeout(timer.current);
             if (request.current) {
@@ -312,7 +312,7 @@ function Edit({ person, links = [], linkable = [], registrationTags = [] }: Prop
     <SaasLayout tenant title={`Editar colaborador`}
       breadcrumb={[{ label: 'Institucional' }, { label: 'Colaboradores', href: '@/colaboradores' }, { label: person.name }]}>
       <CardBox>
-        <BusinessForm action={`@/colaboradores/${person.id}`} method="patch" className="business-form--wide-labels"
+        <BusinessForm action={`@/colaboradores/${person.id}`} method="patch"
           data-tour="employee-central-form">
           {({ errors, processing }) => (
             <>
@@ -345,7 +345,7 @@ function Edit({ person, links = [], linkable = [], registrationTags = [] }: Prop
       {writable && linkable.length > 0 && (
         <CardBox>
           <BusinessForm keepRecordOpen action={`@/colaboradores/${person.id}/vinculos`} method="post"
-            className="business-form--wide-labels" data-tour="employee-add-link"
+            data-tour="employee-add-link"
             onSuccess={() => setSelected([])}>
             {({ errors, processing }) => (
               <>

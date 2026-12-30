@@ -74,7 +74,12 @@ html:has(.business-form > .business-form__actions) { scroll-padding-bottom: calc
     width: auto;
     padding: 0;
   }
-  .business-form .formField--horizontal > .formField__labelRow { padding: 7px 14px 0 0; }
+  .business-form .formField--horizontal > .formField__labelRow {
+    justify-content: flex-end;
+    padding-block-start: 7px;
+    padding-inline-end: 20px;
+    text-align: end;
+  }
 }
 
 
@@ -89,16 +94,8 @@ html:has(.business-form > .business-form__actions) { scroll-padding-bottom: calc
 }
 
 @media (min-width: 992px) {
-  .business-form--wide-labels {
+  .business-form {
     container-type: inline-size;
     --business-label-width: clamp(155px, 16.6667cqw, 310px);
   }
-  .business-form--wide-labels .formField--horizontal > .formField__labelRow {
-    padding-inline: 0 20px;
-    text-align: end;
-  }
-}
-
-@media (min-width: 992px) {
-  .business-form--wide-labels .formField__labelRow { justify-content: flex-end; }
 }

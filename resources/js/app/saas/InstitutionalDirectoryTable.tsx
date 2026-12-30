@@ -92,7 +92,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
     </div>}
     {dialog && <RecordDialog inline={!dialog.deleting} open bootstrap manageFocus title={`${dialog.deleting ? 'Excluir' : dialog.index === rows.length ? 'Adicionar' : 'Editar'} ${noun}`}
       onClose={() => { if (!form.processing) setDialog(undefined); }}>
-      <form className="business-form business-form--wide-labels" onSubmit={submit}>
+      <form className="business-form" onSubmit={submit}>
         {dialog.deleting ? <p>Excluir {dialog.row.value}?</p> : <>
           <Select label={contacts ? 'Tipo de contato' : 'Rede social'} value={dialog.row.type} options={options}
             onChange={type => update({ type })} />

@@ -62,7 +62,6 @@ export default function CompanyForm({
       )}
       <CardBox>
         <BusinessForm
-          className="business-form--wide-labels"
           action={`${company ? `@/empresas/${company.id}` : '@/empresas'}${navigation.suffix}`}
           method={company ? 'patch' : 'post'}
         >

@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $account_id
+ * @property string $name
  * @property string $code
  */
 #[Fillable(['account_id', 'code', 'name', 'abbreviation'])]
@@ -51,7 +52,7 @@ class ItemUnit extends Model implements Auditable
 
     public function ensureRemovable(): void
     {
-        if (DB::table('catalog_items')->where('account_id', $this->account_id)->where('unit', $this->code)->exists()) {
+        if (DB::table('items')->where('account_id', $this->account_id)->where('unit', $this->code)->exists()) {
             throw ValidationException::withMessages(['_form' => 'Esta unidade está em uso no cadastro de itens.']);
         }
     }

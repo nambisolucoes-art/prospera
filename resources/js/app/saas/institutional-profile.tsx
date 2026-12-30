@@ -64,7 +64,7 @@ export default function InstitutionalProfile({ owner, canUpdate, canPublish, can
   const fontName = (key: unknown) => fonts.find(font => font.key === key)?.label;
   const renderSections = (items: ProfileSection[]) => (
     <CardBox>
-      <div className="business-form business-form--wide-labels" data-tour="institutional-sections">
+      <div className="business-form" data-tour="institutional-sections">
         {items.map(section => (
           <BusinessFormSection key={section.key} title={section.label} as="section">
             <div data-section={section.key}>

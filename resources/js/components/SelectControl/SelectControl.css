@@ -9,8 +9,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: var(--bold-color-surface);
   text-align: start;
+}
+
+.selectControl > .selectControl__trigger:enabled {
+  background: var(--bold-color-surface);
   cursor: pointer;
 }
 
@@ -176,4 +179,28 @@
   .selectControl__menu {
     animation: none;
   }
+}
+
+.selectControl__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 6px 0;
+  border-top: 1px solid var(--bold-color-border-soft);
+}
+
+.selectControl__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--bold-color-primary);
+  text-align: start;
+  font: 400 12px/1.4 var(--bold-font-body);
+  cursor: pointer;
+}
+
+.selectControl__action:is(:hover, :focus-visible) {
+  background: var(--bold-color-surface-alt);
 }

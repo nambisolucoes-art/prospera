@@ -59,7 +59,7 @@ export default function TwoFactorSettings({ enabled, pending }: { enabled: boole
   let setup = null;
   if (pending && qrCode) {
     setup = (
-      <BusinessForm className="business-form--wide-labels" action="/user/confirmed-two-factor-authentication"
+      <BusinessForm action="/user/confirmed-two-factor-authentication"
         method="post" options={{ preserveScroll: true }}>
         {({ errors, processing }) => (
           <>
@@ -78,7 +78,7 @@ export default function TwoFactorSettings({ enabled, pending }: { enabled: boole
     );
   } else if (pending) {
     setup = (
-      <div className="business-form business-form--wide-labels">
+      <div className="business-form">
         <div className="business-form__control-start">
           {qrError ? (
             <>
@@ -92,7 +92,7 @@ export default function TwoFactorSettings({ enabled, pending }: { enabled: boole
     );
   } else if (!enabled) {
     setup = (
-      <div className="business-form business-form--wide-labels">
+      <div className="business-form">
         <Form action={endpoint} method="post" className="business-form__control-start" options={{ preserveScroll: true }}>
           {({ processing }) => <Button type="submit" tone="primary" disabled={processing}>Ativar</Button>}
         </Form>

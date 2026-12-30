@@ -6,13 +6,13 @@ namespace App\Domains\Itens\Application\Actions;
 
 use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
 use App\Domains\Auditoria\Application\Actions\AuditLog;
-use App\Domains\Itens\Application\Queries\FindCompanyItemQuery;
-use App\Domains\Itens\Application\Queries\LockItemCompanyQuery;
+use App\Domains\Itens\Application\Queries\FindItemQuery;
+use App\Domains\Itens\Application\Queries\LockItemAccountQuery;
 use Illuminate\Support\Facades\Gate;
 
 final readonly class ChangeItemStatusAction
 {
-    public function __construct(private LockItemCompanyQuery $lockCompany, private FindCompanyItemQuery $findItem) {}
+    public function __construct(private LockItemAccountQuery $lockAccount, private FindItemQuery $findItem) {}
 
     public function execute(AccessNode $node, int $id, bool $active): void
     {
@@ -23,8 +23,8 @@ final readonly class ChangeItemStatusAction
         }
 
         AuditLog::transaction(function () use ($node, $id, $active): void {
-            $this->lockCompany->execute($node);
-            $lockedItem = $this->findItem->execute($node, $id, lock: true);
+            $this->lockAccount->execute($node->accountId);
+            $lockedItem = $this->findItem->execute($node->accountId, $id, lock: true);
 
             if ($lockedItem->active !== $active) {
                 $lockedItem->active = $active;

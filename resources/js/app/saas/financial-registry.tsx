@@ -9,16 +9,15 @@ import { apiRequest } from '@/utils/apiRequest';
 import RegistryEditor, { type RegistryEdit, type RegistryEntry } from './RegistryEditor';
 import SaasLayout from './SaasLayout';
 import { useRecordDetails } from './useRecordDetails';
-import SelectControl from '@/components/SelectControl/SelectControl';
 import '@/components/BusinessList/BusinessList.css';
 import './Organization.css';
 
-type Company = { code: string; name: string; create: boolean; update: boolean; delete: boolean };
+type Abilities = Record<'create' | 'update' | 'delete', boolean>;
 type BranchPage = { data: RegistryEntry[]; current_page: number; last_page: number };
 type BranchProps = {
   base: string;
-  company: Company;
-  revision: Company[];
+  abilities: Abilities;
+  revision: number;
   edit: (control: HTMLElement, value: RegistryEdit) => void;
 };
 
@@ -29,7 +28,7 @@ function Expand({ expanded, name, toggle }: { expanded: boolean; name: string; t
   </span>;
 }
 
-function Branch({ base, company, revision, edit, parent }: BranchProps & { parent?: number }) {
+function Branch({ base, abilities, revision, edit, parent }: BranchProps & { parent?: number }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<BranchPage>();
   const [failure, setFailure] = useState('');
@@ -40,7 +39,7 @@ function Branch({ base, company, revision, edit, parent }: BranchProps & { paren
     const params = new URLSearchParams({ page: String(page) });
     if (parent !== undefined) params.set('parent', String(parent));
     setFailure('');
-    void apiRequest<BranchPage>(base + '?' + params, { signal: request.signal }).then((result) => {
+    void apiRequest<BranchPage>(base + '/registros?' + params, { signal: request.signal }).then((result) => {
       if (request.signal.aborted) return;
       if (page > result.last_page) setPage(result.last_page);
       else setData(result);
@@ -51,7 +50,7 @@ function Branch({ base, company, revision, edit, parent }: BranchProps & { paren
       }
     });
     return () => request.abort();
-  }, [base, page, parent, revision]);
+  }, [base, page, parent, abilities, revision]);
 
   if (failure) return <p role="alert" className="organization-tree__empty">{failure}</p>;
   if (!data) return <p role="status" className="organization-tree__empty">Carregando…</p>;
@@ -69,15 +68,15 @@ function Branch({ base, company, revision, edit, parent }: BranchProps & { paren
               <strong>{entry.name}</strong><Label variant="inverse">{entry.analytical ? 'Analítico' : 'Sintético'}</Label>
             </div>
             <div className="business-list__actions organization-tree__actions">
-              {company.create && !entry.analytical && <Button tone="primary" iconOnly leftIconClass="fa fa-plus"
+              {abilities.create && !entry.analytical && <Button tone="primary" iconOnly leftIconClass="fa fa-plus"
                 aria-label={'Adicionar filho em ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, parent: entry })} />}
-              {company.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil"
+              {abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil"
                 aria-label={'Editar ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, entry })} />}
-              {company.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-trash"
+              {abilities.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-trash"
                 aria-label={'Excluir ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, entry, remove: true })} />}
             </div>
           </NestableRow>
-          {!entry.analytical && open && <Branch base={base} company={company} revision={revision} edit={edit} parent={entry.id} />}
+          {!entry.analytical && open && <Branch base={base} abilities={abilities} revision={revision} edit={edit} parent={entry.id} />}
         </li>;
       })}
     </ul>
@@ -89,56 +88,30 @@ function Branch({ base, company, revision, edit, parent }: BranchProps & { paren
   </>;
 }
 
-function CreateRegistry({ choices, onClose }: { choices: { value: string; label: string }[]; onClose: () => void }) {
-  const [base, setBase] = useState(choices.length === 1 ? choices[0].value : '');
-  return <>
-    {choices.length > 1 && <SelectControl id="financial-registry-company" label="Empresa"
-      value={base} onChange={setBase} options={[{ value: '', label: 'Selecione uma empresa' }, ...choices]} />}
-    {base ? <RegistryEditor key={base} edit={{ base }} onClose={onClose} />
-      : <Button tone="white" onClick={onClose}>Cancelar</Button>}
-  </>;
-}
-
-export default function FinancialRegistry({ kind, companies }: { kind: 'plan' | 'center'; companies: Company[] }) {
+export default function FinancialRegistry({ kind, abilities }: { kind: 'plan' | 'center'; abilities: Abilities }) {
   const { props: { auth } } = useApiPage();
   const resolve = useContextUrl();
-  const [expanded, setExpanded] = useState<string[]>(companies.length === 1 ? [companies[0].code] : []);
   const [edit, setEdit] = useState<RegistryEdit>();
+  const [revision, setRevision] = useState(0);
   const record = useRecordDetails();
   const title = kind === 'plan' ? 'Plano de contas' : 'Centros de custo';
-  const segment = kind === 'plan' ? 'plano-de-contas' : 'centros-de-custo';
+  const base = resolve(kind === 'plan' ? '@/plano-de-contas' : '@/centros-de-custo');
   const readOnly = auth.inspection_mode === 'read-only';
-  const choices = readOnly ? [] : companies.filter((company) => company.create).map((company) => ({
-    value: resolve('@/empresa/' + company.code + '/' + segment), label: company.name,
-  }));
+  const permissions = readOnly ? { create: false, update: false, delete: false } : abilities;
+
   function openEditor(trigger: HTMLElement, value: RegistryEdit) {
     if (value.remove) setEdit(value);
     else record.open(trigger, (close) => <RegistryEditor edit={value} onClose={close} />);
   }
 
   return <SaasLayout tenant title={title} records recordDetails={record.details} onCloseRecord={record.close}
-    registration={choices.length ? { render: (close) => <CreateRegistry choices={choices} onClose={close} /> } : undefined}>
+    registration={permissions.create ? { render: (close) => <RegistryEditor edit={{ base }} onClose={close} /> } : undefined}>
     <CardBox className="organization-tree" data-tour="financial-registry-tree">
-      {companies.length === 0 && <p className="organization-tree__empty">Nenhuma empresa da área de trabalho disponível.</p>}
-      {companies.map((company) => {
-        const base = resolve('@/empresa/' + company.code + '/' + segment);
-        const open = expanded.includes(company.code);
-        const permissions = readOnly ? { ...company, create: false, update: false, delete: false } : company;
-        return <div key={company.code}>
-          <NestableRow className="organization-tree__row">
-            <Expand name={company.name} expanded={open} toggle={() => setExpanded((current) =>
-              open ? current.filter((code) => code !== company.code) : [...current, company.code])} />
-            <div className="organization-tree__entry"><strong>{company.name}</strong></div>
-            {permissions.create && <Button tone="primary" iconOnly leftIconClass="fa fa-plus"
-              aria-label={'Adicionar em ' + company.name} onClick={(event) => {
-                if (!open) setExpanded((current) => [...current, company.code]);
-                openEditor(event.currentTarget, { base });
-              }} />}
-          </NestableRow>
-          {open && <Branch base={base} company={permissions} edit={openEditor} revision={companies} />}
-        </div>;
-      })}
+      <Branch base={base} abilities={permissions} revision={revision} edit={openEditor} />
     </CardBox>
-    {edit && <RegistryEditor edit={edit} onClose={() => setEdit(undefined)} onSave={() => setEdit(undefined)} />}
+    {edit && <RegistryEditor edit={edit} onClose={() => setEdit(undefined)} onSave={() => {
+      setEdit(undefined);
+      setRevision((value) => value + 1);
+    }} />}
   </SaasLayout>;
 }

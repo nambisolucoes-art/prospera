@@ -69,11 +69,11 @@ export function accountNavigation(
   if (!tenant) return [...platformEntries, ...shared];
   if (!inAccount) return [...identityEntries, ...shared];
   const records: SidebarEntry[] = [
-    ...entry(permissions, 'items', { key: 'items', label: 'Itens', href: workspaceHref('itens'), iconClass: 'ti-package' }),
+    ...entry(permissions, 'items', { key: 'items', label: 'Itens', href: '@/itens', iconClass: 'ti-package' }),
     ...entry(permissions, 'financial-registry', { key: 'chart-of-accounts', label: 'Plano de contas',
-      href: workspaceHref('plano-de-contas'), iconClass: 'ti-list' }),
+      href: '@/plano-de-contas', iconClass: 'ti-list' }),
     ...entry(permissions, 'financial-registry', { key: 'cost-centers', label: 'Centros de custo',
-      href: workspaceHref('centros-de-custo'), iconClass: 'ti-layers' }),
+      href: '@/centros-de-custo', iconClass: 'ti-layers' }),
     ...entry(permissions, 'item-units', { key: 'item-units', label: 'Unidades de medida',
       href: '@/unidades-de-medida', iconClass: 'ti-ruler' }),
     ...entry(permissions, 'tags', { key: 'tags', label: 'Etiquetas', href: '@/etiquetas', iconClass: 'ti-tag' }, '@/etiquetas/cadastrar'),

@@ -35,7 +35,7 @@ export default function ClientForm({
   }
 
   return (
-    <BusinessForm className="business-form--wide-labels" action={action}
+    <BusinessForm action={action}
       method={client ? 'patch' : 'post'}>
       {({ errors, processing }) => (
         <>

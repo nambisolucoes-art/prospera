@@ -1,0 +1,51 @@
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import Button from '@/components/Button/Button';
+import Modal from '@/components/Modal/Modal';
+import { useContextUrl } from '@/hooks/useContextUrl';
+import { ApiError, apiRequest, type ApiErrors } from '@/utils/apiRequest';
+
+export default function SelectCreateDialog<Result>({ title, action, onClose, onSave, children }: {
+  title: string;
+  action: string;
+  onClose: () => void;
+  onSave: (result: Result) => void;
+  children: (errors: ApiErrors) => ReactNode;
+}) {
+  const formId = useId();
+  const resolve = useContextUrl();
+  const pending = useRef(false);
+  const [processing, setProcessing] = useState(false);
+  const [errors, setErrors] = useState<ApiErrors>({});
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (pending.current) return;
+    pending.current = true;
+    setProcessing(true);
+    setErrors({});
+
+    try {
+      const body = new FormData(event.currentTarget);
+      const saved = await apiRequest<Result>(resolve(action), { method: 'POST', body });
+      onSave(saved);
+    } catch (error) {
+      setErrors(error instanceof ApiError && Object.keys(error.errors).length > 0
+        ? error.errors : { _form: 'Não foi possível concluir o cadastro.' });
+    } finally {
+      pending.current = false;
+      setProcessing(false);
+    }
+  }
+
+  return <Modal open bootstrap manageFocus title={title} onClose={onClose}
+    closeOnBackdrop={!processing} footer={(close) => <>
+      <Button tone="white" disabled={processing} onClick={() => void close()}>Cancelar</Button>
+      <Button tone="success" disabled={processing} type="submit" form={formId}>Salvar</Button>
+    </>}>
+    <form id={formId} className="business-form" noValidate onSubmit={(event) => void submit(event)}>
+      {children(errors)}
+      {errors._form && <p role="alert" className="formField__error">{errors._form}</p>}
+    </form>
+  </Modal>;
+}

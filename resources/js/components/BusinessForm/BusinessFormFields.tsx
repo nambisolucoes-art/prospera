@@ -1,8 +1,9 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type InputHTMLAttributes, type ReactNode } from 'react';
 import ColorPicker from '@/components/ColorPicker/ColorPicker';
 import DatePicker from '@/components/DatePicker/DatePicker';
 import ClockPicker from '@/components/ClockPicker/ClockPicker';
 import FormField, { type FormFieldProps } from '@/components/FormField/FormField';
+import MoneyInput from '@/components/MoneyInput/MoneyInput';
 import InputGroup from '@/components/InputGroup/InputGroup';
 import SelectControl, { type SelectControlProps, type SelectOption } from '@/components/SelectControl/SelectControl';
 import TextInput from '@/components/TextInput/TextInput';
@@ -33,6 +34,17 @@ export function Field({ label, info, error, action, controlAside, leadingIcon, t
       {controlAside ? <div className="business-form__control-row">{control}{controlAside}</div> : control}
     </FormField>
   );
+}
+
+export function MoneyField({ label, error, ...props }: ComponentProps<typeof MoneyInput> & {
+  label: string;
+  error?: string;
+}) {
+  const id = useId();
+  return <FormField id={id} label={label} error={error} layout="horizontal" passiveLabel>
+    <MoneyInput {...props} id={id} aria-labelledby={`${id}-label`}
+      invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />
+  </FormField>;
 }
 
 /**

@@ -36,7 +36,6 @@ export default function TagEditor({
     >
       <div data-tour="tag-editor">
         <BusinessForm
-          className="business-form--wide-labels"
           action={tag ? `@/etiquetas/${tag.id}` : '@/etiquetas'}
           method={tag ? 'patch' : 'post'}
           options={{ preserveScroll: true }}

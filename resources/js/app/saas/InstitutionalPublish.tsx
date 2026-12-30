@@ -40,7 +40,7 @@ export default function InstitutionalPublish({ owner, sections, onClose }: {
 
   return (
     <RecordDialog inline open bootstrap manageFocus size="large" title="Publicar alterações" onClose={onClose}>
-      <BusinessForm className="business-form--wide-labels" action={`${ownerBase(owner)}/publicar`} method="post"
+      <BusinessForm action={`${ownerBase(owner)}/publicar`} method="post"
         options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => (
           <>

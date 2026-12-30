@@ -38,7 +38,6 @@ export default function CatalogEditor({ config, row, creatable, onClose }: {
     >
       <div data-tour={`${config.tour}-editor`}>
         <BusinessForm
-          className="business-form--wide-labels"
           action={row ? `@/${config.segment}/${row.id}` : `@/${config.segment}`}
           method={row ? 'patch' : 'post'}
           options={{ preserveScroll: true }}

@@ -135,8 +135,6 @@ final class EffectivePermissions
             'account.employees.update',
             'account.employees.activate',
             'account.employees.deactivate',
-            'account.items.list',
-            'account.financial-registry.list',
             'account.departments.list',
             'account.departments.view',
             'account.departments.create',

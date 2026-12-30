@@ -84,7 +84,7 @@ export default function InstitutionalHoursPanel({ owner, hours, writable, units 
 
   return (
     <CardBox>
-      <div className="business-form business-form--wide-labels">
+      <div className="business-form">
         <BusinessFormSection as="section" title="Situação e exceções de horário" tourTarget="hours-panel">
 
         {hours.now && <Now now={hours.now} />}

@@ -7,12 +7,10 @@ namespace App\Domains\Itens\Application\Actions;
 use App\Domains\Acessos\Domain\ValueObjects\AccessNode;
 use App\Domains\Auditoria\Application\Actions\AuditLog;
 use App\Domains\Itens\Application\Data\UpdateItemData;
-use App\Domains\Itens\Application\Queries\FindCatalogItemQuery;
-use App\Domains\Itens\Application\Queries\FindCompanyItemQuery;
+use App\Domains\Itens\Application\Queries\FindItemQuery;
 use App\Domains\Itens\Application\Queries\FindItemUnitQuery;
-use App\Domains\Itens\Application\Queries\LockItemCompanyQuery;
+use App\Domains\Itens\Application\Queries\LockItemAccountQuery;
 use App\Domains\Itens\Domain\DTOs\UpdateItemDTO;
-use App\Domains\Itens\Domain\ValueObjects\ItemSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -20,10 +18,9 @@ use Illuminate\Validation\ValidationException;
 final readonly class UpdateItemAction
 {
     public function __construct(
+        private LockItemAccountQuery $lockAccount,
         private FindItemUnitQuery $findUnit,
-        private LockItemCompanyQuery $lockCompany,
-        private FindCompanyItemQuery $findCompanyItem,
-        private FindCatalogItemQuery $findCatalog,
+        private FindItemQuery $findItem,
     ) {}
 
     public function execute(UpdateItemData $data, AccessNode $node, int $id): void
@@ -32,39 +29,29 @@ final readonly class UpdateItemAction
 
         try {
             AuditLog::transaction(function () use ($data, $node, $id): void {
-                $this->lockCompany->execute($node);
-                $lockedItem = $this->findCompanyItem->execute($node, $id, lock: true);
-                $catalog = $this->findCatalog->execute($node->accountId, $lockedItem->catalog_item_id, lock: true);
-                $itemDTO = new UpdateItemDTO(
+                $this->lockAccount->execute($node->accountId);
+                $this->findUnit->execute($node->accountId, $data->unit);
+                $dto = new UpdateItemDTO(
                     description: $data->description,
                     unit: $data->unit,
-                    settings: ItemSettings::from($data->settings),
+                    settings: $data->settings,
                 );
-
-                $catalog->revise($itemDTO);
-                if ($catalog->isDirty()) {
-                    Gate::authorize('account.items.update-shared', AccessNode::tenant($node->accountId));
-                    $this->findUnit->execute($node->accountId, $data->unit);
-                    $catalog->saveOrFail();
-                }
-
-                $lockedItem->revise($itemDTO);
-                if ($lockedItem->isDirty('active')) {
-                    if ($lockedItem->active) {
+                $item = $this->findItem->execute($node->accountId, $id, lock: true);
+                $item->revise($dto);
+                if ($item->isDirty('active')) {
+                    if ($item->active) {
                         Gate::authorize('account.items.activate', $node);
                     } else {
                         Gate::authorize('account.items.deactivate', $node);
                     }
                 }
-
-                $lockedItem->validateReferences($itemDTO->settings);
-                if ($lockedItem->isDirty()) {
-                    $lockedItem->saveOrFail();
+                if ($item->isDirty()) {
+                    $item->saveOrFail();
                 }
-                $lockedItem->syncSettings($itemDTO->settings);
+                $item->syncSettings($dto->settings);
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['code' => 'Este código já está em uso nesta empresa.']);
+            throw ValidationException::withMessages(['code' => 'Este código já está em uso nesta conta.']);
         }
     }
 }

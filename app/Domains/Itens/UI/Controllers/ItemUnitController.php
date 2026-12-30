@@ -39,9 +39,12 @@ final readonly class ItemUnitController
 
     public function store(Request $request, OrganizationContext $context, CreateItemUnitAction $create): JsonResponse
     {
-        $create->execute(CreateItemUnitData::fromInput($request->all()), AccessNode::tenant($context->accountId()));
+        $unit = $create->execute(
+            CreateItemUnitData::fromInput($request->all()),
+            AccessNode::tenant($context->accountId()),
+        );
 
-        return response()->json([]);
+        return response()->json(['unit' => ['value' => $unit->code, 'label' => $unit->name]]);
     }
 
     public function update(

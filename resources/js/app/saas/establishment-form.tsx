@@ -98,7 +98,6 @@ export default function EstablishmentForm({
       )}
       <CardBox>
         <BusinessForm
-          className="business-form--wide-labels"
           action={`${establishment ? `@/estabelecimentos/${establishment.id}` : '@/estabelecimentos'}${navigation.suffix}`}
           method={establishment ? 'patch' : 'post'}
         >

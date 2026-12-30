@@ -54,7 +54,7 @@ export default function InstitutionalExceptionEditor({ owner, exception, onClose
 
   return (
     <RecordDialog inline open bootstrap manageFocus size="large" title={exception ? 'Editar exceção de horário' : 'Cadastrar exceção de horário'} onClose={onClose}>
-      <BusinessForm className="business-form--wide-labels" action={action} method={exception ? 'patch' : 'post'}
+      <BusinessForm action={action} method={exception ? 'patch' : 'post'}
         options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => {
           if (errors.impact && !failed) {

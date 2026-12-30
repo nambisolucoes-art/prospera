@@ -1,14 +1,13 @@
 import { RecordListContext } from '@/components/PageTabs/RecordTabsContext';
 import Button from '@/components/Button/Button';
-import Link from '@/components/ApiLink/ApiLink';
 import { useApiPage as usePage } from '@/hooks/useApiPage';
-import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import CardBox from '@/components/CardBox/CardBox';
 import SelectChecklist from '@/components/SelectControl/SelectChecklist';
-import SelectControl from '@/components/SelectControl/SelectControl';
 import Table from '@/components/Table/Table';
 import type { SessionProps } from '@/types/Session.types';
 import BusinessListBranch, { type ExpandedRows } from './BusinessListBranch';
+import BusinessListPagination from './BusinessListPagination';
 import './BusinessList.css';
 
 export type PageSummary = {
@@ -38,7 +37,6 @@ type ColumnPair = {
 };
 type ResizeState = { pointerId: number; x: number; pair: ColumnPair };
 const defaultPreferences: Preferences = { hidden: [], columnWeights: {} };
-const pageSizeOptions = ['10', '25', '50', '100'].map((size) => ({ value: size, label: size }));
 const minimumColumnWidth = 48;
 const compactTableWidth = 560;
 
@@ -67,7 +65,6 @@ export default function BusinessList<Row>({ label, preferenceKey, filters, page,
 }) {
   const create = useContext(RecordListContext);
   const { props, url, navigate } = usePage<SessionProps>();
-  const pageSizeId = useId();
   const key = `prospera.table.${props.auth.user?.id ?? 'local'}.${preferenceKey}`;
   const [preferences, setPreferences] = useState(() => readPreferences(key));
   const [compact, setCompact] = useState(false);
@@ -195,6 +192,12 @@ export default function BusinessList<Row>({ label, preferenceKey, filters, page,
     return () => { root.removeEventListener('business-list:resize-demo', demonstrate); window.clearInterval(timer); };
   }, [columns, compact, preferences]);
 
+  function pageHref(number: number) {
+    const target = new URL(page.first_page_url, window.location.origin);
+    target.searchParams.set('page', String(number));
+    return target.pathname + target.search;
+  }
+
   function changePageSize(size: string) {
     const next = new URL(url, window.location.origin);
     next.searchParams.delete('page');
@@ -289,29 +292,14 @@ export default function BusinessList<Row>({ label, preferenceKey, filters, page,
             </tbody>
           </Table>
         </div>
-        <footer className="business-list__footer">
-          <span>{page.from !== null ? `${page.from} a ${page.to} de ${page.total}` : '0 registros'}</span>
-          <div className="business-list__navigation">
-            <nav className="business-list__pages" data-tour="business-pagination" aria-label="Paginação">
-              <PageLink href={page.prev_page_url ? page.first_page_url : null} label="Primeira página" icon="fa-angle-double-left" />
-              <PageLink href={page.prev_page_url} label="Página anterior" icon="fa-angle-left" />
-              <span aria-current="page" aria-label={`Página ${page.current_page} de ${page.last_page}`}>{page.current_page}</span>
-              <PageLink href={page.next_page_url} label="Próxima página" icon="fa-angle-right" />
-              <PageLink href={page.next_page_url ? page.last_page_url : null} label="Última página" icon="fa-angle-double-right" />
-            </nav>
-            <div className="business-list__page-size" data-tour="business-page-size">
-              <SelectControl menuTourTarget="business-page-size-options" id={pageSizeId} label="Registros por página" value={String(page.per_page)}
-                options={pageSizeOptions} onChange={changePageSize} />
-            </div>
-          </div>
-        </footer>
+        <BusinessListPagination total={page.total} from={page.from} to={page.to}
+          currentPage={page.current_page} lastPage={page.last_page} pageSize={page.per_page}
+          onPageSizeChange={changePageSize} toPage={pageHref}
+          first={page.prev_page_url ? page.first_page_url : undefined}
+          previous={page.prev_page_url ?? undefined}
+          next={page.next_page_url ?? undefined}
+          last={page.next_page_url ? page.last_page_url : undefined} />
       </div>
     </CardBox>
   );
-}
-
-function PageLink({ href, label, icon }: { href: string | null; label: string; icon: string }) {
-  const content = <i className={`fa ${icon}`} aria-hidden="true" />;
-  return href ? <Link href={href} aria-label={label}>{content}</Link>
-    : <span aria-disabled="true" aria-label={label}>{content}</span>;
 }

@@ -21,7 +21,7 @@ export default function UserForm({ tenant, assignmentOptions = [], canReusePerso
     <SaasLayout title={tenant ? 'Cadastrar usuário da conta' : 'Cadastrar administrador da plataforma'} tenant={tenant} userPage
       breadcrumb={[{ label: 'Usuários', href: action }, { label: 'Cadastrar' }]}>
       <CardBox>
-        <BusinessForm className="business-form--wide-labels" action={action} method="post">
+        <BusinessForm action={action} method="post">
           {({ errors, processing }) => (
             <>
               <BusinessFormSection title="Dados do usuário" tourTarget="user-registration">

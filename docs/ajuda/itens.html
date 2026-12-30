@@ -1,26 +1,23 @@
 <!--
 titulo: Cadastro de itens
-resumo: Cadastre produtos, serviços e itens de receita e despesa. Configure rateios e escolha as unidades habilitadas para estoque.
+resumo: Cadastre produtos e serviços da conta e configure classificações independentes para receita e despesa.
 categoria: Cadastros
-palavras-chave: item, produto, serviço, catálogo, código, unidade de medida, preço, receita, despesa, plano de contas, centro de custo, rateio, estoque
+palavras-chave: item, produto, serviço, catálogo, código, unidade de medida, preço, receita, despesa, plano de contas, centro de custo, rateio, inativo
 -->
-<p><span class="dropcap text-primary">A</span>bra <strong>Cadastros</strong>, depois <strong>Itens</strong>, para consultar as empresas das unidades selecionadas na <strong>Área de trabalho</strong>. A lista aceita busca por descrição ou código e filtros por situação e utilização.</p>
-<h2 id="cadastro">Cadastrar ou editar um item</h2>
-<p>
-  Na listagem, abra <strong>Cadastro</strong> ou use <strong>Cadastrar</strong>, à direita de <strong>Colunas</strong>.
-  Ao salvar ou cancelar, você volta à <strong>Listagem</strong> com os mesmos filtros e página.
-</p>
+<p><span class="dropcap text-primary">A</span>bra <strong>Cadastros</strong>, depois <strong>Itens</strong>, para consultar o catálogo da conta. Busque por descrição ou código e filtre por situação ou utilização. Seu cargo na conta determina quais ações aparecem.</p>
 
+<h2 id="cadastro">Cadastrar ou editar um item</h2>
 <ol>
-  <li>Selecione <strong>Cadastrar</strong> ou abra a edição na linha do item.</li>
-  <li>Em <strong>Empresas do cadastro</strong>, marque onde o item ficará disponível.</li>
-  <li>Preencha a descrição e a unidade de medida. Em <strong>Reutilizar item da conta</strong>, busque uma ficha existente para incluir o mesmo item no catálogo desta empresa.</li>
-  <li>Escolha uma das <a href="/ajuda/unidades-de-medida">unidades da conta</a>, informe o código interno, os preços de referência e a utilização na empresa.</li>
-  <li>Selecione <strong>Salvar</strong>. A lista atualiza com os mesmos filtros, ordem e página. <strong>Cancelar</strong> volta aos resultados que já estavam abertos.</li>
+  <li>Abra a aba <strong>Cadastro</strong>, use <strong>Cadastrar</strong> ou use o lápis na listagem. Se já estiver visualizando o item, use <strong>Editar</strong> no rodapé da ficha.</li>
+  <li>Em <strong>Dados gerais</strong>, preencha a descrição e selecione uma das <a href="/ajuda/unidades-de-medida">unidades de medida</a> da conta. Se a unidade ainda não existir e você tiver permissão, escolha <strong>Cadastrar unidade de medida</strong> no seletor. Preencha descrição e abreviatura e salve. A unidade é gravada na conta e selecionada na ficha.</li>
+  <li>Informe o código interno, o preço de venda e o custo de referência. Os campos monetários usam reais e duas casas decimais. Quando preenchido, o código deve ser único na conta.</li>
+  <li>Selecione <strong>Salvar</strong>. A listagem atualiza com os filtros e a ordenação anteriores. <strong>Cancelar</strong> volta aos resultados que já estavam abertos.</li>
 </ol>
-<p>Seu cargo determina as ações disponíveis em cada empresa. Para alterar descrição e unidade de uma ficha existente, você precisa da permissão de edição compartilhada na conta.</p>
+
 <h2 id="financeiro">Configurar receita e despesa</h2>
-<p>Marque <strong>Item de receita</strong>, <strong>Item de despesa</strong> ou ambos. Em cada seção você pode selecionar um plano padrão e informar um rateio. As opções analíticas vêm de <a href="/ajuda/classificacoes-financeiras">Plano de contas e Centros de custo</a>. Num cadastro para várias empresas, confira a empresa indicada junto ao formulário antes de preencher planos, rateios e unidades de estoque. Configure as demais pela edição de cada relação.</p>
-<p><mark>Cada rateio configurado deve somar 100%.</mark> Use cada centro de custo uma vez por rateio. Um mesmo centro pode aparecer nos dois contextos. Desmarcar uma utilização e salvar limpa o plano e o rateio daquele contexto.</p>
-<h2 id="estoque">Habilitar unidades para estoque</h2>
-<p>Marque <strong>Controla estoque</strong> e selecione os estabelecimentos habilitados. Esta configuração prepara o item para operações futuras. O valor em <strong>Custo de referência</strong> pertence ao cadastro da empresa.</p>
+<p>Marque <strong>Item de receita</strong>, <strong>Item de despesa</strong> ou ambos. Cada seleção habilita o plano de contas e a tabela de rateio da seção correspondente. Com permissão de cadastro, use a ação no seletor para criar um plano ou centro de custo analítico e selecioná-lo na própria ficha. As opções disponíveis são os registros analíticos de <a href="/ajuda/classificacoes-financeiras">Plano de contas e Centros de custo</a>.</p>
+<p>A tabela começa vazia. Use <strong>Adicionar</strong> no cabeçalho da tabela e preencha <strong>Centro de custo</strong> e <strong>Percentual (%)</strong> na janela. <strong>Salvar</strong> na janela insere a linha na tabela. Para corrigir uma linha, use a ação de edição. Para remover várias, selecione as linhas, use a borracha no cabeçalho e confirme. O rodapé da tabela mostra atalhos para as páginas próximas e permite mudar a quantidade de linhas. A caixa do cabeçalho seleciona a página atual, e as seleções são mantidas ao mudar de página.</p>
+<p>As mudanças na tabela são gravadas ao selecionar <strong>Salvar</strong> no item. <mark>Cada rateio preenchido deve somar 100%.</mark> Se uma linha fizer a soma ultrapassar 100%, o modal mantém os dados e mostra um aviso. Ajuste o percentual ou edite os rateios existentes antes de tentar novamente. Use cada centro uma vez por seção. Desmarcar uma utilização limpa imediatamente o plano e o rateio daquela seção.</p>
+
+<h2 id="situacao">Inativar ou reativar um item</h2>
+<p>Marque <strong>Inativo</strong> abaixo de <strong>Custo de referência</strong> e salve. Para reativar, desmarque e salve. Você também pode usar a ação de situação na listagem, se tiver a permissão correspondente.</p>

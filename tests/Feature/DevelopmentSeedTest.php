@@ -36,6 +36,14 @@ final class DevelopmentSeedTest extends TestCase
         self::assertSame(13, Customer::count());
         self::assertSame(11, Supplier::count());
 
+        $this->assertDatabaseHas('item_financial_references', [
+            'account_id' => $account->id, 'kind' => 'plan', 'name' => 'Receita de serviços', 'analytical' => true,
+        ]);
+        $this->assertDatabaseHas('item_financial_references', [
+            'account_id' => $account->id, 'kind' => 'center', 'name' => 'Geral', 'analytical' => true,
+        ]);
+        $this->assertDatabaseHas('audit_records', ['account_id' => $account->id, 'entity_type' => 'financial_reference']);
+
         $duplicates = DB::table('people')
             ->whereNotNull('document')
             ->select('document')

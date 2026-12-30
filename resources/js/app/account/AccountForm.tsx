@@ -31,11 +31,10 @@ type FormProps = {
   afterSubmit?: ReactNode;
   compact?: boolean;
   business?: boolean;
-  wideLabels?: boolean;
   inlineActions?: boolean;
 };
 
-export function AccountForm({ action, method = 'post', fields = [], submit, submitTone, children, afterSubmit, compact = false, business = false, wideLabels = false, inlineActions = false }: FormProps) {
+export function AccountForm({ action, method = 'post', fields = [], submit, submitTone, children, afterSubmit, compact = false, business = false, inlineActions = false }: FormProps) {
   const formId = useId();
   const submitLabel = submit ?? (method === 'delete' ? 'Excluir' : 'Salvar');
   const defaultTone = method === 'delete' ? 'danger' : business ? 'success' : 'primary';
@@ -43,7 +42,6 @@ export function AccountForm({ action, method = 'post', fields = [], submit, subm
   const formClass = [
     'prospera-account-form',
     compact && 'prospera-account-form--compact',
-    business && wideLabels && 'business-form--wide-labels',
   ].filter(Boolean).join(' ');
 
   return (

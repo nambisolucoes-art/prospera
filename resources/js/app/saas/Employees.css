@@ -186,7 +186,7 @@
 
 /* "Estabelecimento" com o ícone de informação não cabe na largura padrão do rótulo. */
 @media (min-width: 768px) {
-  .employees__assignment-form.business-form--wide-labels {
+  .employees__assignment-form.business-form {
     --business-label-width: 200px;
   }
 }

@@ -25,7 +25,7 @@ final readonly class ListItemsData
         return new self(
             search: is_string($search) ? mb_substr(trim($search), 0, 120) : '',
             status: in_array($status, ['active', 'inactive'], true) ? $status : '',
-            usage: in_array($usage, ['revenue', 'expense', 'controls_stock'], true) ? $usage : '',
+            usage: in_array($usage, ['revenue', 'expense'], true) ? $usage : '',
             sort: in_array($sort, ['description-desc', 'code-asc', 'code-desc'], true) ? $sort : 'description-asc',
             perPage: match ((string) (is_scalar($input['per_page'] ?? null) ? $input['per_page'] : 25)) {
                 '10' => 10,

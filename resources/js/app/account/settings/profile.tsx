@@ -15,7 +15,7 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
   if (auth.inspection_mode) {
     return (
       <BusinessFormSection as="section" title="Informações pessoais" tourTarget="profile-details">
-        <div className="business-form business-form--wide-labels">
+        <div className="business-form">
           <Field name="name" label="Nome" value={user.name} readOnly />
           <Field name="email" label="E-mail" value={user.email} readOnly />
         </div>
@@ -28,7 +28,7 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
       <BusinessFormSection as="section" title="Informações pessoais" tourTarget="profile-details">
         <AccountForm
           key={JSON.stringify([user.id, user.name, user.email])}
-          business wideLabels inlineActions action="/settings/profile" method="patch" fields={[
+          business inlineActions action="/settings/profile" method="patch" fields={[
             { name: 'name', label: 'Nome', autoComplete: 'name', value: user.name },
 
           ]}
@@ -42,13 +42,13 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
       </BusinessFormSection>
 
       <BusinessFormSection as="section" title="E-mail de acesso" tourTarget="profile-access-email">
-        <div className="business-form business-form--wide-labels">
+        <div className="business-form">
           <Field label="E-mail atual" value={user.email} readOnly />
         </div>
         {status === 'email-change-unavailable' && (
           <p role="status">O link de confirmação está indisponível. Solicite uma nova troca de e-mail.</p>
         )}
-        <AccountForm business wideLabels inlineActions action="/settings/profile/email" submit="Enviar link" fields={[
+        <AccountForm business inlineActions action="/settings/profile/email" submit="Enviar link" fields={[
           { name: 'email', label: 'Novo e-mail', type: 'email', autoComplete: 'email' },
           { name: 'current_password', label: 'Senha atual', type: 'password', autoComplete: 'current-password' },
         ]} />
@@ -56,7 +56,7 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
 
       <BusinessFormSection as="section" title="Excluir conta" tourTarget="profile-delete">
         <p>Confirme sua senha para excluir sua conta de usuário.</p>
-        <AccountForm business wideLabels inlineActions action="/settings/profile" method="delete" submitTone="danger" fields={[
+        <AccountForm business inlineActions action="/settings/profile" method="delete" submitTone="danger" fields={[
           { name: 'password', label: 'Senha atual', type: 'password', autoComplete: 'current-password' },
         ]} />
       </BusinessFormSection>

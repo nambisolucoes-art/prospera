@@ -246,7 +246,7 @@ function RegistrationForm({ role, companies, companyOptions, registrationTags, r
               event.stopPropagation();
             }
           }}
-          className="business-form--wide-labels" data-tour="commercial-registration-form">
+          data-tour="commercial-registration-form">
           {({ errors, processing }) => (
             <>
               {(editing || companies.length > 1) && (

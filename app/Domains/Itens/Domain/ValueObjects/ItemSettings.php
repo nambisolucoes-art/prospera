@@ -9,9 +9,8 @@ use Illuminate\Validation\ValidationException;
 final readonly class ItemSettings
 {
     /**
-     * @param  array<int,int>  $revenueAllocation
-     * @param  array<int,int>  $expenseAllocation
-     * @param  list<int>  $establishments
+     * @param  list<array{center_id: int|string, percent: int|string|float}>  $revenueRates
+     * @param  list<array{center_id: int|string, percent: int|string|float}>  $expenseRates
      */
     private function __construct(
         public ?string $code,
@@ -19,13 +18,11 @@ final readonly class ItemSettings
         public string $referenceCost,
         public bool $revenue,
         public bool $expense,
-        public bool $controlsStock,
         public bool $active,
         public ?int $revenuePlan,
         public ?int $expensePlan,
-        public array $revenueAllocation,
-        public array $expenseAllocation,
-        public array $establishments,
+        private array $revenueRates,
+        private array $expenseRates,
     ) {}
 
     /** @param array<string,mixed> $input */
@@ -33,7 +30,6 @@ final readonly class ItemSettings
     {
         $revenue = (bool) $input['revenue'];
         $expense = (bool) $input['expense'];
-        $stock = (bool) $input['controls_stock'];
 
         return new self(
             code: filled($input['code'] ?? null) ? trim((string) $input['code']) : null,
@@ -41,14 +37,24 @@ final readonly class ItemSettings
             referenceCost: (string) $input['reference_cost'],
             revenue: $revenue,
             expense: $expense,
-            controlsStock: $stock,
             active: (bool) $input['active'],
             revenuePlan: $revenue && isset($input['revenue_plan_id']) ? (int) $input['revenue_plan_id'] : null,
             expensePlan: $expense && isset($input['expense_plan_id']) ? (int) $input['expense_plan_id'] : null,
-            revenueAllocation: $revenue ? self::allocation($input['revenue_allocation'] ?? [], 'revenue_allocation') : [],
-            expenseAllocation: $expense ? self::allocation($input['expense_allocation'] ?? [], 'expense_allocation') : [],
-            establishments: $stock ? array_values(array_map('intval', $input['establishment_ids'] ?? [])) : [],
+            revenueRates: $input['revenue_allocation'] ?? [],
+            expenseRates: $input['expense_allocation'] ?? [],
         );
+    }
+
+    /** @return array<int,int> */
+    public function revenueAllocation(): array
+    {
+        return $this->revenue ? self::allocation($this->revenueRates, 'revenue_allocation') : [];
+    }
+
+    /** @return array<int,int> */
+    public function expenseAllocation(): array
+    {
+        return $this->expense ? self::allocation($this->expenseRates, 'expense_allocation') : [];
     }
 
     /**

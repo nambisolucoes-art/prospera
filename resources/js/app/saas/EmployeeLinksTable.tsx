@@ -123,7 +123,7 @@ function LinkEditor({ personId, link, tags, onClose }: { personId: number; link:
 
   return (
     <RecordDialog inline open bootstrap manageFocus size="large" title={`Editar vínculo em ${link.company_name}`} onClose={onClose}>
-      <BusinessForm keepRecordOpen className="business-form--wide-labels" action={`@/colaboradores/${personId}/vinculos/${link.id}`}
+      <BusinessForm keepRecordOpen action={`@/colaboradores/${personId}/vinculos/${link.id}`}
         method="patch" options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => {
           const disabled = !link.can_update || processing;

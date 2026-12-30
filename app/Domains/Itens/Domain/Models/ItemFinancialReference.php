@@ -16,10 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $account_id
- * @property int $company_id
  * @property bool $analytical
  */
-#[Fillable(['account_id', 'company_id', 'kind', 'name', 'parent_id', 'analytical'])]
+#[Fillable(['account_id', 'kind', 'name', 'parent_id', 'analytical'])]
 class ItemFinancialReference extends Model implements Auditable
 {
     use AuditsChanges;
@@ -31,13 +30,13 @@ class ItemFinancialReference extends Model implements Auditable
 
     public static function auditType(): string
     {
-        return 'item_financial_reference';
+        return 'financial_reference';
     }
 
     public static function auditedFields(): array
     {
         return [
-            'account_id' => 'Conta', 'company_id' => 'Empresa', 'kind' => 'Cadastro', 'name' => 'Descrição',
+            'account_id' => 'Conta', 'kind' => 'Cadastro', 'name' => 'Descrição',
             'parent_id' => 'Registro superior', 'analytical' => 'Analítico',
         ];
     }
@@ -45,7 +44,6 @@ class ItemFinancialReference extends Model implements Auditable
     public static function register(
         CreateItemFinancialReferenceDTO $data,
         int $accountId,
-        int $companyId,
         FinancialReferenceKind $kind,
         ?self $parent,
     ): self {
@@ -54,7 +52,7 @@ class ItemFinancialReference extends Model implements Auditable
         }
 
         return new self([
-            'account_id' => $accountId, 'company_id' => $companyId, 'kind' => $kind->value,
+            'account_id' => $accountId, 'kind' => $kind->value,
             'name' => $data->name, 'parent_id' => $parent?->id, 'analytical' => $data->analytical,
         ]);
     }
@@ -81,16 +79,16 @@ class ItemFinancialReference extends Model implements Auditable
 
     private function hasChildren(): bool
     {
-        return self::where('account_id', $this->account_id)->where('company_id', $this->company_id)
+        return self::where('account_id', $this->account_id)
             ->where('parent_id', $this->id)->exists();
     }
 
     private function isUsed(): bool
     {
-        $scope = ['account_id' => $this->account_id, 'company_id' => $this->company_id];
+        $scope = ['account_id' => $this->account_id];
 
-        return DB::table('company_items')->where($scope)->where(fn ($query) => $query
+        return DB::table('items')->where($scope)->where(fn ($query) => $query
             ->where('revenue_plan_id', $this->id)->orWhere('expense_plan_id', $this->id))->exists()
-            || DB::table('company_item_allocations')->where($scope)->where('center_id', $this->id)->exists();
+            || DB::table('item_allocations')->where($scope)->where('center_id', $this->id)->exists();
     }
 }

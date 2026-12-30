@@ -233,7 +233,7 @@ function AssignmentDialog({ dialog, base, options, siblings, onClose }: {
 
   return (
     <div>
-      <BusinessForm keepRecordOpen className="business-form--wide-labels employees__assignment-form" action={action} method={method}
+      <BusinessForm keepRecordOpen className="employees__assignment-form" action={action} method={method}
         options={{ preserveScroll: true }} onSuccess={onClose}>
         {({ errors, processing }) => (
           <>
