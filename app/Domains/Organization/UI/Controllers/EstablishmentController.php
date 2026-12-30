@@ -26,6 +26,7 @@ use App\Support\TaxDocument;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -55,66 +56,67 @@ final class EstablishmentController
         ]);
     }
 
-    public function form(
+    public function create(
         Request $request,
-        ShowEstablishmentQuery $showEstablishment,
         ListHeadquartersQuery $listHeadquarters,
         ListCompanyOptionsQuery $listCompanyOptions,
         EffectivePermissions $permissions,
-        ?int $establishmentId = null,
     ): JsonResponse|View {
         $accountId = app(AccountContext::class)->requireId();
-        $establishment = $establishmentId === null ? null : $showEstablishment->execute($accountId, $establishmentId);
         $nodes = $permissions->nodesFor($request->user(), 'account.establishments.create');
+        abort_if(! $nodes->tenant && $nodes->companies === [], 403);
 
-        if ($establishment !== null) {
-            abort_unless($request->user()->can('account.establishments.update', $this->node($establishment)), 404);
-        } else {
-            abort_if(! $nodes->tenant && $nodes->companies === [], 403);
-        }
+        $selectedCompany = $request->integer('empresa') ?: null;
+        $companyOptions = $this->companyOptions($listCompanyOptions, $accountId, $selectedCompany, $nodes);
 
-        $selectedCompany = $establishment === null ? ($request->integer('empresa') ?: null) : null;
-
-        $companyOptions = $establishment === null
-            ? $this->companyOptions($listCompanyOptions, $accountId, $selectedCompany, $nodes)
-            : [];
-
-        $companyIds = $establishment === null
-            ? array_column($companyOptions, 'id')
-            : [$establishment->company_id];
-
-        // A matriz aparece só para quem pode ver estabelecimentos no nó dela.
         $headquarters = $listHeadquarters->execute(
             $accountId,
-            $companyIds,
+            array_column($companyOptions, 'id'),
             $permissions->nodesFor($request->user(), 'account.establishments.view'),
         );
 
         return ApiPage::respond([
-            'canViewPhotos' => $establishment !== null
-                && $request->user()->can('account.media.list', $this->node($establishment)),
-            'canViewProfile' => $establishment !== null
-                && $request->user()->can('account.institutional.view', $this->node($establishment)),
-            'establishment' => $establishment === null ? null : [
-                ...$this->details($establishment),
-                'company' => $this->companyLabel($establishment->company),
-            ],
+            'canViewPhotos' => false,
+            'canViewProfile' => false,
+            'establishment' => null,
             'companies' => $companyOptions,
             'selectedCompany' => $selectedCompany,
-            'headquarters' => $headquarters
-                ->map(fn (Establishment $unit) => [
-                    'id' => $unit->id,
-                    'company_id' => $unit->company_id,
-                    'name' => $unit->trade_name ?? $unit->name,
-                    'tax_document_label' => TaxDocument::cnpj($unit->tax_document)?->formatted(),
-                    'active' => $unit->active,
-                ])
-                ->values()
-                ->all(),
+            'headquarters' => $this->headquartersOptions($headquarters),
         ]);
     }
 
-    public function preview(
+    public function edit(
+        Request $request,
+        ShowEstablishmentQuery $showEstablishment,
+        ListHeadquartersQuery $listHeadquarters,
+        EffectivePermissions $permissions,
+        int $establishmentId,
+    ): JsonResponse|View {
+        $accountId = app(AccountContext::class)->requireId();
+        $establishment = $showEstablishment->execute($accountId, $establishmentId);
+        $node = $this->node($establishment);
+        abort_unless($request->user()->can('account.establishments.update', $node), 404);
+
+        $headquarters = $listHeadquarters->execute(
+            $accountId,
+            [$establishment->company_id],
+            $permissions->nodesFor($request->user(), 'account.establishments.view'),
+        );
+
+        return ApiPage::respond([
+            'canViewPhotos' => $request->user()->can('account.media.list', $node),
+            'canViewProfile' => $request->user()->can('account.institutional.view', $node),
+            'establishment' => [
+                ...$this->details($establishment),
+                'company' => $this->companyLabel($establishment->company),
+            ],
+            'companies' => [],
+            'selectedCompany' => null,
+            'headquarters' => $this->headquartersOptions($headquarters),
+        ]);
+    }
+
+    public function show(
         Request $request,
         ShowEstablishmentQuery $showEstablishment,
         int $establishmentId,
@@ -274,6 +276,24 @@ final class EstablishmentController
             'person_type' => $company->person_type,
             'document_label' => $company->taxDocument()?->formatted(),
         ];
+    }
+
+    /**
+     * @param  Collection<int, Establishment>  $headquarters
+     * @return array<int, array{id: int, company_id: int, name: string, tax_document_label: string|null, active: bool}>
+     */
+    private function headquartersOptions(Collection $headquarters): array
+    {
+        return $headquarters
+            ->map(fn (Establishment $unit) => [
+                'id' => $unit->id,
+                'company_id' => $unit->company_id,
+                'name' => $unit->trade_name ?? $unit->name,
+                'tax_document_label' => TaxDocument::cnpj($unit->tax_document)?->formatted(),
+                'active' => $unit->active,
+            ])
+            ->values()
+            ->all();
     }
 
     /** @return array<int, array<string,mixed>> */

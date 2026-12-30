@@ -32,6 +32,7 @@ final class ApiPage
 
         return response()->json([
             ...$data,
+            'page_route' => $request->route()?->getName(),
             'name' => config('app.name'),
             'auth' => [
                 'permissions' => $user === null ? [] : app(EffectivePermissions::class)->visibleSlugsFor($user),

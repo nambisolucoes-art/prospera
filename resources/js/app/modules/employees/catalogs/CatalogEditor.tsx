@@ -1,22 +1,26 @@
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import MainForm, { MainFormActions, MainFormFooter, MainFormSection } from '@/components/MainForm/MainForm';
 import { Field, Select } from '@/components/MainForm/FormFields';
 import Button from '@/components/Button/Button';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import FormField from '@/components/FormField/FormField';
 import RecordDialog from '@/app/shared/RecordDialog';
+import { RecordFormContext } from '@/components/PageTabs/RecordTabsContext';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import { article, type CatalogConfig, type CatalogRow, type CompanyOption } from './CompanyCatalog.types';
 
-export default function CatalogEditor({ config, row, creatable, onClose }: {
+export default function CatalogEditor({ config, row, creatable = [] }: {
   config: CatalogConfig;
   row: CatalogRow | null;
-  creatable: CompanyOption[];
-  onClose: () => void;
+  creatable?: CompanyOption[];
 }) {
   const { auth } = useApiPage<SessionProps>().props;
   const companiesId = useId();
+  const record = useContext(RecordFormContext);
+  if (!record) return null;
+
+  const onClose = record.cancel;
   const can = (action: string) => auth.permissions.includes(`account.${config.module}.${action}`);
   const readOnly = auth.inspection_mode === 'read-only';
   const active = config.masculine ? 'Ativo' : 'Ativa';

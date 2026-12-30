@@ -19,6 +19,9 @@ class PasswordConfirmationTest extends TestCase
         $response->assertOk();
 
         $response->assertViewIs('app');
+        $this->getJson(route('password.confirm'))->assertOk()
+            ->assertJsonPath('page_route', 'password.confirm')
+            ->assertJsonPath('forSecurity', false);
     }
 
     public function test_password_confirmation_requires_authentication()
@@ -33,9 +36,13 @@ class PasswordConfirmationTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->getJson(route('security.edit'))
             ->assertOk()->assertJsonPath('redirect', route('password.confirm'));
-        $this->getJson(route('password.confirm'))->assertOk()->assertJsonPath('forSecurity', true);
+        $this->getJson(route('password.confirm'))->assertOk()
+            ->assertJsonPath('page_route', 'password.confirm')
+            ->assertJsonPath('forSecurity', true);
         $this->postJson(route('password.confirm.store'), ['password' => 'password'])
             ->assertOk()->assertJsonPath('redirect', route('security.edit'));
-        $this->getJson(route('security.edit'))->assertOk()->assertJsonPath('passkeys', []);
+        $this->getJson(route('security.edit'))->assertOk()
+            ->assertJsonPath('page_route', 'security.edit')
+            ->assertJsonPath('passkeys', []);
     }
 }

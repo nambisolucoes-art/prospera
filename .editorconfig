@@ -11,6 +11,12 @@ trim_trailing_whitespace = true
 [*.md]
 trim_trailing_whitespace = false
 
+[*.php]
+indent_size = 4
+
+[*.{ts,tsx,js,jsx,mjs,cjs,css}]
+indent_size = 2
+
 [*.{yml,yaml}]
 indent_size = 2
 

@@ -36,7 +36,7 @@ final class TagController
         return ApiPage::respond($this->listing($request, $account, $query, $canList));
     }
 
-    public function preview(
+    public function show(
         Request $request,
         AccountContext $account,
         EffectivePermissions $permissions,
@@ -50,20 +50,35 @@ final class TagController
         return response()->json($query->execute($account->requireId(), $tagId));
     }
 
-    public function form(
+    public function create(
         Request $request,
         AccountContext $account,
         EffectivePermissions $permissions,
         ListTagsQuery $list,
-        ShowTagQuery $show,
-        ?int $tagId = null,
     ): JsonResponse|View {
         $canList = ! $permissions->nodesFor($request->user(), 'account.tags.list')->isEmpty();
 
         return ApiPage::respond([
             ...$this->listing($request, $account, $list, $canList),
             'formOpen' => true,
-            'tag' => $tagId === null ? null : $show->execute($account->requireId(), $tagId),
+            'tag' => null,
+        ]);
+    }
+
+    public function edit(
+        Request $request,
+        AccountContext $account,
+        EffectivePermissions $permissions,
+        ListTagsQuery $list,
+        ShowTagQuery $show,
+        int $tagId,
+    ): JsonResponse|View {
+        $canList = ! $permissions->nodesFor($request->user(), 'account.tags.list')->isEmpty();
+
+        return ApiPage::respond([
+            ...$this->listing($request, $account, $list, $canList),
+            'formOpen' => true,
+            'tag' => $show->execute($account->requireId(), $tagId),
         ]);
     }
 

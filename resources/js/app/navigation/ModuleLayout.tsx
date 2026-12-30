@@ -8,14 +8,42 @@ import type { PageBreadcrumbItem } from '@/components/PageBreadcrumb/PageBreadcr
 import PageHeader from '@/components/PageHeader/PageHeader';
 import type { SessionProps } from '@/types/Session.types';
 import type { SidebarEntry } from '@/components/SidebarPrimary/SidebarPrimary.types';
-import { accountBase, contextualUrl, readTabWorkspace, screenPath, workspaceModuleUrl, workspaceStorageKey } from '@/utils/organizationContext';
+import {
+  accountBase,
+  contextualUrl,
+  readTabWorkspace,
+  screenPath,
+  workspaceModuleUrl,
+  workspaceStorageKey,
+} from '@/utils/organizationContext';
 import { activeSection } from './activeSection';
 import { accountNavigation } from './accountNavigation';
 import './ModuleLayout.css';
 
-export default function ModuleLayout({ title, children, tenant = false, actions, userPage = false, breadcrumb, headerClassName, records, registration, recordDetails, onCloseRecord }: {
-  title: string; children: ReactNode; tenant?: boolean; actions?: ReactNode; userPage?: boolean; breadcrumb?: PageBreadcrumbItem[]; headerClassName?: string;
-  records?: boolean; registration?: RecordRegistration; recordDetails?: ReactNode; onCloseRecord?: () => void;
+export default function ModuleLayout({
+  title,
+  children,
+  tenant = false,
+  actions,
+  userPage = false,
+  breadcrumb,
+  headerClassName,
+  records,
+  registration,
+  recordDetails,
+  onCloseRecord,
+}: {
+  title: string;
+  children: ReactNode;
+  tenant?: boolean;
+  actions?: ReactNode;
+  userPage?: boolean;
+  breadcrumb?: PageBreadcrumbItem[];
+  headerClassName?: string;
+  records?: boolean;
+  registration?: RecordRegistration;
+  recordDetails?: ReactNode;
+  onCloseRecord?: () => void;
 }) {
   const embedded = useContext(RecordFormContext);
   const { props, url } = usePage<SessionProps>();
@@ -23,32 +51,55 @@ export default function ModuleLayout({ title, children, tenant = false, actions,
   const context = props.organization_context;
   // A conta vem da URL desta aba (E09); sem conta, o menu só oferece a escolha da conta e a ajuda.
   const inAccount = accountBase(url) !== null;
-  const tabCodes = context ? readTabWorkspace(workspaceStorageKey(context.account_id, props.auth.user?.id, props.auth.inspection_mode)) : [];
+  const tabCodes = context
+    ? readTabWorkspace(workspaceStorageKey(context.account_id, props.auth.user?.id, props.auth.inspection_mode))
+    : [];
   const navigation = resolveEntries(
-    accountNavigation(tenant, permissions, (module) => workspaceModuleUrl(context, url, tabCodes, module), inAccount),
+    accountNavigation(
+      tenant,
+      permissions,
+      (module) => workspaceModuleUrl(context, url, tabCodes, module),
+      inAccount,
+    ),
     url,
   );
-  const root = !tenant ? { label: 'Início', href: '/' } : inAccount ? { label: 'Início', href: contextualUrl('@', url) } : { label: 'Início', href: '/contas' };
+  const root = {
+    label: 'Início',
+    href: !tenant ? '/' : inAccount ? contextualUrl('@', url) : '/contas',
+  };
   const currentKey = activeSection(screenPath(new URL(url, window.location.origin).pathname), tenant, userPage);
   const path = (breadcrumb ?? (tenant && !userPage ? [] : [{ label: title }]))
     .map((item) => (item.href ? { ...item, href: contextualUrl(item.href, url) } : item));
-  if (embedded) return <section className="record-tabs__editor" aria-label={title}>
-    <RecordTabTitle>{title}</RecordTabTitle>
-    {actions && <div data-tour="page-actions">{actions}</div>}
-    {children}
-  </section>;
+  if (embedded) {
+    return (
+      <section className="record-tabs__editor" aria-label={title}>
+        <RecordTabTitle>{title}</RecordTabTitle>
+        {actions && <div data-tour="page-actions">{actions}</div>}
+        {children}
+      </section>
+    );
+  }
 
   return (
     <AppShell navigation={{ entries: navigation, currentKey }}>
       <Head title={title} />
-      {!records && <div className={headerClassName}>
-        <PageHeader title={title} breadcrumbItems={[root, ...path]} breadcrumbPosition="right" actions={actions} />
-      </div>}
-      <div className="saas-content">{records
-        ? <RecordTabs label={title} registration={registration} details={recordDetails} onCloseDetails={onCloseRecord}>
+      {!records && (
+        <div className={headerClassName}>
+          <PageHeader title={title} breadcrumbItems={[root, ...path]} breadcrumbPosition="right" actions={actions} />
+        </div>
+      )}
+      <div className="saas-content">
+        {records ? (
+          <RecordTabs
+            label={title}
+            registration={registration}
+            details={recordDetails}
+            onCloseDetails={onCloseRecord}
+          >
             {children}
           </RecordTabs>
-        : children}</div>
+        ) : children}
+      </div>
     </AppShell>
   );
 }

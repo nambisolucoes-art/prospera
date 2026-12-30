@@ -132,12 +132,20 @@ final class ItemCatalogTest extends TestCase
     public function test_catalog_is_unique_per_account_and_other_accounts_cannot_access_items(): void
     {
         $this->company($this->tenant, 'Brumado', '44555666');
-        $this->postJson($this->items, $this->payload(['code' => 'ABC']))->assertOk();
+        $this->postJson($this->items, $this->payload(['code' => 'ABC']))->assertOk()
+            ->assertJsonMissingPath('page_route');
         $item = Item::query()->sole();
         $this->postJson($this->items, $this->payload(['code' => 'ABC']))
             ->assertUnprocessable()->assertJsonValidationErrors('code');
 
+        $this->get($this->items)->assertOk()->assertViewIs('app');
+        $this->get($this->items.'/')->assertOk()->assertViewIs('app');
+        $this->get($this->items.'/cadastro')->assertNotFound();
+        $this->getJson($this->items.'/')->assertOk()
+            ->assertJsonPath('page_route', 'account.items.index')
+            ->assertJsonPath('items.total', 1);
         $this->getJson($this->items.'?search=ABC&sort=code-desc&per_page=10')->assertOk()
+            ->assertJsonPath('page_route', 'account.items.index')
             ->assertJsonPath('items.total', 1)
             ->assertJsonPath('items.per_page', 10)
             ->assertJsonPath('items.data.0.code', 'ABC')
@@ -149,6 +157,8 @@ final class ItemCatalogTest extends TestCase
         $foreign = $this->url($another);
         $this->actingAs($this->administrator($another));
         $this->getJson($foreign)->assertOk()->assertJsonPath('items.total', 0);
+        $this->getJson($foreign.'/cadastrar')->assertOk()->assertJsonPath('units', []);
+        $this->getJson($this->items.'/cadastrar')->assertNotFound();
         $this->getJson($foreign.'/'.$item->id.'/visualizar')->assertNotFound();
         $this->patchJson($foreign.'/'.$item->id.'/inativar')->assertNotFound();
         $this->getJson($this->items)->assertNotFound();
@@ -161,9 +171,13 @@ final class ItemCatalogTest extends TestCase
         $role = $this->role($this->tenant, 'Operador de catálogo', ['account.items.list', 'account.items.update']);
         $this->actingAs($this->operator($this->tenant, [[$role, AccessNode::tenant($this->tenant->id)]]));
 
-        $this->getJson($this->items)->assertOk()->assertJsonPath('items.total', 1);
+        $this->getJson($this->items)->assertOk()
+            ->assertJsonPath('items.total', 1)
+            ->assertJsonMissingPath('create_form');
+        $this->getJson($this->items.'/cadastrar')->assertForbidden();
         $this->getJson($this->items.'/'.$item->id.'/visualizar')->assertForbidden();
         $this->getJson($this->items.'/'.$item->id.'/editar')->assertOk()
+            ->assertJsonMissingPath('page_route')
             ->assertJsonPath('can_create_unit', false)
             ->assertJsonPath('can_create_financial_reference', false);
         $this->patchJson($this->items.'/'.$item->id, $this->payload(['description' => 'Descrição nova']))->assertOk();
@@ -198,16 +212,23 @@ final class ItemCatalogTest extends TestCase
 
         $this->postJson($this->items, $this->payload(['revenue' => true, 'revenue_plan_id' => $parent->id]))
             ->assertUnprocessable();
-        $this->getJson($this->items.'/cadastro')->assertOk()
+        $unit = ItemUnit::where('account_id', $this->tenant->id)->sole();
+
+        $this->getJson($this->items)->assertOk()->assertJsonMissingPath('create_form');
+        $this->getJson($this->items.'/cadastrar')->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonMissingPath('page_route')
+            ->assertJsonPath('units.0.value', $unit->code)
             ->assertJsonPath('can_create_unit', true)
             ->assertJsonPath('can_create_financial_reference', true)
-            ->assertJsonCount(1, 'references');
+            ->assertJsonCount(1, 'references')
+            ->assertJsonPath('references.0.id', $leaf->id);
         $this->postJson($this->items, $this->payload([
             'revenue' => true, 'expense' => true, 'revenue_plan_id' => $leaf->id, 'expense_plan_id' => $leaf->id,
         ]))->assertOk();
 
-        $unit = ItemUnit::where('account_id', $this->tenant->id)->sole();
         $this->patchJson($this->unitsUrl().'/'.$unit->id, ['name' => 'Peça', 'abbreviation' => 'PC'])->assertOk();
+        $this->getJson($this->items.'/cadastrar')->assertOk()->assertJsonPath('units.0.label', 'Peça');
         $this->getJson($this->items)->assertOk()->assertJsonPath('items.data.0.unit', 'PC');
         $this->deleteJson($this->unitsUrl().'/'.$unit->id)->assertUnprocessable();
         $this->deleteJson($base.'/'.$leaf->id)->assertUnprocessable();

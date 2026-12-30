@@ -18,6 +18,7 @@ use App\Domains\Access\Application\Queries\Roles\ListRoleAvailabilityOptionsQuer
 use App\Domains\Access\Application\Queries\Roles\ListRolesQuery;
 use App\Domains\Access\Application\Queries\Roles\ListUncoveredAssignmentsQuery;
 use App\Domains\Access\Application\Queries\Roles\PageRolesQuery;
+use App\Domains\Access\Domain\Models\Role;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,7 @@ use Illuminate\View\View;
 
 final class AccessController
 {
-    public function roles(
+    public function index(
         Request $request,
         PageRolesQuery $pageRoles,
         AssignmentOptionsQuery $options,
@@ -51,27 +52,28 @@ final class AccessController
         ]);
     }
 
-    public function roleForm(
+    public function create(
+        ListPermissionsQuery $listPermissions,
+        ListRoleAvailabilityOptionsQuery $listRoleAvailabilityOptions,
+    ): JsonResponse|View {
+        return $this->roleForm(null, $listPermissions, $listRoleAvailabilityOptions);
+    }
+
+    public function edit(
         ListRolesQuery $listRoles,
         ListPermissionsQuery $listPermissions,
         ListRoleAvailabilityOptionsQuery $listRoleAvailabilityOptions,
-        ?int $roleId = null,
+        int $roleId,
     ): JsonResponse|View {
         $accountId = app(AccountContext::class)->requireId();
+        $role = $listRoles->execute($accountId)
+            ->with(['permissions', 'availabilityNodes'])
+            ->findOrFail($roleId);
 
-        $role = $roleId
-            ? $listRoles->execute($accountId)->with(['permissions', 'availabilityNodes'])->findOrFail($roleId)
-            : null;
-
-        return ApiPage::respond([
-            'role' => $role,
-            'permissions' => $listPermissions->execute($accountId)->get(),
-            'modules' => config('permissions.modules'),
-            'organization' => $listRoleAvailabilityOptions->execute($accountId),
-        ]);
+        return $this->roleForm($role, $listPermissions, $listRoleAvailabilityOptions);
     }
 
-    public function rolePreview(
+    public function show(
         Request $request,
         ListRolesQuery $listRoles,
         AssignmentOptionsQuery $options,
@@ -126,7 +128,7 @@ final class AccessController
         return response()->json(['assignments' => $rows]);
     }
 
-    public function storeRole(Request $request, CreateRoleAction $action): RedirectResponse
+    public function store(Request $request, CreateRoleAction $action): RedirectResponse
     {
         $accountId = app(AccountContext::class)->requireId();
 
@@ -138,7 +140,7 @@ final class AccessController
         return $this->afterSave($request, null);
     }
 
-    public function updateRole(
+    public function update(
         Request $request,
         ListRolesQuery $listRoles,
         UpdateRoleAction $action,
@@ -179,5 +181,20 @@ final class AccessController
         }
 
         return array_values($ids);
+    }
+
+    private function roleForm(
+        ?Role $role,
+        ListPermissionsQuery $listPermissions,
+        ListRoleAvailabilityOptionsQuery $listRoleAvailabilityOptions,
+    ): JsonResponse|View {
+        $accountId = app(AccountContext::class)->requireId();
+
+        return ApiPage::respond([
+            'role' => $role,
+            'permissions' => $listPermissions->execute($accountId)->get(),
+            'modules' => config('permissions.modules'),
+            'organization' => $listRoleAvailabilityOptions->execute($accountId),
+        ]);
     }
 }

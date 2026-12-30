@@ -81,7 +81,7 @@ Route::middleware(['auth', 'verified', 'account'])
 
         Route::prefix('itens')->name('items.')->group(function () {
             Route::get('/', [ItemController::class, 'index'])->name('index');
-            Route::get('cadastro', [ItemController::class, 'create'])->name('create');
+            Route::get('cadastrar', [ItemController::class, 'create'])->name('create');
             Route::post('/', [ItemController::class, 'store'])->name('store');
             Route::get('{id}/visualizar', [ItemController::class, 'show'])->whereNumber('id')->name('view');
             Route::get('{id}/editar', [ItemController::class, 'edit'])->whereNumber('id')->name('edit');
@@ -184,15 +184,15 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::get('etiquetas', [$tags, 'index'])
                 ->name('tags.index');
 
-            Route::get('etiquetas/cadastrar', [$tags, 'form'])
+            Route::get('etiquetas/cadastrar', [$tags, 'create'])
                 ->name('tags.create')
                 ->middleware('can:account.tags.create');
 
-            Route::get('etiquetas/{tagId}/visualizar', [$tags, 'preview'])
+            Route::get('etiquetas/{tagId}/visualizar', [$tags, 'show'])
                 ->whereNumber('tagId')
                 ->name('tags.view');
 
-            Route::get('etiquetas/{tagId}/editar', [$tags, 'form'])
+            Route::get('etiquetas/{tagId}/editar', [$tags, 'edit'])
                 ->whereNumber('tagId')
                 ->name('tags.edit')
                 ->middleware('can:account.tags.update');
@@ -215,23 +215,23 @@ Route::middleware(['auth', 'verified', 'account'])
         Route::name('access.')->group(function () {
             $access = AccessController::class;
 
-            Route::get('cargos', [$access, 'roles'])
+            Route::get('cargos', [$access, 'index'])
                 ->name('roles.index');
 
-            Route::get('cargos/cadastrar', [$access, 'roleForm'])
+            Route::get('cargos/cadastrar', [$access, 'create'])
                 ->middleware('can:account.roles.create')
                 ->name('roles.create');
 
-            Route::get('cargos/{roleId}/editar', [$access, 'roleForm'])
+            Route::get('cargos/{roleId}/editar', [$access, 'edit'])
                 ->whereNumber('roleId')
                 ->middleware('can:account.roles.update')
                 ->name('roles.edit');
 
-            Route::get('cargos/{roleId}/visualizar', [$access, 'rolePreview'])
+            Route::get('cargos/{roleId}/visualizar', [$access, 'show'])
                 ->whereNumber('roleId')
                 ->name('roles.view');
 
-            Route::post('cargos', [$access, 'storeRole'])
+            Route::post('cargos', [$access, 'store'])
                 ->middleware('can:account.roles.create')
                 ->name('roles.store');
 
@@ -240,7 +240,7 @@ Route::middleware(['auth', 'verified', 'account'])
                 ->middleware('can:account.roles.update')
                 ->name('roles.availability-impact');
 
-            Route::patch('cargos/{roleId}', [$access, 'updateRole'])
+            Route::patch('cargos/{roleId}', [$access, 'update'])
                 ->whereNumber('roleId')
                 ->middleware('can:account.roles.update')
                 ->name('roles.update');
@@ -250,15 +250,15 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::get('empresas', [CompanyController::class, 'index'])
                 ->name('index');
 
-            Route::get('empresas/cadastrar', [CompanyController::class, 'form'])
+            Route::get('empresas/cadastrar', [CompanyController::class, 'create'])
                 ->name('create')
                 ->middleware('can:account.companies.create');
 
-            Route::get('empresas/{companyId}/editar', [CompanyController::class, 'form'])
+            Route::get('empresas/{companyId}/editar', [CompanyController::class, 'edit'])
                 ->whereNumber('companyId')
                 ->name('edit');
 
-            Route::get('empresas/{companyId}/visualizar', [CompanyController::class, 'preview'])
+            Route::get('empresas/{companyId}/visualizar', [CompanyController::class, 'show'])
                 ->whereNumber('companyId')
                 ->name('view');
 
@@ -275,14 +275,14 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::get('estabelecimentos', [EstablishmentController::class, 'index'])
                 ->name('index');
 
-            Route::get('estabelecimentos/cadastrar', [EstablishmentController::class, 'form'])
+            Route::get('estabelecimentos/cadastrar', [EstablishmentController::class, 'create'])
                 ->name('create');
 
-            Route::get('estabelecimentos/{establishmentId}/editar', [EstablishmentController::class, 'form'])
+            Route::get('estabelecimentos/{establishmentId}/editar', [EstablishmentController::class, 'edit'])
                 ->whereNumber('establishmentId')
                 ->name('edit');
 
-            Route::get('estabelecimentos/{establishmentId}/visualizar', [EstablishmentController::class, 'preview'])
+            Route::get('estabelecimentos/{establishmentId}/visualizar', [EstablishmentController::class, 'show'])
                 ->whereNumber('establishmentId')
                 ->name('view');
 
@@ -317,9 +317,16 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::get($segment, [$controller, 'index'])
                 ->name($name.'.index');
 
+            Route::get($segment.'/cadastrar', [$controller, 'create'])
+                ->name($name.'.create');
+
             Route::get($segment.'/{itemId}/visualizar', [$controller, 'show'])
                 ->whereNumber('itemId')
                 ->name($name.'.view');
+
+            Route::get($segment.'/{itemId}/editar', [$controller, 'edit'])
+                ->whereNumber('itemId')
+                ->name($name.'.edit');
 
             Route::post($segment, [$controller, 'store'])
                 ->name($name.'.store');

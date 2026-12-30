@@ -153,7 +153,7 @@ class CompanyCatalogTest extends TestCase
         $this->actingAs($small)->postJson($this->url($segment), ['name' => 'Fiscal'])->assertOk();
 
         $this->assertSame($company->id, $model::sole()->company_id);
-        $this->getJson($this->url($segment))->assertOk()->assertJsonCount(1, 'creatable');
+        $this->getJson($this->url($segment, '/cadastrar'))->assertOk()->assertJsonCount(1, 'creatable');
     }
 
     #[DataProvider('catalogs')]
@@ -253,7 +253,11 @@ class CompanyCatalogTest extends TestCase
         $this->getJson($this->url($segment))->assertOk()
             ->assertJsonPath($table.'.total', 2)
             ->assertJsonCount(2, 'companies')
-            ->assertJsonCount(2, 'creatable');
+            ->assertJsonMissingPath('creatable');
+        $this->getJson($this->url($segment, '/cadastrar'))->assertOk()->assertJsonCount(2, 'creatable');
+        $this->getJson($this->url($segment, '/'.$foreign->id.'/editar'))->assertOk()
+            ->assertJsonPath('row.name', 'Logística')
+            ->assertJsonPath('row.company_code', $this->express->code);
         $this->getJson($this->url($segment).'?company='.$this->express->code)->assertOk()
             ->assertJsonPath($table.'.total', 1)
             ->assertJsonPath($table.'.data.0.company_code', $this->express->code)
@@ -305,7 +309,9 @@ class CompanyCatalogTest extends TestCase
         $this->postJson($this->url($segment), $this->body('Novo', [$this->roupas]))->assertOk();
 
         $reader = $this->operatorOn($this->roupas, $module, ['list', 'view']);
-        $this->actingAs($reader)->getJson($this->url($segment))->assertOk()->assertJsonCount(0, 'creatable');
+        $this->actingAs($reader)->getJson($this->url($segment))->assertOk()->assertJsonMissingPath('creatable');
+        $this->getJson($this->url($segment, '/cadastrar'))->assertForbidden();
+        $this->getJson($this->url($segment, '/'.$item->id.'/editar'))->assertForbidden();
         $this->getJson($show)->assertOk()->assertJsonPath('name', 'Fiscal');
         $this->postJson($this->url($segment), $this->body('Outro', [$this->roupas]))->assertForbidden();
         $this->patchJson($this->url($segment, '/'.$item->id), ['name' => 'X'])->assertForbidden();
@@ -368,7 +374,7 @@ class CompanyCatalogTest extends TestCase
     ): void {
         // Cadastrar só na Roupas: a Express não aparece como opção e escolhê-la responde 404.
         $creator = $this->operatorOn($this->roupas, $module, ['list', 'create']);
-        $this->actingAs($creator)->getJson($this->url($segment))->assertOk()->assertJsonCount(1, 'creatable');
+        $this->actingAs($creator)->getJson($this->url($segment, '/cadastrar'))->assertOk()->assertJsonCount(1, 'creatable');
         $this->postJson($this->url($segment), $this->body('Fiscal', [$this->roupas, $this->express]))->assertNotFound();
         $this->assertSame(0, $model::count());
 
@@ -559,7 +565,7 @@ class CompanyCatalogTest extends TestCase
         $this->actingAs($this->owner);
         $this->express->forceFill(['active' => false])->saveQuietly();
 
-        $this->getJson($this->url($segment))->assertOk()->assertJsonCount(1, 'creatable');
+        $this->getJson($this->url($segment, '/cadastrar'))->assertOk()->assertJsonCount(1, 'creatable');
         $this->postJson($this->url($segment), $this->body('Fiscal', [$this->express]))->assertNotFound();
         $this->assertSame(0, $model::count());
     }

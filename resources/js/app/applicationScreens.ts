@@ -1,0 +1,75 @@
+export const screensByRoute: Readonly<Record<string, string>> = {
+  'accounts.select': 'access/account-select',
+  'invitations.show': 'access/invitation',
+  'platform.audit.index': 'modules/audit/audit',
+  'account.audit.index': 'modules/audit/audit',
+  'help.index': 'modules/help/help',
+  'help.show': 'modules/help/help',
+  'account.help.index': 'modules/help/help',
+  'account.help.show': 'modules/help/help',
+  'dashboard': 'platform/accounts/accounts',
+  'saas.accounts.index': 'platform/accounts/accounts',
+  'account.dashboard': 'modules/home/home',
+  'account.organization': 'modules/organization/organization',
+  'account.companies.index': 'modules/organization/companies/companies',
+  'account.companies.create': 'modules/organization/companies/company-form',
+  'account.companies.edit': 'modules/organization/companies/company-form',
+  'account.establishments.index': 'modules/organization/establishments/establishments',
+  'account.establishments.create': 'modules/organization/establishments/establishment-form',
+  'account.establishments.edit': 'modules/organization/establishments/establishment-form',
+  'account.establishment.home': 'modules/organization/establishments/establishment-home',
+  'account.items.index': 'modules/items/catalog/items',
+  'account.financial-registry.plan.index': 'modules/items/classifications/financial-registry',
+  'account.financial-registry.center.index': 'modules/items/classifications/financial-registry',
+  'account.item-units.index': 'modules/items/units/item-units',
+  'account.departments.index': 'modules/employees/catalogs/departments',
+  'account.job-titles.index': 'modules/employees/catalogs/job-titles',
+  'account.institutional.index': 'modules/institutional/institutional-profiles',
+  'account.company.institutional.show': 'modules/institutional/institutional-profile',
+  'account.establishment.institutional.show': 'modules/institutional/institutional-profile',
+  'account.media.owners': 'modules/media/media-owners',
+  'account.company.media.index': 'modules/media/media-library',
+  'account.establishment.media.index': 'modules/media/media-library',
+  'account.employees.index': 'modules/employees/employees',
+  'account.employees.create': 'modules/employees/employee-form',
+  'account.employees.edit': 'modules/employees/employee-form',
+  'account.establishment.customers.index': 'modules/customers-suppliers/commercial-relations',
+  'account.establishment.suppliers.index': 'modules/customers-suppliers/commercial-relations',
+  'account.establishment.customers.create': 'modules/customers-suppliers/commercial-registration',
+  'account.establishment.customers.edit': 'modules/customers-suppliers/commercial-registration',
+  'account.establishment.suppliers.create': 'modules/customers-suppliers/commercial-registration',
+  'account.establishment.suppliers.edit': 'modules/customers-suppliers/commercial-registration',
+  'saas.accounts.edit': 'platform/accounts/account-editor',
+  'account.edit': 'platform/accounts/account-editor',
+  'account.access.roles.index': 'modules/access/roles',
+  'account.access.roles.create': 'modules/access/role-form',
+  'account.access.roles.edit': 'modules/access/role-form',
+  'account.directory.tags.index': 'modules/tags/tags',
+  'account.directory.tags.create': 'modules/tags/tags',
+  'account.directory.tags.edit': 'modules/tags/tags',
+  'saas.users.index': 'modules/users/users',
+  'account.users.index': 'modules/users/users',
+  'account.users.create': 'modules/users/user-form',
+  'profile.edit': 'settings/profile',
+  'security.edit': 'settings/security',
+  'appearance.edit': 'settings/appearance',
+  'login': 'auth/login',
+  'password.request': 'auth/forgot-password',
+  'two-factor.login': 'auth/two-factor-challenge',
+  'password.reset': 'auth/reset-password',
+  'verification.notice': 'auth/verify-email',
+  'password.confirm': 'auth/confirm-password',
+  'saas.theme.preview': 'theme',
+};
+
+export function applicationScreenFor(route: unknown, forSecurity = false): string | null {
+  if (route === 'password.confirm' && forSecurity) {
+    return 'settings/confirm-security';
+  }
+
+  if (typeof route !== 'string' || !Object.prototype.hasOwnProperty.call(screensByRoute, route)) {
+    return null;
+  }
+
+  return screensByRoute[route];
+}

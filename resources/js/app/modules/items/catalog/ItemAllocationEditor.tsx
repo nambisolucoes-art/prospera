@@ -6,7 +6,14 @@ import NotificationToast from '@/components/NotificationToast/NotificationToast'
 import ItemFinancialReferenceDialog from '@/app/modules/items/classifications/ItemFinancialReferenceDialog';
 import type { Rate, Reference } from './ItemCatalog.types';
 
-export default function ItemAllocationEditor({ initial, centers, otherPoints, onSave, onClose, onReferenceCreated }: {
+export default function ItemAllocationEditor({
+  initial,
+  centers,
+  otherPoints,
+  onSave,
+  onClose,
+  onReferenceCreated,
+}: {
   initial?: Rate;
   centers: Reference[];
   otherPoints: number;
@@ -42,12 +49,17 @@ export default function ItemAllocationEditor({ initial, centers, otherPoints, on
   }
 
   if (creatingCenter && onReferenceCreated) {
-    return <ItemFinancialReferenceDialog kind="center" onClose={() => setCreatingCenter(false)}
-      onSave={(reference) => {
-        onReferenceCreated(reference);
-        setCenter(String(reference.id));
-        setCreatingCenter(false);
-      }} />;
+    return (
+      <ItemFinancialReferenceDialog
+        kind="center"
+        onClose={() => setCreatingCenter(false)}
+        onSave={(reference) => {
+          onReferenceCreated(reference);
+          setCenter(String(reference.id));
+          setCreatingCenter(false);
+        }}
+      />
+    );
   }
 
   return <Modal open bootstrap manageFocus title={initial ? 'Editar rateio' : 'Adicionar centro de custo'}

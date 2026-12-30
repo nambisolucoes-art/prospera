@@ -14,6 +14,6 @@ As duas telas são únicas para a conta: a lista traz as empresas que o acesso a
 
 ## Aba Cadastro
 
-O executor pertence à tela. **Cadastrar**, à direita de **Colunas**, abre a aba **Cadastro**. Os passos de campos aparecem quando o formulário já está aberto.
+O executor pertence à tela. **Cadastrar**, à direita de **Colunas**, abre a aba **Cadastro** e consulta as empresas disponíveis. Os passos de campos aparecem depois que o formulário carregar.
 
 Revisar alvos e ordem quando a posição de **Cadastrar**, dos filtros ou das ações mudar.

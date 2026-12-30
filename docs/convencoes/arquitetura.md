@@ -2,6 +2,14 @@
 
 Mapa curto do padrão que o Prospera segue em **todo** o backend. É o padrão adotado para todo o projeto, adaptado ao multi-tenant. O detalhe de cada camada, com exemplos, está em [Código do backend](codigo-backend.md); aqui está o que importa para decidir onde cada coisa vai e o que nunca fazer.
 
+## Pilares de arquitetura
+
+- **Escalabilidade.** Organize o sistema por domínio e mantenha explícitos os limites de conta, empresa e estabelecimento. Um novo módulo deve poder evoluir com as mesmas convenções.
+- **Facilidade de compreensão.** Use nomes que revelem a responsabilidade, caminhos previsíveis, indentação consistente e código que qualquer desenvolvedor consiga localizar e alterar com autonomia.
+- **Performance.** Evite trabalho repetido, respostas maiores que o necessário e carregamento desnecessário. Meça operações críticas com dados representativos.
+
+Quando os pilares entrarem em tensão, explicite o custo da decisão. Buscar opções ao abrir um cadastro poupa consultas na listagem e mantém as opções atuais, com uma requisição na abertura da ficha. Antecipar a busca depois da primeira listagem reduz a espera no clique quando os dados já chegaram, mas custa uma requisição para quem só consulta. A escala do catálogo e o custo de manter opções atualizadas orientam essa escolha. Veja também a [arquitetura do frontend](frontend.md) e as [convenções de performance](performance.md).
+
 ## Fluxo de uma operação
 
 ```text
@@ -32,6 +40,21 @@ Controller  →  Data (valida)  →  Action (orquestra)  →  DTO  →  Model (r
 7. **Escrita auditada**: Model `Auditable` com `AuditsChanges`, e `AuditLog::transaction()` quando há várias escritas. Sem mudança, sem evento.
 8. **Leitura com escopo no SQL** (conta, empresa, estabelecimento) antes de paginar, contar ou agregar. ID de outro escopo responde 404.
 9. **Sem compatibilidade com estrutura antiga:** ao substituir, remova a antiga na mesma tarefa.
+
+## Controllers de recurso
+
+| Método | Responsabilidade |
+| --- | --- |
+| `index` | Listar, buscar, filtrar, ordenar e paginar. As opções necessárias para filtrar pertencem à listagem. |
+| `create` | Autorizar o cadastro e preparar os dados para incluir um registro. |
+| `store` | Autorizar e gravar a inclusão. |
+| `show` | Consultar os dados do registro no escopo autorizado. |
+| `edit` | Autorizar a edição e preparar o registro e suas opções para o formulário. |
+| `update` | Autorizar e gravar a alteração. |
+
+O mapa de ações segue os resource controllers do Laravel. Declare os métodos e caminhos que cada recurso oferece. Rotas explícitas preservam os nomes, parâmetros e métodos já publicados, incluindo `PATCH` e os caminhos localizados `cadastrar`, `visualizar` e `editar`. Um formulário sem dados remotos pode ser montado no React. Um endpoint de formulário embutido pode entregar apenas JSON com cache privado desabilitado.
+
+Use `create` e `edit` separados mesmo quando os formulários compartilham uma Query de opções. Reavalie a permissão e o escopo a cada consulta. Listagens de Itens, Departamentos e Funções consultam opções de cadastro na abertura da ficha. Empresas, Estabelecimentos, Etiquetas e Cargos já usam endereços separados de cadastro e edição e mantêm seus formatos de resposta. Clientes, Fornecedores e Colaboradores já separam as ações de recurso. Unidades de medida, classificações financeiras e o cadastro de contas SaaS montam fichas com dados locais.
 
 ## Receita de um recurso novo
 

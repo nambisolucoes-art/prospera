@@ -16,6 +16,8 @@ use App\Domains\Items\Application\Queries\FindItemQuery;
 use App\Domains\Items\Application\Queries\ListItemFormOptionsQuery;
 use App\Domains\Items\Application\Queries\ListItemsQuery;
 use App\Domains\Items\Application\Queries\ShowItemSettingsQuery;
+use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,10 +55,11 @@ final readonly class ItemController
         ]);
     }
 
-    public function create(OrganizationContext $context): JsonResponse
+    public function create(Request $request, OrganizationContext $context): JsonResponse
     {
         $node = AccessNode::tenant($context->accountId());
         Gate::authorize('account.items.create', $node);
+        abort_if(AccountInspectionSession::current($request->session())?->mode === AccountInspectionMode::ReadOnly, 403);
 
         return $this->json([
             ...$this->formOptions->execute($node),

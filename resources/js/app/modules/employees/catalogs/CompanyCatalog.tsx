@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import MainTable, { type PageSummary } from '@/components/MainTable/MainTable';
 import MainTableSearch from '@/components/MainTable/MainTableSearch';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
@@ -11,6 +11,7 @@ import CatalogEditor from './CatalogEditor';
 import CatalogPreview from './CatalogPreview';
 import { article, type CatalogConfig, type CatalogRow, type CompanyOption } from './CompanyCatalog.types';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
+import RemoteRecordForm from '@/app/shared/RemoteRecordForm';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -19,12 +20,11 @@ const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyl
  * Lista e janela de cadastro de departamentos e funções das empresas que o acesso alcança (S03).
  * Cada tela de negócio declara a própria configuração; a composição é a de Etiquetas e Empresas.
  */
-export default function CompanyCatalog({ config, page, filters, companies, creatable }: {
+export default function CompanyCatalog({ config, page, filters, companies }: {
   config: CatalogConfig;
   page: PageSummary & { data: CatalogRow[] };
   filters: { search: string; status: string; company: string };
   companies: CompanyOption[];
-  creatable: CompanyOption[];
 }) {
   const { auth } = useApiPage<SessionProps>().props;
   const writable = auth.inspection_mode !== 'read-only';
@@ -36,6 +36,12 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
   const restoreFocus = () => requestAnimationFrame(() => trigger.current?.focus());
   const plural = config.title.toLowerCase();
   const the = article(config);
+  const CreateForm = useCallback(function CreateForm({ creatable }: { creatable: CompanyOption[] }) {
+    return <CatalogEditor config={config} row={null} creatable={creatable} />;
+  }, [config]);
+  const EditForm = useCallback(function EditForm({ row }: { row: CatalogRow }) {
+    return <CatalogEditor config={config} row={row} />;
+  }, [config]);
 
   return (
     <ModuleLayout
@@ -43,8 +49,12 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
       title={config.title}
       breadcrumb={[{ label: 'Institucional' }, { label: config.title }]}
       records recordDetails={record.details} onCloseRecord={record.close}
-      registration={writable && can('create') && creatable.length > 0 ? { render: (close) =>
-        <CatalogEditor config={config} row={null} creatable={creatable} onClose={close} />,
+      registration={writable && can('create') ? { render: (close) =>
+        <RemoteRecordForm
+          href={`@/${config.segment}/cadastrar`}
+          form={CreateForm}
+          onCancel={close}
+        />,
       } : undefined}
     >
       <div data-tour={`${config.tour}-list`}>
@@ -113,7 +123,11 @@ export default function CompanyCatalog({ config, page, filters, companies, creat
                       title="Editar cadastro"
                       aria-label={`Editar ${config.noun} ${row.name}`}
                       onClick={(event) => record.open(event.currentTarget, (close) =>
-                        <CatalogEditor config={config} row={row} creatable={creatable} onClose={close} />,
+                        <RemoteRecordForm
+                          href={`@/${config.segment}/${row.id}/editar`}
+                          form={EditForm}
+                          onCancel={close}
+                        />,
                       )}
                     />
                   )}

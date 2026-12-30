@@ -8,6 +8,7 @@ import {
 } from 'react';
 import ErrorScreen, { errorCodeFromStatus } from '@/components/ErrorScreen/ErrorScreen';
 import type { ErrorAction, ErrorCode, ErrorDescription } from '@/components/ErrorState/ErrorState.types';
+import { applicationScreenFor } from './applicationScreens';
 import FlashLayout from '@/app/FlashLayout';
 import SettingsLayout from '@/app/settings/SettingsLayout';
 import { ApiPageContext, type NavigationOptions } from '@/hooks/useApiPage';
@@ -18,77 +19,20 @@ import {
   markAppPageTransitionReady,
   startAppPageTransition,
 } from '@/utils/appPageTransition';
-import { accountBase, contextBase, contextualUrl, screenPath } from '@/utils/organizationContext';
+import { accountBase, contextBase, contextualUrl } from '@/utils/organizationContext';
 import {
   clearPageAssetRetry,
   isPageAssetError,
   reloadPageAssets,
 } from '@/utils/pageAssetRecovery';
 
-const screens = import.meta.glob<{ default: ComponentType }>([
+const screenLoaders = import.meta.glob<{ default: ComponentType }>([
   './auth/*.screen.tsx',
   './access/*.screen.tsx',
   './settings/*.screen.tsx',
   './platform/**/*.screen.tsx',
   './modules/**/*.screen.tsx',
 ]);
-
-// As telas da conta são identificadas sem o código da conta (E09): /contas/x/usuarios casa com /conta/usuarios.
-const routes: Array<[RegExp, string]> = [
-  [/^\/contas$/, 'access/account-select'],
-  [/^\/convites\/[A-Za-z0-9]{64}$/, 'access/invitation'],
-  [/^\/(?:saas|conta)\/auditoria$/, 'modules/audit/audit'],
-  [/^\/(?:conta\/)?ajuda(?:\/[a-z0-9-]+)?$/, 'modules/help/help'],
-  [/^\/dashboard$/, 'platform/accounts/accounts'],
-  [/^\/conta$/, 'modules/home/home'],
-  [/^\/conta\/configuracoes\/organizacao$/, 'modules/organization/organization'],
-  [/^\/conta\/empresas$/, 'modules/organization/companies/companies'],
-  [/^\/conta\/empresas\/(?:cadastrar|[0-9]+\/editar)$/, 'modules/organization/companies/company-form'],
-  [/^\/conta\/estabelecimentos$/, 'modules/organization/establishments/establishments'],
-  [/^\/conta\/itens$/, 'modules/items/catalog/items'],
-  [/^\/conta\/(?:plano-de-contas|centros-de-custo)$/, 'modules/items/classifications/financial-registry'],
-  [/^\/conta\/unidades-de-medida$/, 'modules/items/units/item-units'],
-  [/^\/conta\/departamentos$/, 'modules/employees/catalogs/departments'],
-  [/^\/conta\/funcoes$/, 'modules/employees/catalogs/job-titles'],
-  [/^\/conta\/institucional$/, 'modules/institutional/institutional-profiles'],
-  [/^\/conta\/midia$/, 'modules/media/media-owners'],
-  [/^\/conta\/(?:empresa|estabelecimento)\/[a-z0-9][a-z0-9-]{1,39}\/midia$/, 'modules/media/media-library'],
-  [/^\/conta\/(?:empresa|estabelecimento)\/[a-z0-9][a-z0-9-]{1,39}\/institucional$/, 'modules/institutional/institutional-profile'],
-  [/^\/conta\/colaboradores$/, 'modules/employees/employees'],
-  [/^\/conta\/colaboradores\/(?:cadastrar|\d+\/editar)$/, 'modules/employees/employee-form'],
-  [/^\/conta\/estabelecimento\/[a-z0-9][a-z0-9-]{1,39}$/, 'modules/organization/establishments/establishment-home'],
-  [/^\/conta\/estabelecimento\/[a-z0-9][a-z0-9-]{1,39}\/(?:clientes|fornecedores)$/, 'modules/customers-suppliers/commercial-relations'],
-  [/^\/conta\/estabelecimento\/[a-z0-9][a-z0-9-]{1,39}\/(?:clientes|fornecedores)\/(?:cadastrar|[a-z0-9][a-z0-9-]{1,39}\/\d+\/editar)$/, 'modules/customers-suppliers/commercial-registration'],
-  [/^\/conta\/estabelecimentos\/(?:cadastrar|[0-9]+\/editar)$/, 'modules/organization/establishments/establishment-form'],
-  [
-    /^\/(?:saas\/contas\/\d+\/editar|conta\/editar)$/,
-    'platform/accounts/account-editor',
-  ],
-  [/^\/conta\/cargos$/, 'modules/access/roles'],
-  [/^\/conta\/cargos\/(?:cadastrar|[0-9]+\/editar)$/, 'modules/access/role-form'],
-  [/^\/conta\/etiquetas$/, 'modules/tags/tags'],
-  [/^\/conta\/etiquetas\/(?:cadastrar|[0-9]+\/editar)$/, 'modules/tags/tags'],
-  [/^\/(?:saas|conta)\/usuarios$/, 'modules/users/users'],
-  [/^\/conta\/usuarios\/cadastrar$/, 'modules/users/user-form'],
-  [/^\/settings\/(profile|security|appearance)$/, 'settings/$1'],
-  [/^\/(login|forgot-password|two-factor-challenge)$/, 'auth/$1'],
-  [/^\/reset-password\/[^/]+$/, 'auth/reset-password'],
-  [/^\/email\/verify$/, 'auth/verify-email'],
-  [/^\/user\/confirm-password$/, 'auth/confirm-password'],
-  [/^\/[a-z0-9][a-z0-9_-]*\.html$/, 'theme'],
-];
-
-function componentFor(pathname: string, props: SessionProps) {
-  if (pathname === '/user/confirm-password' && props.forSecurity)
-    return 'settings/confirm-security';
-  // /conta só existe como forma interna do caminho; o endereço real sempre tem a conta.
-  if (/^\/conta(?:\/|$)/.test(pathname)) return null;
-  const path = screenPath(pathname);
-  for (const [pattern, component] of routes) {
-    if (pattern.test(path)) return path.replace(pattern, component);
-  }
-  return null;
-}
 
 type Page = {
   component: string;
@@ -97,7 +41,7 @@ type Page = {
   props: SessionProps;
   transitionId?: number;
 };
-type PageData = SessionProps & { redirect?: string };
+type PageData = SessionProps & { page_route?: string | null; redirect?: string };
 
 export default function ApiApplication(): JSX.Element {
   const [page, setPage] = useState<Page>();
@@ -196,16 +140,15 @@ export default function ApiApplication(): JSX.Element {
             target = new URL(props.redirect, location.origin);
             continue;
           }
-          const component = componentFor(target.pathname, props);
-          const resolve =
-            component && screens[`./${component}.screen.tsx`];
+          const component = applicationScreenFor(props.page_route, Boolean(props.forSecurity));
+          const loadScreen = component && screenLoaders[`./${component}.screen.tsx`];
           let Component: ComponentType | null;
           try {
             Component =
               component === 'theme'
                 ? (await import('@/reference/ThemePreview')).default
-                : resolve
-                  ? (await resolve()).default
+                : loadScreen
+                  ? (await loadScreen()).default
                   : null;
           } catch (failure) {
             if (pending.signal.aborted) return false;
@@ -225,6 +168,8 @@ export default function ApiApplication(): JSX.Element {
           if (pending.signal.aborted) return false;
 
           clearPageAssetRetry(target);
+          // Depois de resolver a página, use a URL canônica para os links e as ações da ficha.
+          target.pathname = target.pathname.replace(/\/+$/, '') || '/';
           const nextUrl = target.pathname + target.search + target.hash;
           if (target.href !== location.href) {
             if (options.replace) history.replaceState(null, '', nextUrl);
@@ -299,7 +244,7 @@ export default function ApiApplication(): JSX.Element {
   if (!page) return <p role="status">Carregando…</p>;
 
   const { Component, component, props, url } = page;
-  const base = contextBase(url);
+  const base = contextBase(url) ?? accountBase(url);
   const selection = base?.endsWith('/estabelecimento/todos')
     ? new URL(url, window.location.origin).searchParams.get('unidades')
     : null;

@@ -11,7 +11,17 @@ import type { Rate, Reference } from './ItemCatalog.types';
 const percentage = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 type Dialog = { mode: 'add' } | { mode: 'edit'; rate: Rate } | { mode: 'delete' };
 
-export default function ItemAllocationTable({ rates, centers, disabled, readOnly, label, name, errors, onChange, onReferenceCreated }: {
+export default function ItemAllocationTable({
+  rates,
+  centers,
+  disabled,
+  readOnly,
+  label,
+  name,
+  errors,
+  onChange,
+  onReferenceCreated,
+}: {
   rates: Rate[];
   centers: Reference[];
   disabled: boolean;
@@ -80,74 +90,74 @@ export default function ItemAllocationTable({ rates, centers, disabled, readOnly
     <FormTable tableRef={table} label={label} title="Centros de custo" striped={!disabled}
       columnCount={columnCount}
       actions={!readOnly && <>
-            <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar centro de custo"
-              aria-label="Adicionar centro de custo" aria-haspopup="dialog"
-              disabled={disabled || rates.length >= 100 || (!onReferenceCreated && rates.length >= centers.length)}
-              onClick={() => open({ mode: 'add' })} />
-            <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" aria-haspopup="dialog"
-              title="Excluir selecionados"
-              aria-label="Excluir centros de custo selecionados"
-              disabled={disabled || !canDelete} onClick={() => open({ mode: 'delete' })} />
+        <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar centro de custo"
+          aria-label="Adicionar centro de custo" aria-haspopup="dialog"
+          disabled={disabled || rates.length >= 100 || (!onReferenceCreated && rates.length >= centers.length)}
+          onClick={() => open({ mode: 'add' })} />
+        <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" aria-haspopup="dialog"
+          title="Excluir selecionados"
+          aria-label="Excluir centros de custo selecionados"
+          disabled={disabled || !canDelete} onClick={() => open({ mode: 'delete' })} />
       </>}
       header={<>
-          {!readOnly && <th scope="col" className="items-allocation__selection">
-            <ChoiceControl type="checkbox" tone="primary" id={id} single checked={allSelected}
-              aria-label="Selecionar os centros de custo desta página"
-              disabled={disabled || visibleIds.length === 0}
-              onChange={(checked) => setSelected((current) => checked
-                ? [...new Set([...current, ...visibleIds])] : current.filter((id) => !visibleIds.includes(id)))} />
-          </th>}
-          <th scope="col">Centro de custo</th>
-          <th scope="col" className="items-allocation__percent">Percentual</th>
-          {!readOnly && <th scope="col" className="items-allocation__edit">Ações</th>}
+        {!readOnly && <th scope="col" className="items-allocation__selection">
+          <ChoiceControl type="checkbox" tone="primary" id={id} single checked={allSelected}
+            aria-label="Selecionar os centros de custo desta página"
+            disabled={disabled || visibleIds.length === 0}
+            onChange={(checked) => setSelected((current) => checked
+              ? [...new Set([...current, ...visibleIds])] : current.filter((id) => !visibleIds.includes(id)))} />
+        </th>}
+        <th scope="col">Centro de custo</th>
+        <th scope="col" className="items-allocation__percent">Percentual</th>
+        {!readOnly && <th scope="col" className="items-allocation__edit">Ações</th>}
       </>}
       footer={
-          <MainTablePagination tour={false} total={rates.length} from={rates.length ? offset + 1 : null}
-            to={rates.length ? offset + visibleRates.length : null} currentPage={currentPage} lastPage={lastPage}
-            pageSize={pageSize} toPage={(number) => () => setPage(number)}
-            label={'Paginação de ' + label.toLowerCase()}
-            first={currentPage > 1 ? () => setPage(1) : undefined}
-            previous={currentPage > 1 ? () => setPage(currentPage - 1) : undefined}
-            next={currentPage < lastPage ? () => setPage(currentPage + 1) : undefined}
-            last={currentPage < lastPage ? () => setPage(lastPage) : undefined}
-            onPageSizeChange={(size) => {
-              setPageSize(Number(size));
-              setPage(1);
-            }} />
+        <MainTablePagination tour={false} total={rates.length} from={rates.length ? offset + 1 : null}
+          to={rates.length ? offset + visibleRates.length : null} currentPage={currentPage} lastPage={lastPage}
+          pageSize={pageSize} toPage={(number) => () => setPage(number)}
+          label={'Paginação de ' + label.toLowerCase()}
+          first={currentPage > 1 ? () => setPage(1) : undefined}
+          previous={currentPage > 1 ? () => setPage(currentPage - 1) : undefined}
+          next={currentPage < lastPage ? () => setPage(currentPage + 1) : undefined}
+          last={currentPage < lastPage ? () => setPage(lastPage) : undefined}
+          onPageSizeChange={(size) => {
+            setPageSize(Number(size));
+            setPage(1);
+          }} />
       }
     >
-        {visibleRates.map((rate, rowIndex) => {
-          const index = offset + rowIndex;
-          const center = names.get(rate.center_id) ?? 'Centro de custo inacessível';
-          return <tr key={rate.center_id}>
-            {!readOnly && <td>
-              <ChoiceControl type="checkbox" tone="primary" id={id + '-' + rate.center_id} single
-                aria-label={'Selecionar ' + center} checked={selected.includes(rate.center_id)}
-                onChange={(checked) => setSelected(checked
-                  ? [...selected, rate.center_id] : selected.filter((value) => value !== rate.center_id))} />
-            </td>}
-            <td>
-              {center}
-              {errors[name + '.' + index + '.center_id'] && <span role="alert" className="formField__error">
-                {errors[name + '.' + index + '.center_id']}
-              </span>}
-            </td>
-            <td>
-              {percentage.format(Number(rate.percent))}%
-              {errors[name + '.' + index + '.percent'] && <span role="alert" className="formField__error">
-                {errors[name + '.' + index + '.percent']}
-              </span>}
-            </td>
-            {!readOnly && <td className="items-allocation__edit">
-              <div className="business-list__actions">
-                <Button tone="primary" iconOnly leftIconClass="fa fa-pencil" title="Editar rateio"
-                  aria-label={'Editar rateio de ' + center} aria-haspopup="dialog"
-                  onClick={() => open({ mode: 'edit', rate })} />
-              </div>
-            </td>}
-          </tr>;
-        })}
-        {rates.length === 0 && <tr><td colSpan={columnCount}>Nenhum centro de custo informado.</td></tr>}
+      {visibleRates.map((rate, rowIndex) => {
+        const index = offset + rowIndex;
+        const center = names.get(rate.center_id) ?? 'Centro de custo inacessível';
+        return <tr key={rate.center_id}>
+          {!readOnly && <td>
+            <ChoiceControl type="checkbox" tone="primary" id={id + '-' + rate.center_id} single
+              aria-label={'Selecionar ' + center} checked={selected.includes(rate.center_id)}
+              onChange={(checked) => setSelected(checked
+                ? [...selected, rate.center_id] : selected.filter((value) => value !== rate.center_id))} />
+          </td>}
+          <td>
+            {center}
+            {errors[name + '.' + index + '.center_id'] && <span role="alert" className="formField__error">
+              {errors[name + '.' + index + '.center_id']}
+            </span>}
+          </td>
+          <td>
+            {percentage.format(Number(rate.percent))}%
+            {errors[name + '.' + index + '.percent'] && <span role="alert" className="formField__error">
+              {errors[name + '.' + index + '.percent']}
+            </span>}
+          </td>
+          {!readOnly && <td className="items-allocation__edit">
+            <div className="business-list__actions">
+              <Button tone="primary" iconOnly leftIconClass="fa fa-pencil" title="Editar rateio"
+                aria-label={'Editar rateio de ' + center} aria-haspopup="dialog"
+                onClick={() => open({ mode: 'edit', rate })} />
+            </div>
+          </td>}
+        </tr>;
+      })}
+      {rates.length === 0 && <tr><td colSpan={columnCount}>Nenhum centro de custo informado.</td></tr>}
     </FormTable>
 
     {rates.length > 0 && <p className="items-allocation__total" role="status">Total {percentage.format(points / 100)}%.

@@ -16,6 +16,8 @@ use App\Domains\Employees\Application\Queries\Departments\ShowDepartmentQuery;
 use App\Domains\Employees\Domain\Models\Department;
 use App\Domains\Organization\Application\Queries\Context\ListNavigableCompaniesQuery;
 use App\Domains\Organization\Domain\ValueObjects\NavigableCompany;
+use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -44,21 +46,30 @@ final class DepartmentController
 
         $list = $query->execute($accountId, $nodes, $filters, $account->path('departamentos'));
 
-        $creatable = $listNavigableCompanies->execute($accountId, $permissions->nodesFor($request->user(), 'account.departments.create'));
-
         return ApiPage::respond([
-            'departments' => $list->through(fn (Department $item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'active' => $item->active,
-                'company' => $item->company->trade_name ?: $item->company->name,
-                'company_code' => $item->company->code,
-                'updated_at' => $item->updated_at?->toIso8601String(),
-            ]),
+            'departments' => $list->through($this->summary(...)),
             'filters' => $filters->toArray(),
             'companies' => $this->options($listNavigableCompanies->execute($accountId, $nodes)),
-            'creatable' => $this->options($creatable),
         ]);
+    }
+
+    public function create(
+        Request $request,
+        AccountContext $account,
+        EffectivePermissions $permissions,
+        ListNavigableCompaniesQuery $listNavigableCompanies,
+    ): JsonResponse {
+        $nodes = $permissions->nodesFor($request->user(), 'account.departments.create');
+        abort_unless($nodes->reachesCompanies(), 403);
+        abort_if(AccountInspectionSession::current($request->session())?->mode === AccountInspectionMode::ReadOnly, 403);
+
+        $companies = $listNavigableCompanies->execute($account->requireId(), $nodes);
+        abort_if($companies === [], 403, 'Nenhuma empresa ativa está disponível para o cadastro.');
+
+        return response()->json(
+            ['creatable' => $this->options($companies)],
+            headers: ['Cache-Control' => 'private, no-store'],
+        );
     }
 
     public function show(
@@ -105,6 +116,23 @@ final class DepartmentController
         return redirect($account->path('departamentos'));
     }
 
+    public function edit(
+        Request $request,
+        AccountContext $account,
+        EffectivePermissions $permissions,
+        ShowDepartmentQuery $query,
+        int $itemId,
+    ): JsonResponse {
+        $nodes = $permissions->nodesFor($request->user(), 'account.departments.update');
+        abort_unless($nodes->reachesCompanies(), 403);
+        abort_if(AccountInspectionSession::current($request->session())?->mode === AccountInspectionMode::ReadOnly, 403);
+
+        $item = $query->execute($account->requireId(), $nodes, $itemId);
+        abort_if($item === null, 404);
+
+        return response()->json(['row' => $this->summary($item)], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
     public function update(
         Request $request,
         AccountContext $account,
@@ -125,6 +153,19 @@ final class DepartmentController
         ApiPage::toast('Departamento salvo.');
 
         return redirect($account->path('departamentos'));
+    }
+
+    /** @return array<string, mixed> */
+    private function summary(Department $item): array
+    {
+        return [
+            'id' => $item->id,
+            'name' => $item->name,
+            'active' => $item->active,
+            'company' => $item->company->trade_name ?: $item->company->name,
+            'company_code' => $item->company->code,
+            'updated_at' => $item->updated_at?->toIso8601String(),
+        ];
     }
 
     /**

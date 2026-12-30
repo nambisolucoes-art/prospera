@@ -75,5 +75,7 @@ Route::middleware(['auth', 'can:access-saas', 'verified'])->group(function () {
     });
 
     Route::redirect('saas/clientes/{client}', '/saas/contas/{client}');
-    Route::get('{page}', fn () => ApiPage::respond())->where('page', '[a-z0-9][a-z0-9_-]*\.html');
+    Route::get('{page}', fn () => ApiPage::respond())
+        ->where('page', '[a-z0-9][a-z0-9_-]*\.html')
+        ->name('saas.theme.preview');
 });

@@ -35,12 +35,20 @@ class AuthenticationTest extends TestCase
     public function test_login_api_returns_validation_and_a_destination_for_the_authenticated_session(): void
     {
         $user = User::factory()->create(['is_saas_admin' => true]);
-        $this->getJson(route('login'))->assertOk()->assertJsonPath('auth.user', null);
+        $this->getJson(route('login'))->assertOk()
+            ->assertJsonPath('page_route', 'login')
+            ->assertJsonPath('auth.user', null);
         $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password'])
             ->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-            ->assertOk()->assertJsonPath('redirect', route('dashboard'));
-        $this->getJson(route('dashboard'))->assertOk()->assertJsonPath('auth.user.id', $user->id);
+            ->assertOk()
+            ->assertJsonPath('redirect', route('dashboard'))
+            ->assertJsonMissingPath('page_route');
+        $this->getJson(route('dashboard'))->assertOk()
+            ->assertJsonPath('page_route', 'dashboard')
+            ->assertJsonPath('auth.user.id', $user->id);
+        $this->getJson(route('saas.accounts.index'))->assertOk()->assertJsonPath('page_route', 'saas.accounts.index');
+        $this->getJson('/buttons.html')->assertOk()->assertJsonPath('page_route', 'saas.theme.preview');
         $this->postJson(route('logout'))->assertOk()->assertJsonPath('redirect', route('login'));
         $this->getJson(route('dashboard'))->assertUnauthorized();
     }

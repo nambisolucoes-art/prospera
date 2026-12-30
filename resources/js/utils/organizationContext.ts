@@ -17,7 +17,7 @@ export function contextBase(url: string): string | null {
   return contextPattern.exec(pathname)?.[0] ?? null;
 }
 
-/** Caminho da tela sem a conta, para identificar o módulo: /contas/x/usuarios vira /conta/usuarios. */
+/** Caminho sem o código da conta, usado pelo menu e pela ajuda contextual. */
 export function screenPath(pathname: string): string {
   return pathname.replace(accountPattern, '/conta');
 }

@@ -127,7 +127,6 @@ test('a sidebar acompanha Itens no catálogo da conta e clientes e fornecedores 
   const sections = {
     '/contas/primeira': 'home',
     '/contas/primeira/itens': 'items',
-    '/contas/primeira/itens/cadastro': 'items',
     '/contas/primeira/plano-de-contas': 'chart-of-accounts',
     '/contas/primeira/centros-de-custo': 'cost-centers',
     '/contas/primeira/unidades-de-medida': 'item-units',

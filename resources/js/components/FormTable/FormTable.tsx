@@ -4,7 +4,15 @@ import './FormTable.css';
 
 // Tabela compacta para editar ou consultar linhas dentro de uma ficha.
 export default function FormTable({
-  label, title, actions, header, children, footer, columnCount, striped = false, tableRef,
+  label,
+  title,
+  actions,
+  header,
+  children,
+  footer,
+  columnCount,
+  striped = false,
+  tableRef,
 }: {
   label: string;
   title: string;
@@ -24,9 +32,17 @@ export default function FormTable({
           <span>{title}</span>
         </div>
       </caption>
-      <thead><tr>{header}</tr></thead>
+      <thead>
+        <tr>{header}</tr>
+      </thead>
       <tbody>{children}</tbody>
-      {footer && <tfoot><tr><td colSpan={columnCount}>{footer}</td></tr></tfoot>}
+      {footer && (
+        <tfoot>
+          <tr>
+            <td colSpan={columnCount}>{footer}</td>
+          </tr>
+        </tfoot>
+      )}
     </Table>
   );
 }

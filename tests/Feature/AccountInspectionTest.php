@@ -63,6 +63,9 @@ class AccountInspectionTest extends TestCase
             ->assertJsonPath('auth.user.id', $owner->id)
             ->assertJsonPath('account.name', 'Conta ativa');
         $this->getJson(route('two-factor.secret-key'))->assertForbidden();
+        foreach (['itens', 'departamentos', 'funcoes'] as $catalog) {
+            $this->getJson('/contas/'.$account->code.'/'.$catalog.'/cadastrar')->assertForbidden();
+        }
         $this->patch(route('account.update', ['conta' => $account->code]), ['name' => 'Conta renomeada'])->assertForbidden();
         $this->assertDatabaseMissing('clients', ['name' => 'Conta renomeada']);
         $this->get(route('saas.users.index'))->assertForbidden();

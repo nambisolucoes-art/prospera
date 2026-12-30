@@ -45,21 +45,28 @@ final class CompanyController
         ]);
     }
 
-    public function form(Request $request, ShowCompanyQuery $showCompany, ?int $companyId = null): JsonResponse|View
+    public function create(): JsonResponse|View
+    {
+        return ApiPage::respond([
+            'canViewPhotos' => false,
+            'canViewProfile' => false,
+            'company' => null,
+            'taxRegimes' => Company::TAX_REGIMES,
+        ]);
+    }
+
+    public function edit(Request $request, ShowCompanyQuery $showCompany, int $companyId): JsonResponse|View
     {
         $accountId = app(AccountContext::class)->requireId();
-        $company = $companyId === null ? null : $showCompany->execute($accountId, $companyId);
+        $company = $showCompany->execute($accountId, $companyId);
+        $node = AccessNode::company($accountId, $company->id);
 
-        if ($company !== null) {
-            abort_unless($request->user()->can('account.companies.update', AccessNode::company($accountId, $company->id)), 404);
-        }
+        abort_unless($request->user()->can('account.companies.update', $node), 404);
 
         return ApiPage::respond([
-            'canViewPhotos' => $company !== null
-                && $request->user()->can('account.media.list', AccessNode::company($accountId, $company->id)),
-            'canViewProfile' => $company !== null
-                && $request->user()->can('account.institutional.view', AccessNode::company($accountId, $company->id)),
-            'company' => $company === null ? null : [
+            'canViewPhotos' => $request->user()->can('account.media.list', $node),
+            'canViewProfile' => $request->user()->can('account.institutional.view', $node),
+            'company' => [
                 ...$this->summary($company),
                 'tax_regime' => $company->tax_regime,
                 'main_cnae' => $company->main_cnae,
@@ -68,7 +75,7 @@ final class CompanyController
         ]);
     }
 
-    public function preview(Request $request, ShowCompanyQuery $showCompany, int $companyId): JsonResponse
+    public function show(Request $request, ShowCompanyQuery $showCompany, int $companyId): JsonResponse
     {
         $accountId = app(AccountContext::class)->requireId();
         abort_if(app(EffectivePermissions::class)->nodesFor($request->user(), 'account.companies.view')->isEmpty(), 403);

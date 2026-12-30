@@ -9,7 +9,14 @@ import type { ContextKind, Rate, Reference } from './ItemCatalog.types';
 const sectionTitles = { revenue: 'Receita', expense: 'Despesa' };
 
 export default function ItemFinancialFields({
-  kind, checked, plan: initialPlan, allocation, references, onReferenceCreated, readOnly, errors,
+  kind,
+  checked,
+  plan: initialPlan,
+  allocation,
+  references,
+  onReferenceCreated,
+  readOnly,
+  errors,
 }: {
   kind: ContextKind;
   checked: boolean;
@@ -26,7 +33,8 @@ export default function ItemFinancialFields({
   const [creatingPlan, setCreatingPlan] = useState(false);
   const planTrigger = useRef<HTMLElement>(null);
   const [rates, setRates] = useState<Rate[]>(() => (allocation ?? []).map((row) => ({
-    center_id: String(row.center_id), percent: row.percent,
+    center_id: String(row.center_id),
+    percent: row.percent,
   })));
   const disabled = readOnly || !enabled;
   const visibleRates = enabled ? rates : [];
@@ -71,8 +79,18 @@ export default function ItemFinancialFields({
         </div>)}
       </fieldset>
       <fieldset className="items-financial__fields" disabled={!enabled}>
-        <ItemAllocationTable key={String(enabled)} rates={visibleRates} centers={centers} label={'Rateio de ' + title.toLowerCase()}
-          name={name} onReferenceCreated={onReferenceCreated} disabled={!enabled} readOnly={readOnly} errors={enabled ? errors : {}} onChange={setRates} />
+        <ItemAllocationTable
+          key={String(enabled)}
+          rates={visibleRates}
+          centers={centers}
+          label={'Rateio de ' + title.toLowerCase()}
+          name={name}
+          onReferenceCreated={onReferenceCreated}
+          disabled={!enabled}
+          readOnly={readOnly}
+          errors={enabled ? errors : {}}
+          onChange={setRates}
+        />
       </fieldset>
       {creatingPlan && onReferenceCreated && <ItemFinancialReferenceDialog kind="plan" onClose={closePlan}
         onSave={(reference) => {
