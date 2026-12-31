@@ -3,6 +3,7 @@
 use App\Domains\Access\UI\Controllers\AccessController;
 use App\Domains\Access\UI\Controllers\AccountInvitationController;
 use App\Domains\Access\UI\Controllers\AccountSelectionController;
+use App\Domains\Accounting\UI\Controllers\AccountingRequirementsController;
 use App\Domains\Audit\UI\Controllers\AuditController;
 use App\Domains\Employees\UI\Controllers\DepartmentController;
 use App\Domains\Employees\UI\Controllers\EmployeeAssignmentController;
@@ -100,6 +101,11 @@ Route::middleware(['auth', 'verified', 'account'])
 
         Route::get('configuracoes/organizacao', OrganizationController::class)
             ->name('organization');
+
+        Route::get('configuracoes/contabil', [AccountingRequirementsController::class, 'show'])
+            ->name('accounting.show');
+        Route::patch('configuracoes/contabil/{module}', [AccountingRequirementsController::class, 'update'])
+            ->name('accounting.update');
 
         Route::get('editar', [ClientController::class, 'editTenant'])
             ->name('edit')

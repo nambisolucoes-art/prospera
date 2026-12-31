@@ -198,17 +198,6 @@ export default function Modal({ open, title, children, footer, size = 'default',
   const requestClose = () => playClose(true);
 
   useEffect(() => {
-    if (!isMounted) return undefined;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isMounted]);
-
-  useEffect(() => {
     if (!isMounted || isClosing) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent): void => {

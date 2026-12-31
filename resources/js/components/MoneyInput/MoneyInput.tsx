@@ -21,6 +21,12 @@ function displayAmount(whole: string, fraction: string | undefined, decimal: str
   return fraction === undefined ? grouped : grouped + decimal + fraction;
 }
 
+function displaySettledAmount(whole: string, fraction: string | undefined, decimal: string, group: string) {
+  const cents = (fraction ?? '').padEnd(2, '0');
+  if ((!whole || whole === '0') && cents === '00') return '';
+  return displayAmount(whole, cents === '00' ? undefined : cents, decimal, group);
+}
+
 export default function MoneyInput({
   name, defaultValue, currency = 'BRL', disabled, ...props
 }: Omit<TextInputProps, 'value' | 'onChange' | 'type' | 'defaultValue'> & {
@@ -32,7 +38,7 @@ export default function MoneyInput({
   const caret = useRef<number | null>(null);
   const [text, setText] = useState(() => {
     const { whole, fraction } = splitAmount(String(defaultValue ?? ''), '.');
-    return displayAmount(whole, whole ? (fraction ?? '').padEnd(2, '0') : undefined, decimal, group);
+    return displaySettledAmount(whole, fraction, decimal, group);
   });
   const { whole, fraction } = splitAmount(text, decimal);
   const amount = (whole || '0') + '.' + (fraction ?? '').padEnd(2, '0');
@@ -46,23 +52,19 @@ export default function MoneyInput({
   return <>
     <InputGroup leadingText={symbol}>
       <TextInput {...props} ref={input} disabled={disabled} inputMode="decimal" value={text}
-        onFocus={(event) => {
-          if (props.readOnly) return;
-          if (amount === '0.00') {
-            setText('');
-          } else {
-            event.currentTarget.select();
-          }
-        }}
         onChange={(event) => {
           const field = event.currentTarget;
           const next = splitAmount(field.value, decimal);
           if (next.whole.length > 12) return;
           const formatted = displayAmount(next.whole, next.fraction, decimal, group);
-          const tail = field.value.slice(field.selectionStart ?? field.value.length).replace(/\D/g, '').length;
+          const selection = field.selectionStart ?? field.value.length;
+          const tail = field.value.slice(selection).replace(/\D/g, '').length;
           let position = formatted.length;
           for (let remaining = tail; remaining > 0 && position > 0; position--) {
             if (/\d/.test(formatted[position - 1])) remaining--;
+          }
+          if (selection <= field.value.indexOf(decimal)) {
+            position = Math.min(position, formatted.indexOf(decimal));
           }
           if (formatted !== text) caret.current = position;
           setText(formatted);
@@ -77,7 +79,7 @@ export default function MoneyInput({
           if (whole.length <= 12) setText(displayAmount(whole, fraction, decimal, group));
         }}
         onBlur={() => {
-          setText(displayAmount(whole, (fraction ?? '').padEnd(2, '0'), decimal, group));
+          setText(displaySettledAmount(whole, fraction, decimal, group));
         }} />
     </InputGroup>
     {name && <input type="hidden" name={name} value={amount} disabled={disabled} />}

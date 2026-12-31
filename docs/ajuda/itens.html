@@ -6,18 +6,22 @@ palavras-chave: item, produto, serviço, catálogo, código, unidade de medida, 
 -->
 <p><span class="dropcap text-primary">A</span>bra <strong>Cadastros</strong>, depois <strong>Itens</strong>, para consultar o catálogo da conta. Busque por descrição ou código e filtre por situação ou utilização. Seu cargo na conta determina quais ações aparecem.</p>
 
+<h2 id="visualizar">Visualizar um item</h2>
+<p>Use o ícone de informação na coluna <strong>Ações</strong> para abrir os dados do item em uma janela sobre a listagem. Confira a unidade, os valores, a situação e as configurações de receita e despesa.</p>
+
 <h2 id="cadastro">Cadastrar ou editar um item</h2>
 <ol>
-  <li>Para um novo item, abra a aba <strong>Cadastro</strong> ou clique em <strong>Cadastrar</strong>. A ficha carrega as opções atuais da conta na mesma página. Para editar, use o lápis na listagem ou <strong>Editar</strong> no rodapé da visualização.</li>
-  <li>Em <strong>Dados gerais</strong>, preencha a descrição e selecione uma das <a href="/ajuda/unidades-de-medida">unidades de medida</a> da conta. Se a unidade ainda não existir e você tiver permissão, escolha <strong>Cadastrar unidade de medida</strong> no seletor. Preencha descrição e abreviatura e salve. A unidade é gravada na conta e selecionada na ficha.</li>
-  <li>Informe o código interno, o preço de venda e o custo de referência. Os campos monetários usam reais e duas casas decimais. Quando preenchido, o código deve ser único na conta.</li>
+  <li>Para um novo item, abra a aba <strong>Cadastro</strong> ou clique em <strong>Cadastrar</strong>. Você já pode começar pela descrição enquanto a ficha busca as unidades de medida, os planos de contas e os centros de custo da conta. Se a consulta falhar, clique em <strong>Tentar novamente</strong>. A ficha mantém o que você já preencheu. Para editar, use o lápis na listagem.</li>
+  <li>Em <strong>Dados gerais</strong>, preencha a descrição e selecione uma das <a href="/ajuda/unidades-de-medida">unidades de medida</a> da conta. O seletor começa em <strong>Selecione</strong> no cadastro de um novo item. Se você abrir o menu durante a consulta, as opções aparecem assim que a busca termina. Se a unidade ainda não existir e você tiver permissão, escolha <strong>Cadastrar unidade de medida</strong> no seletor. Preencha descrição e abreviatura e salve. A unidade é gravada na conta e selecionada na ficha.</li>
+  <li>Informe o código interno, o preço de venda e o custo de referência. Os valores usam reais e aceitam até duas casas decimais. Campos monetários em branco são gravados como zero. Quando preenchido, o código deve ser único na conta.</li>
   <li>Selecione <strong>Salvar</strong>. A listagem atualiza com os filtros, a ordenação e a página anteriores. <strong>Cancelar</strong> volta aos resultados que já estavam abertos.</li>
 </ol>
 
 <h2 id="financeiro">Configurar receita e despesa</h2>
+<p>Você pode salvar um item com descrição e unidade de medida e definir a utilização posteriormente. Os asteriscos dos campos contábeis aparecem ao marcar <strong>Item de receita</strong> ou <strong>Item de despesa</strong>, conforme <strong>Configurações > Contábil</strong>. Ao salvar, a ficha mostra de uma vez os campos obrigatórios que faltam nos dados gerais e nas seções marcadas.</p>
 <p>Marque <strong>Item de receita</strong>, <strong>Item de despesa</strong> ou ambos. Cada seleção habilita o plano de contas e a tabela de rateio da seção correspondente. Com permissão de cadastro, use a ação no seletor para criar um plano ou centro de custo analítico e selecioná-lo na própria ficha. As opções disponíveis são os registros analíticos de <a href="/ajuda/classificacoes-financeiras">Plano de contas e Centros de custo</a>.</p>
 <p>A tabela começa vazia. Use <strong>Adicionar</strong> no cabeçalho da tabela e preencha <strong>Centro de custo</strong> e <strong>Percentual (%)</strong> na janela. <strong>Salvar</strong> na janela insere a linha na tabela. Para corrigir uma linha, use a ação de edição. Para remover várias, selecione as linhas, use a borracha no cabeçalho e confirme. O rodapé da tabela mostra atalhos para as páginas próximas e permite mudar a quantidade de linhas. A caixa do cabeçalho seleciona a página atual, e as seleções são mantidas ao mudar de página.</p>
 <p>As mudanças na tabela são gravadas ao selecionar <strong>Salvar</strong> no item. <mark>Cada rateio preenchido deve somar 100%.</mark> Se uma linha fizer a soma ultrapassar 100%, o modal mantém os dados e mostra um aviso. Ajuste o percentual ou edite os rateios existentes antes de tentar novamente. Use cada centro uma vez por seção. Desmarcar uma utilização limpa imediatamente o plano e o rateio daquela seção.</p>
 
 <h2 id="situacao">Inativar ou reativar um item</h2>
-<p>Marque <strong>Inativo</strong> abaixo de <strong>Custo de referência</strong> e salve. Para reativar, desmarque e salve. Você também pode usar a ação de situação na listagem, se tiver a permissão correspondente.</p>
+<p>Marque <strong>Inativo</strong> abaixo de <strong>Custo de referência</strong> e salve. Para reativar, desmarque e salve. Com a permissão correspondente, use também o ícone vermelho de bloqueio para inativar ou o ícone verde de confirmação para ativar na coluna <strong>Ações</strong>.</p>

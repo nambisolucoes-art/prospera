@@ -39,11 +39,15 @@
   border-radius: 0 1px 1px 0;
 }
 
-.yesNoControl label:hover input:not(:checked) + span {
+.yesNoControl label:has(input:disabled) {
+  cursor: default;
+}
+
+.yesNoControl label:hover input:enabled:not(:checked) + span {
   background: #f9f9f9;
 }
 
-.yesNoControl label:active > span:first-of-type,
+.yesNoControl label:active input:enabled + span,
 .yesNoControl input:checked + span {
   box-shadow: inset 0 3px 5px rgb(0 0 0 / 13%);
 }

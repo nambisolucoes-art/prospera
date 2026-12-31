@@ -5,10 +5,11 @@ import { ApiPageContext, useApiPage } from '@/hooks/useApiPage';
 import { apiRequest } from '@/utils/apiRequest';
 import { contextualUrl } from '@/utils/organizationContext';
 
-export default function RemoteRecordForm<Props extends object>({ href, form: Form, onCancel }: {
+export default function RemoteRecordForm<Props extends object>({ href, form: Form, onCancel, initialData }: {
   href: string;
   form: ComponentType<Props>;
   onCancel: () => void;
+  initialData?: (loading: boolean) => NoInfer<Props>;
 }) {
   const page = useApiPage();
   const record = useContext(RecordFormContext);
@@ -41,16 +42,25 @@ export default function RemoteRecordForm<Props extends object>({ href, form: For
     setResult({ data });
   }
 
-  if (result && 'data' in result) return <ApiPageContext.Provider value={{ ...page, url: endpoint }}>
+  const error = result && 'error' in result ? result.error : undefined;
+  const data = result && 'data' in result ? result.data : initialData?.(!result);
+  const feedback = error ? <>
+    <p role="alert" className="formField__error">{error}</p>
+    <Button tone="primary" onClick={() => {
+      setResult(undefined);
+      setAttempt((current) => current + 1);
+    }}>Tentar novamente</Button>
+  </> : !result && !initialData && <p role="status">Carregando cadastro…</p>;
+
+  if (data) return <ApiPageContext.Provider value={{ ...page, url: endpoint }}>
     <RecordFormContext.Provider value={record ? { ...record, refresh } : null}>
-      <Form {...result.data} />
+      {feedback}
+      <Form {...data} />
     </RecordFormContext.Provider>
   </ApiPageContext.Provider>;
 
   return <>
-    {result ? <p role="alert" className="formField__error">{result.error}</p>
-      : <p role="status">Carregando cadastro…</p>}
-    {result && <Button tone="primary" onClick={() => setAttempt(attempt + 1)}>Tentar novamente</Button>}
+    {feedback}
     <Button tone="white" onClick={onCancel}>Cancelar</Button>
   </>;
 }

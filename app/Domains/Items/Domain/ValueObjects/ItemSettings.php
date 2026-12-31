@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Items\Domain\ValueObjects;
 
+use App\Domains\Accounting\Domain\ValueObjects\AccountingRequirements;
+use App\Domains\Items\Domain\Exceptions\ItemAccountingRequirementsNotMet;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ItemSettings
@@ -43,6 +45,50 @@ final readonly class ItemSettings
             revenueRates: $input['revenue_allocation'] ?? [],
             expenseRates: $input['expense_allocation'] ?? [],
         );
+    }
+
+    public function validateAccountingRequirements(AccountingRequirements $requirements): void
+    {
+        $errors = self::accountingRequirementErrors([
+            'revenue' => $this->revenue,
+            'revenue_plan_id' => $this->revenuePlan,
+            'revenue_allocation' => $this->revenueRates,
+            'expense' => $this->expense,
+            'expense_plan_id' => $this->expensePlan,
+            'expense_allocation' => $this->expenseRates,
+        ], $requirements);
+
+        if ($errors !== []) {
+            throw ItemAccountingRequirementsNotMet::withMessages($errors);
+        }
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     * @return array<string,string>
+     */
+    public static function accountingRequirementErrors(array $input, AccountingRequirements $requirements): array
+    {
+        if (! $requirements->planRequired && ! $requirements->costCenterRequired) {
+            return [];
+        }
+
+        $errors = [];
+        foreach (['revenue' => 'receita', 'expense' => 'despesa'] as $kind => $label) {
+            if (! in_array($input[$kind] ?? null, [true, 1, '1'], true)) {
+                continue;
+            }
+            $plan = $input[$kind.'_plan_id'] ?? '';
+            $rates = $input[$kind.'_allocation'] ?? [];
+            if ($requirements->planRequired && $plan === '') {
+                $errors[$kind.'_plan_id'] = 'Selecione o plano de contas de '.$label.'.';
+            }
+            if ($requirements->costCenterRequired && $rates === []) {
+                $errors[$kind.'_allocation'] = 'Informe o rateio por centro de custo de '.$label.'.';
+            }
+        }
+
+        return $errors;
     }
 
     /** @return array<int,int> */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import MainTable from '@/components/MainTable/MainTable';
 import MainTableSearch from '@/components/MainTable/MainTableSearch';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
@@ -11,8 +11,9 @@ import { apiRequest } from '@/utils/apiRequest';
 import RemoteRecordForm from '@/app/shared/RemoteRecordForm';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
 import ItemEditor from './ItemEditor';
+import ItemPreview from './ItemPreview';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
-import type { EditorData, ItemPage, ItemRow } from './ItemCatalog.types';
+import type { ItemPage, ItemRow } from './ItemCatalog.types';
 import './ItemCatalog.css';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -24,23 +25,11 @@ export default function Items({ items, filters, abilities }: ItemPage) {
   const record = useRecordDetails();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [preview, setPreview] = useState<{ row: ItemRow; trigger: HTMLButtonElement }>();
   const pending = useRef<AbortController | null>(null);
   const writable = session.auth.inspection_mode !== 'read-only';
 
   useEffect(() => () => pending.current?.abort(), []);
-
-  function openPreview(trigger: HTMLElement, row: ItemRow) {
-    const itemUrl = base + '/' + row.id;
-    const onEdit = writable && abilities.update
-      ? () => record.remote(trigger, ItemEditor, itemUrl + '/editar', { preserveOrigin: true })
-      : undefined;
-
-    function Preview(data: EditorData) {
-      return <ItemEditor {...data} onEdit={onEdit} />;
-    }
-
-    record.remote(trigger, Preview, itemUrl + '/visualizar');
-  }
 
   async function changeStatus(row: ItemRow) {
     if (pending.current) return;
@@ -67,7 +56,18 @@ export default function Items({ items, filters, abilities }: ItemPage) {
     <ModuleLayout tenant title="Itens" records
       registration={writable && abilities.create ? {
         disabled: busy,
-        render: (close) => <RemoteRecordForm href="@/itens/cadastrar" form={ItemEditor} onCancel={close} />,
+        render: (close) => <RemoteRecordForm
+          href="@/itens/cadastrar"
+          form={ItemEditor}
+          initialData={(loading): ComponentProps<typeof ItemEditor> => ({
+            optionsState: loading ? 'loading' : 'unavailable',
+            units: [],
+            references: [],
+            can_activate: false,
+            can_deactivate: abilities.deactivate,
+          })}
+          onCancel={close}
+        />,
       } : undefined}
       recordDetails={record.details} onCloseRecord={record.close}>
       {failure && <p className="formField__error" role="alert">{failure}</p>}
@@ -90,18 +90,19 @@ export default function Items({ items, filters, abilities }: ItemPage) {
         </>}
         columns={[
           {
-            id: 'actions', label: 'Ações', locked: true, width: 120, render: (row) =>
-              <div className="business-list__actions">
+            id: 'actions', label: 'Ações', locked: true, width: 130, compactWidth: 116, render: (row) =>
+              <div className="business-list__actions" data-tour="items-actions">
+                {abilities.view && <Button tone="primary" iconOnly leftIconClass="fa fa-info" disabled={busy}
+                  title="Visualizar cadastro" aria-label={'Visualizar ' + row.description} aria-haspopup="dialog"
+                  onClick={(event) => setPreview({ row, trigger: event.currentTarget })} />}
                 {writable && abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil" disabled={busy}
                   title="Editar cadastro" aria-label={'Editar ' + row.description} onClick={(event) => {
                     record.remote(event.currentTarget, ItemEditor, base + '/' + row.id + '/editar');
                   }} />}
-                {abilities.view && <Button tone="primary" iconOnly leftIconClass="fa fa-info" disabled={busy}
-                  title="Visualizar cadastro" aria-label={'Visualizar ' + row.description}
-                  onClick={(event) => openPreview(event.currentTarget, row)} />}
                 {writable && (row.active ? abilities.deactivate : abilities.activate) &&
                   <Button tone={row.active ? 'danger' : 'success'} iconOnly disabled={busy}
-                    leftIconClass={row.active ? 'fa-ban' : 'fa-check'}
+                    leftIconClass={row.active ? 'fa fa-ban' : 'fa fa-check'}
+                    title={row.active ? 'Inativar item' : 'Ativar item'}
                     aria-label={(row.active ? 'Inativar ' : 'Ativar ') + row.description}
                     onClick={() => void changeStatus(row)} />}
               </div>
@@ -116,6 +117,11 @@ export default function Items({ items, filters, abilities }: ItemPage) {
               <StatusLabel active={row.active} masculine />
           },
         ]} />
+      {preview && <ItemPreview description={preview.row.description} endpoint={base + '/' + preview.row.id + '/visualizar'}
+        onClose={() => {
+          setPreview(undefined);
+          preview.trigger.focus({ preventScroll: true });
+        }} />}
     </ModuleLayout>
   );
 }

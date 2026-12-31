@@ -65,6 +65,7 @@ export function MainFormActions({
   submit = 'Salvar',
   processing,
   submitDisabled = false,
+  submitLoading = false,
   cancelHref,
   onCancel,
   tone = 'success',
@@ -75,6 +76,7 @@ export function MainFormActions({
   submit?: string;
   processing: boolean;
   submitDisabled?: boolean;
+  submitLoading?: boolean;
   cancelHref?: string;
   onCancel?: () => void;
   tone?: ButtonTone;
@@ -102,7 +104,7 @@ export function MainFormActions({
           Cancelar
         </Button>
       )}
-      <Button type="submit" tone={tone} disabled={processing || submitDisabled}>
+      <Button type="submit" tone={tone} disabled={processing || submitDisabled} loading={submitLoading}>
         {submit}
       </Button>
       {children}

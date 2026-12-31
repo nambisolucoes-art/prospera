@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Items\Application\Data;
 
-use App\Domains\Items\Domain\ValueObjects\ItemSettings;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Validator as InputValidator;
 
 final readonly class CreateItemData
 {
-    public function __construct(
-        public string $description,
-        public string $unit,
-        public ItemSettings $settings,
-    ) {}
+    /** @param array<string,mixed> $input */
+    private function __construct(private array $input) {}
 
     /** @param array<string,mixed> $input */
     public static function fromInput(array $input): self
@@ -24,13 +21,12 @@ final readonly class CreateItemData
             }
         }
 
-        $values = Validator::make($input, self::rules(), self::messages())->validate();
+        return new self($input);
+    }
 
-        return new self(
-            description: trim($values['description']),
-            unit: $values['unit'],
-            settings: ItemSettings::from($values),
-        );
+    public function validator(): InputValidator
+    {
+        return Validator::make($this->input, self::rules(), self::messages());
     }
 
     /** @return array<string,list<mixed>> */

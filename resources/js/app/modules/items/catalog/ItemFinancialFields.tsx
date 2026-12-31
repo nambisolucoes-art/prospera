@@ -15,6 +15,10 @@ export default function ItemFinancialFields({
   allocation,
   references,
   onReferenceCreated,
+  optionsPending,
+  optionsLoading,
+  planRequired = false,
+  costCenterRequired = false,
   readOnly,
   errors,
 }: {
@@ -24,6 +28,10 @@ export default function ItemFinancialFields({
   allocation?: { center_id: number; percent: string }[];
   references: Reference[];
   onReferenceCreated?: (reference: Reference) => void;
+  optionsPending: boolean;
+  optionsLoading: boolean;
+  planRequired?: boolean;
+  costCenterRequired?: boolean;
   readOnly: boolean;
   errors: ApiErrors;
 }) {
@@ -36,12 +44,15 @@ export default function ItemFinancialFields({
     center_id: String(row.center_id),
     percent: row.percent,
   })));
-  const disabled = readOnly || !enabled;
+  const disabled = readOnly || !enabled || optionsPending;
   const visibleRates = enabled ? rates : [];
   const title = sectionTitles[kind];
+  const usage = 'Item de ' + title.toLowerCase();
   const name = kind + '_allocation';
+  const planError = errors[kind + '_plan_id'];
+  const allocationError = errors[name];
   const centers = references.filter(({ kind }) => kind === 'center');
-  const options = [{ value: '', label: 'Sem plano padrão' }, ...references
+  const options = [{ value: '', label: enabled && planRequired ? 'Selecione' : 'Sem plano padrão' }, ...references
     .filter((reference) => reference.kind === 'plan')
     .map(({ id, name }) => ({ value: String(id), label: name }))];
 
@@ -58,7 +69,7 @@ export default function ItemFinancialFields({
   return (
     <fieldset className="items-financial" data-tour={'items-' + kind}>
       <legend>
-        <ChoiceControl type="checkbox" tone="primary" id={id} label={'Item de ' + title.toLowerCase()}
+        <ChoiceControl type="checkbox" tone="primary" id={id} label={usage}
           checked={enabled} disabled={readOnly} onChange={(active) => {
             setEnabled(active);
             if (!active) {
@@ -71,8 +82,10 @@ export default function ItemFinancialFields({
       <fieldset className="items-financial__fields" disabled={disabled}>
         <Select name={kind + '_plan_id'} label="Plano de contas"
           value={enabled ? plan : ''} options={options} onChange={setPlan}
+          required={enabled && planRequired && !readOnly}
+          loading={enabled && optionsLoading}
           menuAction={onReferenceCreated ? { label: 'Cadastrar plano de contas', onSelect: openPlan } : undefined}
-          error={enabled ? errors[kind + '_plan_id'] : undefined} />
+          error={enabled ? planError : undefined} />
         {visibleRates.map((rate, index) => <div hidden key={rate.center_id}>
           <input type="hidden" name={name + '[' + index + '][center_id]'} value={rate.center_id} />
           <input type="hidden" name={name + '[' + index + '][percent]'} value={rate.percent} />
@@ -86,9 +99,12 @@ export default function ItemFinancialFields({
           label={'Rateio de ' + title.toLowerCase()}
           name={name}
           onReferenceCreated={onReferenceCreated}
-          disabled={!enabled}
+          disabled={!enabled || optionsPending}
+          loading={enabled && optionsLoading}
+          required={enabled && costCenterRequired && !readOnly}
           readOnly={readOnly}
           errors={enabled ? errors : {}}
+          error={enabled ? allocationError : undefined}
           onChange={setRates}
         />
       </fieldset>

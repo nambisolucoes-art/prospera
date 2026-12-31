@@ -1,4 +1,5 @@
 import './Button.css';
+import LoadingIndicator from '@/components/LoadingIndicator/LoadingIndicator';
 import { useState } from 'react';
 import { joinClassNames } from '@/utils/joinClassNames';
 import { navigateAfterWave } from '@/utils/initWaves';
@@ -67,6 +68,7 @@ type ButtonAsButtonProps = ButtonCommonProps & {
   href?: undefined;
   form?: string;
   type?: 'button' | 'submit' | 'reset';
+  loading?: boolean;
   'aria-pressed'?: boolean;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 };
@@ -103,6 +105,7 @@ export default function Button(props: ButtonProps): JSX.Element {
   // Endereços @/ e ~/ seguem a conta e a unidade da página onde o botão aparece.
   const resolveHref = useOptionalContextUrl();
   const [pressed, setPressed] = useState<boolean>(false);
+  const loading = 'loading' in props && props.loading;
   const {
     label,
     tone = 'default',
@@ -132,7 +135,7 @@ export default function Button(props: ButtonProps): JSX.Element {
     outline ? 'button--outline' : undefined,
     block ? 'button--block' : undefined,
     iconOnly ? 'button--iconOnly' : undefined,
-    disabled ? 'button--disabled' : undefined,
+    disabled || loading ? 'button--disabled' : undefined,
     pressed && !disabled ? 'button--active' : undefined,
     waves ? 'waves-effect' : undefined,
     waves && wavesLight ? 'waves-light' : undefined,
@@ -190,7 +193,9 @@ export default function Button(props: ButtonProps): JSX.Element {
       type={props.type ?? 'button'}
       form={props.form}
       aria-pressed={props['aria-pressed']}
-      disabled={disabled}
+      disabled={disabled || loading}
+      data-loading={loading || undefined}
+      aria-busy={loading || undefined}
       className={classNames}
       title={props.title}
       aria-label={props['aria-label']}
@@ -199,7 +204,7 @@ export default function Button(props: ButtonProps): JSX.Element {
       aria-controls={props['aria-controls']}
       onClick={props.onClick}
       onPointerDown={() => {
-        if (!disabled) {
+        if (!disabled && !loading) {
           setPressed(true);
         }
       }}
@@ -208,6 +213,7 @@ export default function Button(props: ButtonProps): JSX.Element {
       onPointerLeave={() => setPressed(false)}
     >
       {content}
+      {loading && <LoadingIndicator />}
     </button>
   );
 }

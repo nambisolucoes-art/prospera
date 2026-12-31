@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Domains\Platform\Domain\Models;
 
 use App\Domains\Access\Domain\Models\AccountMembership;
+use App\Domains\Accounting\Domain\DTOs\UpdateAccountingRequirementsDTO;
+use App\Domains\Accounting\Domain\Enums\AccountingModule;
+use App\Domains\Accounting\Domain\ValueObjects\AccountingRequirements;
 use App\Domains\Audit\Domain\Concerns\AuditsChanges;
 use App\Domains\Audit\Domain\Contracts\Auditable;
 use App\Domains\Platform\Application\Queries\Accounts\ListAccountCodesStartingWithQuery;
@@ -18,11 +21,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property string|null $code
  * @property array<string, mixed>|null $details
+ * @property array<string, array{plan_required: bool, cost_center_required: bool}>|null $accounting_requirements
  */
 #[Fillable(['name', 'email', 'person_type', 'document', 'active', 'details', 'plan'])]
 class Client extends Model implements Auditable
 {
     use AuditsChanges;
+
+    protected $hidden = ['accounting_requirements'];
 
     public static function auditType(): string
     {
@@ -52,7 +58,31 @@ class Client extends Model implements Auditable
             'details.address.neighborhood' => 'Bairro',
             'details.address.city' => 'Cidade',
             'details.address.state' => 'Estado',
+            'accounting_requirements.items.plan_required' => 'Plano de contas obrigatório em Itens',
+            'accounting_requirements.items.cost_center_required' => 'Centro de custo obrigatório em Itens',
         ];
+    }
+
+    public function accountingRequirements(AccountingModule $module): AccountingRequirements
+    {
+        $requirements = $this->accounting_requirements[$module->value] ?? [];
+
+        return AccountingRequirements::from(
+            $requirements['plan_required'] ?? false,
+            $requirements['cost_center_required'] ?? false,
+        );
+    }
+
+    public function reviseAccountingRequirements(UpdateAccountingRequirementsDTO $data): void
+    {
+        if ($data->requirements->toArray() === $this->accountingRequirements($data->module)->toArray()) {
+            return;
+        }
+
+        $this->accounting_requirements = array_replace(
+            $this->accounting_requirements ?? [],
+            [$data->module->value => $data->requirements->toArray()],
+        );
     }
 
     protected static function booted(): void
@@ -122,7 +152,7 @@ class Client extends Model implements Auditable
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'details' => 'array'];
+        return ['active' => 'boolean', 'details' => 'array', 'accounting_requirements' => 'array'];
     }
 
     /** @return HasMany<AccountMembership, $this> */

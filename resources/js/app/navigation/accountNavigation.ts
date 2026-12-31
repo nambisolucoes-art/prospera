@@ -146,21 +146,28 @@ export function accountNavigation(
     }),
   ];
   const organizationHref = organizationEntryHref(permissions);
-  const settings: SidebarEntry[] = organizationHref
+  const accounting = permissions.includes('account.accounting.view');
+  const settings: SidebarEntry[] = organizationHref || accounting
     ? [
         {
           key: 'settings',
           label: 'Configurações',
           iconClass: 'ti-settings',
           children: [
-            {
+            ...(organizationHref ? [{
               key: 'organization',
               label: organizationHref === '@/institucional'
                 ? 'Perfis institucionais'
                 : organizationHref === '@/midia' ? 'Biblioteca de mídia' : 'Organização',
               href: organizationHref,
               iconClass: 'ti-layout-grid2',
-            },
+            }] : []),
+            ...(accounting ? [{
+              key: 'accounting',
+              label: 'Contábil',
+              href: '@/configuracoes/contabil',
+              iconClass: 'ti-book',
+            }] : []),
           ],
         },
       ]

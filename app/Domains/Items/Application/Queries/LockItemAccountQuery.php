@@ -8,8 +8,8 @@ use App\Domains\Platform\Domain\Models\Client;
 
 final readonly class LockItemAccountQuery
 {
-    public function execute(int $accountId): void
+    public function execute(int $accountId): Client
     {
-        Client::query()->lockForUpdate()->findOrFail($accountId);
+        return Client::query()->lockForUpdate()->findOrFail($accountId);
     }
 }

@@ -61,7 +61,7 @@ export function usePageScrollbar(belowTopBar: boolean): PageScrollMetrics {
     // React routes and plugin portals can replace the header or resize the page.
     const mutationObserver = new MutationObserver(scheduleUpdate);
     mutationObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
-    mutationObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    mutationObserver.observe(document.body, { childList: true, attributes: true, attributeFilter: ['class', 'style'] });
     const root = document.getElementById('root');
     if (root) mutationObserver.observe(root, { childList: true, subtree: true });
     resizeObserver.observe(document.documentElement);

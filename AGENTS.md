@@ -12,6 +12,7 @@ Leia só a linha que corresponde à tarefa. Do plano 001 ou 002, só a seção d
 | Regras de isolamento, permissões, auditoria, textos, botões e tours em qualquer módulo | [Regras gerais](docs/convencoes/regras-gerais.md) |
 | Tela de negócio nova ou alteração de fluxo, campos, regras ou permissões | [Central de Ajuda](docs/convencoes/ajuda.md) e [tour guiado](docs/convencoes/tour-guiado.md) |
 | Operação que muda dados de negócio, acesso ou permissões | [Auditoria](docs/convencoes/auditoria.md) |
+| Módulo ou fluxo com plano de contas, centro de custo ou rateio | [Obrigatoriedade contábil](docs/convencoes/contabil.md) |
 | Qualquer alteração visível, inclusive em componentes compartilhados | [Validação visual](docs/convencoes/validacao-visual.md) |
 | Componentes React, tabelas, formulários e tema de referência | [Arquitetura do frontend](docs/convencoes/frontend.md) |
 | Módulo novo, dado de negócio, rota, consulta ou tela que dependa de conta, empresa ou estabelecimento | [Contexto organizacional](docs/convencoes/contexto-organizacional.md) e [checklist de módulos](docs/convencoes/checklist-modulos.md) |

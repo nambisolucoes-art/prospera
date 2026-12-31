@@ -79,6 +79,7 @@ final class HelpCatalog
             'estabelecimento-atual' => ! $user->is_saas_admin
                 && ! app(EffectivePermissions::class)->navigableNodes($user)->isEmpty(),
             'classificacoes-financeiras' => ! $user->is_saas_admin && $can('account.financial-registry'),
+            'configuracao-contabil' => ! $user->is_saas_admin && $user->can('account.accounting.view'),
             'unidades-de-medida' => ! $user->is_saas_admin && $can('account.item-units'),
             'itens' => ! $user->is_saas_admin && $can('account.items'),
             'clientes' => ! $user->is_saas_admin && $can('account.customers'),

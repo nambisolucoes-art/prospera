@@ -60,6 +60,7 @@ class Item extends Model implements Auditable
     public static function register(CreateItemDTO $data, int $accountId): self
     {
         $item = new self(['account_id' => $accountId]);
+        $data->settings->validateAccountingRequirements($data->requirements);
         $item->fill(['description' => $data->description, 'unit' => $data->unit]);
         $item->apply($data->settings);
 
@@ -68,6 +69,7 @@ class Item extends Model implements Auditable
 
     public function revise(UpdateItemDTO $data): void
     {
+        $data->settings->validateAccountingRequirements($data->requirements);
         $this->fill(['description' => $data->description, 'unit' => $data->unit]);
         $this->apply($data->settings);
     }

@@ -15,7 +15,7 @@ export default function FormTable({
   tableRef,
 }: {
   label: string;
-  title: string;
+  title: ReactNode;
   actions?: ReactNode;
   header: ReactNode;
   children: ReactNode;

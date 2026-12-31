@@ -193,6 +193,101 @@ final class ItemCatalogTest extends TestCase
         $this->getJson($this->items.'?status=inactive')->assertOk()->assertJsonPath('items.total', 1);
     }
 
+    public function test_accounting_requirements_are_saved_per_account_and_audited(): void
+    {
+        $settings = '/contas/'.$this->tenant->code.'/configuracoes/contabil';
+        $fields = ['plan_required' => true, 'cost_center_required' => false];
+
+        $this->getJson($settings)->assertOk()
+            ->assertJsonPath('page_route', 'account.accounting.show')
+            ->assertJsonPath('requirements.0.plan_required', false)
+            ->assertJsonPath('requirements.0.cost_center_required', false);
+        $this->getJson('/contas/'.$this->tenant->code.'/ajuda/configuracao-contabil')->assertOk();
+        $this->patchJson($settings.'/items', $fields)->assertOk();
+        $this->patchJson($settings.'/items', $fields)->assertOk();
+        $this->patchJson($settings.'/desconhecido', $fields)->assertNotFound();
+        $this->patchJson($settings.'/items', ['plan_required' => 'sim'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['plan_required', 'cost_center_required']);
+
+        $event = AuditRecord::where('entity_type', 'account')->where('event', 'updated')->sole();
+        $this->assertSame($this->tenant->id, $event->account_id);
+        $this->assertSame($this->owner->id, $event->actor_id);
+        $this->assertNull($event->company_id);
+        $this->assertNull($event->establishment_id);
+        $this->assertTrue($event->changes['accounting_requirements.items.plan_required']['after']);
+
+        $role = $this->role($this->tenant, 'Consulta contábil', ['account.accounting.view']);
+        $node = AccessNode::tenant($this->tenant->id);
+        $this->actingAs($this->operator($this->tenant, [[$role, $node]]));
+        $this->getJson($settings)->assertOk()->assertJsonPath('can_update', false);
+        $this->patchJson($settings.'/items', $fields)->assertForbidden();
+
+        $other = $this->account('Outra conta contábil');
+        $this->actingAs($this->administrator($other));
+        $this->getJson($settings)->assertNotFound();
+        $this->patchJson($settings.'/items', $fields)->assertNotFound();
+        $this->getJson('/contas/'.$other->code.'/configuracoes/contabil')->assertOk()
+            ->assertJsonPath('requirements.0.plan_required', false)
+            ->assertJsonPath('requirements.0.cost_center_required', false);
+    }
+
+    public function test_accounting_requirements_enforce_each_enabled_side_independently_on_item_writes(): void
+    {
+        $settings = '/contas/'.$this->tenant->code.'/configuracoes/contabil/items';
+        $plan = $this->reference('plan', 'Plano contábil');
+        $center = $this->reference('center', 'Centro obrigatório');
+        $rate = [['center_id' => $center, 'percent' => '100']];
+
+        $this->postJson($this->items, $this->payload())->assertOk();
+        $item = $this->items.'/'.Item::query()->sole()->id;
+
+        $this->patchJson($settings, ['plan_required' => true, 'cost_center_required' => false])->assertOk();
+        $this->getJson($this->items.'/cadastrar')->assertOk()
+            ->assertJsonPath('accounting_requirements.plan_required', true)
+            ->assertJsonPath('accounting_requirements.cost_center_required', false);
+        $this->patchJson($item, $this->payload())->assertOk();
+        $this->postJson($this->items, $this->payload(['expense' => true]))
+            ->assertUnprocessable()->assertJsonValidationErrors('expense_plan_id');
+        $this->patchJson($item, $this->payload(['expense' => true, 'expense_plan_id' => $plan]))->assertOk();
+
+        $this->patchJson($settings, ['plan_required' => false, 'cost_center_required' => true])->assertOk();
+        $this->getJson($item.'/editar')->assertOk()
+            ->assertJsonPath('accounting_requirements.plan_required', false)
+            ->assertJsonPath('accounting_requirements.cost_center_required', true);
+        $this->patchJson($item, $this->payload(['revenue_allocation' => $rate]))->assertOk();
+        $this->patchJson($item, $this->payload(['revenue' => true, 'expense' => true, 'revenue_allocation' => $rate]))
+            ->assertUnprocessable()->assertJsonValidationErrors('expense_allocation');
+        $this->postJson($this->items, $this->payload([
+            'code' => 'CENTRO',
+            'revenue' => true,
+            'revenue_allocation' => $rate,
+        ]))->assertOk();
+
+        $this->patchJson($settings, ['plan_required' => false, 'cost_center_required' => false])->assertOk();
+        $this->patchJson($item, $this->payload())->assertOk();
+    }
+
+    public function test_item_validation_combines_required_fields_from_general_and_enabled_accounting_sections(): void
+    {
+        $settings = '/contas/'.$this->tenant->code.'/configuracoes/contabil/items';
+        $this->patchJson($settings, ['plan_required' => true, 'cost_center_required' => true])->assertOk();
+
+        $this->postJson($this->items, $this->payload())->assertOk();
+        $item = $this->items.'/'.Item::query()->sole()->id;
+        $payload = $this->payload(['description' => '', 'unit' => '', 'revenue' => '1']);
+
+        $this->postJson($this->items, $payload)->assertUnprocessable()
+            ->assertJsonValidationErrors(['description', 'unit', 'revenue_plan_id', 'revenue_allocation'])
+            ->assertJsonMissingValidationErrors(['expense_plan_id', 'expense_allocation']);
+        $this->patchJson($item, [...$payload, 'expense' => true])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'description', 'unit', 'revenue_plan_id', 'revenue_allocation', 'expense_plan_id', 'expense_allocation',
+            ]);
+
+        $this->patchJson($item, $this->payload())->assertOk();
+        $this->assertFalse(Item::query()->sole()->revenue);
+    }
+
     public function test_synthetic_entries_group_analytical_entries_and_units_keep_their_identity(): void
     {
         $base = substr($this->items, 0, -strlen('/itens')).'/plano-de-contas';

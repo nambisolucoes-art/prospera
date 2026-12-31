@@ -1,0 +1,75 @@
+[data-loading="true"][aria-busy="true"] {
+  position: relative;
+  cursor: progress;
+  background-image: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 65%) 50%, transparent 58%);
+  background-size: 250% 100%;
+  animation: loading-shine 1.7s linear infinite;
+}
+
+.loadingIndicator {
+  --loading-indicator-size: 12px;
+  --loading-indicator-color: #999;
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--loading-indicator-size);
+  height: var(--loading-indicator-size);
+  clip-path: inset(0 0 0 50%);
+  pointer-events: none;
+  animation: loading-indicator-rotate 1000ms linear infinite;
+}
+
+.loadingIndicator::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  clip-path: inset(0 0 0 50%);
+  box-shadow: inset 0 0 0 calc(var(--loading-indicator-size) * 2 / 30) var(--loading-indicator-color);
+  content: '';
+  animation: loading-indicator-clip 1000ms ease-in-out infinite;
+}
+
+.button > .loadingIndicator {
+  --loading-indicator-size: 10px;
+  --loading-indicator-color: currentColor;
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 2px;
+}
+
+@keyframes loading-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+/* Bold Dashboard 3, loader-1, proportionally scaled for form controls. */
+@keyframes loading-indicator-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(220deg); }
+}
+
+@keyframes loading-indicator-clip {
+  0% {
+    box-shadow: inset 0 0 0 calc(var(--loading-indicator-size) * 17 / 30) var(--loading-indicator-color);
+    transform: rotate(-140deg);
+  }
+  50% {
+    box-shadow: inset 0 0 0 calc(var(--loading-indicator-size) * 2 / 30) var(--loading-indicator-color);
+  }
+  100% {
+    box-shadow: inset 0 0 0 calc(var(--loading-indicator-size) * 17 / 30) var(--loading-indicator-color);
+    transform: rotate(140deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-loading="true"][aria-busy="true"],
+  .loadingIndicator,
+  .loadingIndicator::after {
+    animation: none;
+  }
+
+  [data-loading="true"][aria-busy="true"] {
+    background-image: none;
+  }
+}

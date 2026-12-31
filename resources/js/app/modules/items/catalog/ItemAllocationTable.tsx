@@ -15,20 +15,26 @@ export default function ItemAllocationTable({
   rates,
   centers,
   disabled,
+  loading,
+  required,
   readOnly,
   label,
   name,
   errors,
+  error,
   onChange,
   onReferenceCreated,
 }: {
   rates: Rate[];
   centers: Reference[];
   disabled: boolean;
+  loading: boolean;
+  required: boolean;
   readOnly: boolean;
   label: string;
   name: string;
   errors: ApiErrors;
+  error?: string;
   onChange: (rates: Rate[]) => void;
   onReferenceCreated?: (reference: Reference) => void;
 }) {
@@ -86,12 +92,15 @@ export default function ItemAllocationTable({
     close();
   }
 
-  return <div className="items-allocation" data-tour={name}>
-    <FormTable tableRef={table} label={label} title="Centros de custo" striped={!disabled}
+  return <div className="items-allocation" data-tour={name} data-invalid={Boolean(error) || undefined}>
+    <FormTable tableRef={table} label={required ? label + ', obrigatório' : label}
+      title={<>{required && <span className="formField__required" aria-hidden="true">*</span>}Centros de custo</>}
+      striped={!disabled}
       columnCount={columnCount}
       actions={!readOnly && <>
         <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar centro de custo"
           aria-label="Adicionar centro de custo" aria-haspopup="dialog"
+          loading={loading}
           disabled={disabled || rates.length >= 100 || (!onReferenceCreated && rates.length >= centers.length)}
           onClick={() => open({ mode: 'add' })} />
         <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" aria-haspopup="dialog"
@@ -162,7 +171,7 @@ export default function ItemAllocationTable({
 
     {rates.length > 0 && <p className="items-allocation__total" role="status">Total {percentage.format(points / 100)}%.
       {' '}Restante {percentage.format(Math.max(0, 10000 - points) / 100)}%.</p>}
-    {errors[name] && <p role="alert" className="formField__error">{errors[name]}</p>}
+    {error && <p role="alert" className="formField__error">{error}</p>}
 
     {dialog?.mode === 'delete' && <Modal open bootstrap manageFocus size="small" title="Excluir rateios" onClose={close}
       footer={(cancel) => <>

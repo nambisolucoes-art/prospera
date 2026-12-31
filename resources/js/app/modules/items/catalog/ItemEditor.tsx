@@ -14,17 +14,21 @@ export default function ItemEditor({
   item, units, references, read_only: readOnly = false, can_activate: canActivate, can_deactivate: canDeactivate,
   can_create_unit: canCreateUnit = false,
   can_create_financial_reference: canCreateFinancialReference = false,
-  onEdit,
-}: EditorData & { onEdit?: () => void }) {
+  accounting_requirements: accountingRequirements,
+  optionsState,
+}: EditorData & { optionsState?: 'loading' | 'unavailable' }) {
   const record = useContext(RecordFormContext);
   const [inactive, setInactive] = useState(item?.active === false);
   const title = readOnly ? 'Visualizar item' : item ? 'Editar item' : 'Cadastrar item';
-  const [unit, setUnit] = useState(item?.unit ?? units.find((option) => option.value === 'UN')?.value ?? units[0]?.value ?? '');
+  const [selectedUnit, setUnit] = useState<string>();
+  const unit = selectedUnit ?? item?.unit ?? '';
   const [addedReferences, setAddedReferences] = useState<Reference[]>([]);
   const [addedUnits, setAddedUnits] = useState<UnitOption[]>([]);
   const [creatingUnit, setCreatingUnit] = useState(false);
   const unitTrigger = useRef<HTMLElement>(null);
   const unitOptions = [...units, ...addedUnits];
+  const optionsLoading = optionsState === 'loading';
+  const unitPlaceholder = optionsState === 'unavailable' ? 'Opções indisponíveis' : 'Selecione';
   const financialOptions = [...references, ...addedReferences];
 
   function addReference(reference: Reference) {
@@ -60,7 +64,9 @@ export default function ItemEditor({
             {readOnly
               ? <Field label="Unidade de medida" value={unitOptions.find((option) => option.value === unit)?.label ?? unit} readOnly />
               : <Select label="Unidade de medida" name="unit" value={unit} onChange={setUnit} required error={errors.unit}
-                options={[{ value: '', label: unitOptions.length ? 'Selecione' : 'Nenhuma unidade cadastrada' }, ...unitOptions]}
+                disabled={optionsState === 'unavailable'}
+                loadingMenu={optionsLoading}
+                options={[{ value: '', label: unitPlaceholder }, ...unitOptions]}
                 menuAction={canCreateUnit ? { label: 'Cadastrar unidade de medida', onSelect: openUnitDialog } : undefined} />}
             <Field label="Código interno" name="code" defaultValue={item?.code ?? ''} readOnly={readOnly}
               maxLength={60} error={errors.code} />
@@ -76,21 +82,23 @@ export default function ItemEditor({
           </MainFormSection>
 
           <ItemFinancialFields kind="revenue" checked={Boolean(item?.revenue)} plan={item?.revenue_plan_id}
+            planRequired={accountingRequirements?.plan_required} costCenterRequired={accountingRequirements?.cost_center_required}
             allocation={item?.revenue_allocation} references={financialOptions} onReferenceCreated={canCreateFinancialReference ? addReference : undefined}
+            optionsPending={Boolean(optionsState)} optionsLoading={optionsLoading}
             readOnly={readOnly} errors={errors} />
           <ItemFinancialFields kind="expense" checked={Boolean(item?.expense)} plan={item?.expense_plan_id}
+            planRequired={accountingRequirements?.plan_required} costCenterRequired={accountingRequirements?.cost_center_required}
             allocation={item?.expense_allocation} references={financialOptions} onReferenceCreated={canCreateFinancialReference ? addReference : undefined}
+            optionsPending={Boolean(optionsState)} optionsLoading={optionsLoading}
             readOnly={readOnly} errors={errors} />
           {errors.financial && <p role="alert" className="formField__error">{errors.financial}</p>}
 
           {readOnly
             ? <MainFormFooter>
               <Button tone="white" onClick={record?.cancel}>Voltar</Button>
-              {onEdit && <span data-tour="items-edit-from-preview">
-                <Button tone="primary" leftIconClass="fa fa-pencil" onClick={onEdit}>Editar</Button>
-              </span>}
             </MainFormFooter>
-            : <MainFormActions processing={processing} submitDisabled={unitOptions.length === 0} />}
+            : <MainFormActions processing={processing} submitDisabled={unitOptions.length === 0}
+              submitLoading={optionsLoading || processing} />}
         </>}
       </MainForm>
       {creatingUnit && <ItemUnitDialog onClose={closeUnitDialog} onSave={addUnit} />}

@@ -11,6 +11,7 @@ return [
         'tags' => 'Etiquetas',
         'roles' => 'Cargos',
         'account-data' => 'Dados da conta',
+        'accounting' => 'Configuração contábil',
         'companies' => 'Empresas',
         'establishments' => 'Estabelecimentos',
         'items' => 'Itens',
@@ -64,6 +65,8 @@ return [
      */
     'targets' => [
         'account.account-data.update' => ['tenant'],
+        'account.accounting.view' => ['tenant'],
+        'account.accounting.update' => ['tenant'],
         'account.audit.list' => ['tenant', 'company', 'establishment'],
         'account.audit.technical' => ['tenant', 'company', 'establishment'],
         'account.audit.view' => ['tenant', 'company', 'establishment'],

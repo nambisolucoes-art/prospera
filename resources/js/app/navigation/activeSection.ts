@@ -2,6 +2,7 @@ const sections: Array<[string, string]> = [
   ['/conta/cargos', 'roles'],
   ['/conta/etiquetas', 'tags'],
   ['/conta/configuracoes/organizacao', 'organization'],
+  ['/conta/configuracoes/contabil', 'accounting'],
   ['/conta/empresas', 'organization'],
   ['/conta/estabelecimentos', 'organization'],
   ['/conta/editar', 'organization'],

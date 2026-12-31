@@ -76,6 +76,11 @@
   margin: 8px 0 0;
 }
 
+.items-allocation[data-invalid] .form-table {
+  outline: 1px solid var(--bold-color-danger);
+  outline-offset: -1px;
+}
+
 .items-allocation-warning {
   margin-block-end: 12px;
   max-width: 390px;

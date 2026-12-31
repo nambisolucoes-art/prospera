@@ -21,7 +21,11 @@
   border-color: var(--input-focus-border, var(--bold-color-border-focus));
 }
 
-.selectControl__trigger > span {
+.selectControl > .selectControl__trigger[data-loading="true"] {
+  cursor: progress;
+}
+
+.selectControl__trigger > span:first-child {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -112,6 +116,13 @@
 .selectControl__empty {
   margin: 0;
   padding: 6px 14px;
+}
+
+.selectControl__loading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .selectControl__checklist {

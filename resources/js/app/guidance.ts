@@ -65,11 +65,11 @@ export function tourFor(
     help = 'itens';
     steps = [
       ...list('itens', 'items-search', 'items-table'),
-      at('items-edit-from-preview', 'Editar a ficha',
-        'Use Editar no rodapé da ficha para alterar os dados do item.'),
-      at('items-editor', 'Cadastro do item', 'Informe a descrição, a unidade, o código, o preço e o custo. Se tiver permissão, cadastre uma unidade pelo seletor.'),
+      at('items-actions', 'Ações do item',
+        'Use o ícone de informação para consultar o item em uma janela. Use o lápis para editar ou a ação de situação para ativar ou inativar.'),
+      at('items-editor', 'Cadastro do item', 'Comece pela descrição enquanto as opções da conta carregam. Depois, informe a unidade. Se tiver permissão, cadastre uma unidade pelo seletor.'),
       at('items-inactive', 'Inativo', 'Marque abaixo do custo de referência para inativar o item.'),
-      at('items-revenue', 'Receita', 'Marque Item de receita para habilitar o plano e o rateio. Use os seletores para cadastrar classificações quando tiver permissão.'),
+      at('items-revenue', 'Receita', 'Marque Item de receita para habilitar o plano e o rateio. Os campos com asterisco passam a ser obrigatórios na seção marcada. Use os seletores para cadastrar classificações quando tiver permissão.'),
       at('items-expense', 'Despesa', 'Marque Item de despesa para habilitar suas próprias classificações.'),
       at('revenue_allocation', 'Centros de custo da receita',
         'Use Adicionar na tabela para preencher centro e percentual. Use a paginação no rodapé e a borracha para excluir as linhas selecionadas.'),
@@ -333,6 +333,15 @@ export function tourFor(
           : 'Cada linha é uma função de uma empresa, mostrada na coluna Empresa. A lista traz as empresas que o seu acesso alcança. Função é a atividade profissional, diferente do Cargo, que é o papel de acesso. Use Visualizar cadastro para consultar e Editar para alterar o nome ou a situação. Funções não são excluídas: inative as que não usa mais.',
       }),
       ...catalogFormTourSteps(config),
+    ];
+  } else if (path === '/conta/configuracoes/contabil') {
+    title = 'Contábil';
+    help = 'configuracao-contabil';
+    steps = [
+      at('accounting-requirements', 'Obrigatoriedade por módulo',
+        'Marque Sim para exigir plano de contas, centro de custo ou ambos no módulo indicado.'),
+      at('form-actions', 'Salvar a configuração',
+        'Salve para aplicar a regra aos próximos cadastros e edições deste módulo na conta.'),
     ];
   } else if (path === '/conta/configuracoes/organizacao') {
     title = 'Organização';

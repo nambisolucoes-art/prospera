@@ -31,6 +31,7 @@ export type EditorData = {
   can_create_unit?: boolean;
   can_create_financial_reference?: boolean;
   references: Reference[];
+  accounting_requirements?: { plan_required: boolean; cost_center_required: boolean };
   read_only?: boolean;
   can_activate: boolean;
   can_deactivate: boolean;

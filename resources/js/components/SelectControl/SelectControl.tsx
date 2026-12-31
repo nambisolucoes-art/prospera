@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { SelectMenu, SelectTrigger } from './SelectDropdown';
+import LoadingIndicator from '@/components/LoadingIndicator/LoadingIndicator';
 import './SelectControl.css';
 
 export type SelectOption = {
@@ -27,6 +28,9 @@ export type SelectControlProps<Option extends SelectOption = SelectOption> = {
   onChange?: (value: string) => void;
   searchable?: boolean;
   required?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
+  loadingMenu?: boolean;
   maxVisible?: number;
   renderOption?: (option: Option) => ReactNode;
   renderValue?: (option: Option) => ReactNode;
@@ -54,6 +58,9 @@ export default function SelectControl<Option extends SelectOption>({
   onChange,
   searchable,
   required,
+  disabled,
+  loading,
+  loadingMenu,
   renderOption = (option) => option.label,
   renderValue = renderOption,
   placeholder = 'Selecione',
@@ -84,7 +91,7 @@ export default function SelectControl<Option extends SelectOption>({
       )
     : options;
   const visible = maxVisible ? matches.slice(0, maxVisible) : matches;
-  const activeId = open && visible[active] ? `${listId}-${active}` : undefined;
+  const activeId = open && !loadingMenu && visible[active] ? `${listId}-${active}` : undefined;
 
   useEffect(() => {
     const node = container.current;
@@ -164,7 +171,7 @@ export default function SelectControl<Option extends SelectOption>({
         if (fromSearch && event.key === ' ') break;
         event.preventDefault();
         if (!open) show();
-        else if (visible[active]) choose(visible[active]);
+        else if (!loadingMenu && visible[active]) choose(visible[active]);
         break;
     }
   }
@@ -186,6 +193,8 @@ export default function SelectControl<Option extends SelectOption>({
       {name && <input type="hidden" name={name} value={current} />}
       <SelectTrigger
         ref={trigger}
+        disabled={disabled || loading}
+        loading={loading}
         id={id}
         aria-label={labelledBy ? undefined : label}
         aria-labelledby={labelledBy}
@@ -228,9 +237,10 @@ export default function SelectControl<Option extends SelectOption>({
           id={listId}
           role="listbox"
           aria-label={label}
+          aria-busy={loadingMenu || undefined}
           className="selectControl__options"
         >
-          {visible.map((option, index) => (
+          {!loadingMenu && visible.map((option, index) => (
             <Fragment key={option.value}>
               {option.group && option.group !== visible[index - 1]?.group && (
                 <li role="presentation" className="selectControl__group">
@@ -252,15 +262,21 @@ export default function SelectControl<Option extends SelectOption>({
             </Fragment>
           ))}
         </ul>
-        {!visible.length && (
+        {loadingMenu && (
+          <p role="status" className="selectControl__empty selectControl__loading">
+            Carregando opções…
+            <LoadingIndicator />
+          </p>
+        )}
+        {!loadingMenu && !visible.length && (
           <p role="status" className="selectControl__empty">
             Nenhum resultado encontrado.
           </p>
         )}
-        {matches.length > visible.length && (
+        {!loadingMenu && matches.length > visible.length && (
           <p className="selectControl__empty">Digite para refinar a busca.</p>
         )}
-        {menuAction && <div className="selectControl__actions">
+        {!loadingMenu && menuAction && <div className="selectControl__actions">
           <button type="button" className="selectControl__action" aria-haspopup="dialog" onClick={() => {
             close(true);
             menuAction.onSelect();

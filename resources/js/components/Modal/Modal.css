@@ -1,3 +1,6 @@
+/* Keep sticky page controls anchored to the viewport while the modal locks scrolling. */
+html:has(> body > .modalLayer) { overflow-y: hidden; }
+
 .modalLayer { position: fixed; inset: 0; z-index: 9999999; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .root--customboxPagePlane { perspective: 600px; perspective-origin: 50% calc(var(--modal-custombox-page-scroll-y, 0px) + 50vh); }
 .root--customboxContentScale { perspective: none; }

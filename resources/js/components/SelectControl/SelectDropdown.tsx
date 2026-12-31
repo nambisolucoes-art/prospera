@@ -1,12 +1,15 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes } from 'react';
 import '@/components/TextInput/TextInput.css';
+import LoadingIndicator from '@/components/LoadingIndicator/LoadingIndicator';
 
-export const SelectTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
-  function SelectTrigger({ children, ...props }, ref) {
+export const SelectTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }>(
+  function SelectTrigger({ children, loading, ...props }, ref) {
     return (
-      <button {...props} ref={ref} type="button" role="combobox" className="textInput selectControl__trigger">
+      <button {...props} ref={ref} type="button" role="combobox" className="textInput selectControl__trigger"
+        data-loading={loading || undefined} aria-busy={loading || undefined}>
         <span>{children}</span>
-        <i className={props['aria-expanded'] ? 'fa fa-caret-up' : 'fa fa-caret-down'} aria-hidden="true" />
+        {loading ? <LoadingIndicator />
+          : <i className={props['aria-expanded'] ? 'fa fa-caret-up' : 'fa fa-caret-down'} aria-hidden="true" />}
       </button>
     );
   },
