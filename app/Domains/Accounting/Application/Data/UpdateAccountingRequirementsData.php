@@ -35,7 +35,7 @@ final readonly class UpdateAccountingRequirementsData
     {
         return [
             'plan_required.*' => 'Informe se o plano de contas é obrigatório.',
-            'cost_center_required.*' => 'Informe se o centro de custo é obrigatório.',
+            'cost_center_required.*' => 'Informe se o centro de custos é obrigatório.',
         ];
     }
 }

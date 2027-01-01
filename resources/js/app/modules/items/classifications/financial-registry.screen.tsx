@@ -196,7 +196,7 @@ export default function FinancialRegistry({ kind, abilities, edit_entry: entry }
   const resolve = useContextUrl();
   const { navigate, url } = useApiPage();
   const base = resolve(kind === 'plan' ? '@/plano-de-contas' : '@/centros-de-custo');
-  const title = kind === 'plan' ? 'Plano de contas' : 'Centros de custo';
+  const title = kind === 'plan' ? 'Plano de contas' : 'Centros de custos';
 
   if (entry) {
     const returnToTree = () => { void navigate(base, { replace: true }); };

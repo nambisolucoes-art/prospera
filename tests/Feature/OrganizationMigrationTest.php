@@ -63,6 +63,7 @@ final class OrganizationMigrationTest extends TestCase
 
         // Remova a referência da etapa posterior à migração histórica exercitada neste teste.
         Schema::dropIfExists('company_item_establishments');
+        DB::table('financial_accounts')->delete();
         $this->migration('2026_11_21_000003_consolidate_contextual_audit')->down();
         $migration->down();
 

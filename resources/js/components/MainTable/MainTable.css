@@ -24,6 +24,10 @@
   .business-list__filters > .datePicker { flex-basis: calc(50% - 5px); max-width: none; }
 }
 
+@media (max-width: 380px) {
+  .business-list__filters > .datePicker { flex-basis: 100%; }
+}
+
 .business-list__frame {
   border: 1px solid var(--bold-color-border);
   border-radius: var(--bold-radius);
@@ -35,6 +39,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   min-height: 42px;
   align-items: center;
+  gap: 0 12px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--bold-color-border);
   background: var(--bold-color-surface-alt);
@@ -74,7 +79,7 @@
 
 .business-list__table {
   container-type: inline-size;
-  overflow: hidden;
+  overflow: auto hidden;
 }
 
 .business-list__table > .table {
@@ -301,6 +306,61 @@
 
   .business-list__table td[data-column="name"] .business-list__cell {
     display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.business-list__table [data-align="end"] :is(.business-list__heading, .business-list__cell) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.business-list__totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 28px;
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--bold-color-border);
+  font-size: 13px;
+}
+
+.business-list__totals > div { display: flex; gap: 6px; }
+.business-list__totals dt { font-weight: 400; }
+.business-list__totals dd {
+  margin: 0;
+  color: var(--bold-color-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dado de apoio que só aparece quando a coluna dele está oculta na tabela estreita. */
+.compact-note { display: none; font-size: 11px; }
+
+@media (max-width: 560px) {
+  .compact-note { display: block; }
+}
+
+/* A mesma nota, para tabelas que já ocultam colunas em largura média. */
+.compact-note--wide { display: none; }
+
+@container (max-width: 760px) {
+  .compact-note--wide { display: block; }
+}
+
+.business-list__cell > .compact-note { overflow-wrap: anywhere; white-space: normal; }
+.business-list__cell .compact-note .tableLabel { max-width: 100%; white-space: normal; }
+
+@media (max-width: 560px) {
+  /* Nome longo cede lugar à nota de apoio, em vez de escondê-la. */
+  .business-list__table td[data-column="name"] .business-list__cell:has(> .compact-note) { display: block; }
+  .business-list__cell:has(> .compact-note) > span:first-child {
+    display: -webkit-box;
+    overflow: hidden;
     overflow-wrap: anywhere;
     white-space: normal;
     -webkit-box-orient: vertical;

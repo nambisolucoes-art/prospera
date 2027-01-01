@@ -14,6 +14,7 @@ export type CompanyLabel = {
 
 export type CompanyRow = CompanyLabel & {
   code: string;
+  is_primary: boolean;
   document: string | null;
   establishments_count?: number;
   tax_regime?: string | null;

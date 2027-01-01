@@ -49,7 +49,7 @@ Conta **Grupo Horizonte** (`Grupo Horizonte Comércio Ltda`).
   Farma com a mesma Pessoa; o Restaurante Sabor da Serra é cliente do Supermercados e do Atacado e também
   fornecedor do Atacado, sem duplicar o cadastro central.
 
-## Plano de contas e centros de custo
+## Plano de contas e centros de custos
 
 A conta de demonstração recebe um plano hierárquico com quatro naturezas e uma árvore de centros com Administrativo, Comercial, Eventos e Operações. Os seeders `Database\Seeders\Items\ChartOfAccountsSeeder` e `Database\Seeders\Items\CostCenterSeeder` preenchem apenas o cadastro vazio do tipo correspondente. A aplicação opcional em outras contas é feita pelo comando documentado na [convenção contábil](../../docs/convencoes/contabil.md#modelos-iniciais-opcionais).
 

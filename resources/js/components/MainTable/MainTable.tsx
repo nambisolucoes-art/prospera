@@ -21,14 +21,23 @@ export type PageSummary = {
 export type TableColumn<Row> = {
   id: string;
   label: string;
+  // No lugar do rótulo no cabeçalho, como a caixa que marca a página inteira.
+  heading?: ReactNode;
   width: number;
   locked?: boolean;
   compact?: boolean;
   compactWidth?: number;
+  align?: 'end';
+  // Não encolhe: valores e selos precisam caber inteiros.
+  fixed?: boolean;
+  // Some quando a tabela tem até esta largura, salvo escolha do operador em Colunas.
+  hideBelow?: number;
+  // Começa oculta e fica disponível em Colunas.
+  optional?: boolean;
   render: (row: Row) => ReactNode;
 };
 
-type Preferences = { hidden: string[]; compactHidden?: string[]; columnWeights: Record<string, number> };
+type Preferences = { hidden: string[]; shown?: string[]; compactHidden?: string[]; columnWeights: Record<string, number> };
 type ColumnPair = {
   leftId: string;
   rightId: string;
@@ -45,9 +54,10 @@ function readPreferences(key: string): Preferences {
   try {
     const stored = localStorage.getItem(key);
     if (stored) {
-      const { hidden, compactHidden, columnWeights } = JSON.parse(stored) as Partial<Preferences>;
+      const { hidden, shown, compactHidden, columnWeights } = JSON.parse(stored) as Partial<Preferences>;
       return {
         hidden: Array.isArray(hidden) ? hidden : [],
+        shown: Array.isArray(shown) ? shown : [],
         compactHidden: Array.isArray(compactHidden) ? compactHidden : undefined,
         columnWeights: columnWeights ?? {},
       };
@@ -59,37 +69,46 @@ function readPreferences(key: string): Preferences {
 }
 
 // Tabela principal de listagens com colunas configuráveis e paginação do servidor.
-export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions }: {
+export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions, totals, totalNote }: {
   label: string; preferenceKey: string; filters?: ReactNode; page: PageSummary;
   rows: Row[]; columns: TableColumn<Row>[]; rowKey: (row: Row) => string | number; empty: string;
   expandRow?: (row: Row) => ExpandedRows<Row> | undefined;
   toolbarActions?: ReactNode;
+  // Linhas de outra origem na mesma lista, fora da contagem paginada.
+  totalNote?: string;
+  // Resumo do filtro inteiro, entre a tabela e a paginação.
+  totals?: ReactNode;
 }) {
   const create = useContext(RecordListContext);
   const { props, url, navigate } = usePage<SessionProps>();
   const key = `prospera.table.${props.auth.user?.id ?? 'local'}.${preferenceKey}`;
   const [preferences, setPreferences] = useState(() => readPreferences(key));
-  const [compact, setCompact] = useState(false);
+  const [tableWidth, setTableWidth] = useState(Infinity);
+  const compact = tableWidth <= compactTableWidth;
   const [demoWeights, setDemoWeights] = useState<Record<string,number>>();
   const tableViewport = useRef<HTMLDivElement>(null);
   const drag = useRef<ResizeState | null>(null);
   const defaultCompactHidden = columns.some((column) => column.compact)
     ? columns.filter((column) => !column.compact && !column.locked).map((column) => column.id)
     : [];
-  const hidden = compact ? preferences.compactHidden ?? defaultCompactHidden : preferences.hidden;
+  const hidden = compact ? preferences.compactHidden ?? defaultCompactHidden : columns.filter((column) => preferences.hidden.includes(column.id)
+    || ((column.optional || tableWidth <= (column.hideBelow ?? 0)) && !preferences.shown?.includes(column.id))).map((column) => column.id);
   const orderedColumns = [
     ...columns.filter((column) => column.id !== 'actions'),
     ...columns.filter((column) => column.id === 'actions'),
   ];
   const visible = orderedColumns.filter((column) => column.locked || !hidden.includes(column.id));
   const hasFixedWidth = (column: TableColumn<Row>) =>
-    column.locked || column === visible[0] || column === visible[visible.length - 1];
+    column.locked || column.fixed || column === visible[0] || column === visible[visible.length - 1];
   const fixedWidthOf = (column: TableColumn<Row>) =>
     compact ? column.compactWidth ?? Math.min(78, column.width) : column.width;
   const fixedWidth = visible.reduce(
     (total, column) => total + (hasFixedWidth(column) ? fixedWidthOf(column) : 0),
     0,
   );
+  // Colunas opcionais ligadas não espremem as outras: o que passa da largura rola dentro da tabela.
+  const minimumWidth = !compact && visible.some((column) => column.optional)
+    ? visible.reduce((total, column) => total + column.width, 0) : 0;
   const weightOf = (column: TableColumn<Row>) => {
     const saved = demoWeights?.[column.id] ?? preferences.columnWeights[column.id];
     return !compact && Number.isFinite(saved) && saved > 0 ? saved : column.width;
@@ -103,7 +122,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
     const viewport = tableViewport.current;
     if (!viewport) return;
 
-    const update = () => setCompact(viewport.clientWidth <= compactTableWidth);
+    const update = () => setTableWidth(viewport.clientWidth);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(viewport);
@@ -209,13 +228,17 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
 
   function setColumnVisibility(id: string, checked: boolean) {
     const next = checked ? hidden.filter((hiddenId) => hiddenId !== id) : [...hidden, id];
-    setPreferences((current) => compact ? { ...current, compactHidden: next } : { ...current, hidden: next });
+    setPreferences((current) => compact ? { ...current, compactHidden: next } : {
+      ...current,
+      hidden: checked ? current.hidden.filter((hiddenId) => hiddenId !== id) : [...current.hidden, id],
+      shown: checked ? [...current.shown ?? [], id] : current.shown?.filter((shownId) => shownId !== id),
+    });
   }
 
   function cells(row: Row, nested = false) {
     return visible.map((column) => {
       const content = <div className="business-list__cell">{column.render(row)}</div>;
-      return <td key={column.id} data-column={column.id} data-tour={column.id === 'actions' ? 'business-row-actions' : undefined}>
+      return <td key={column.id} data-column={column.id} data-align={column.align} data-tour={column.id === 'actions' ? 'business-row-actions' : undefined}>
         {nested ? <div className="business-list__branch-cell">
           <div className="business-list__branch-inner">{content}</div>
         </div> : content}
@@ -227,7 +250,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
     <CardBox className="business-list" data-tour="business-list">
       {filters && <div className="business-list__filters" data-tour="business-filters">{filters}</div>}
       <div className="business-list__frame">
-        <MainTableHeader total={page.total} actions={<>
+        <MainTableHeader total={page.total} note={totalNote} actions={<>
             {toolbarActions && <div className="business-list__toolbar-extra">{toolbarActions}</div>}
             <div className="business-list__columns" data-tour="business-columns">
               <SelectChecklist label="Colunas" options={orderedColumns.map((column) => ({
@@ -244,20 +267,20 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
             </div>}
         </>} />
         <div ref={tableViewport} className="business-list__table" data-tour="business-table" role="region" aria-label={label}>
-          <Table hover condensed headerTone="primary">
+          <Table hover condensed headerTone="primary" style={minimumWidth ? { minWidth: minimumWidth } : undefined}>
             <colgroup>{visible.map((column) => {
               const share = availableWeight > 0 ? weightOf(column) / availableWeight : 0;
               const width = hasFixedWidth(column)
                 ? fixedWidthOf(column)
-                : `calc(${share * 100}cqw - ${share * fixedWidth}px)`;
+                : `calc(${share} * (max(100cqw, ${minimumWidth}px) - ${fixedWidth}px))`;
               return <col key={column.id} style={{ width }} />;
             })}</colgroup>
             <thead>
               <tr>{visible.map((column, index) => {
                 const neighbor = visible[index + 1];
                 return (
-                  <th key={column.id} scope="col" data-column={column.id}>
-                    <span className="business-list__heading" title={column.label}>{column.label}</span>
+                  <th key={column.id} scope="col" data-column={column.id} data-align={column.align}>
+                    {column.heading ?? <span className="business-list__heading" title={column.label}>{column.label}</span>}
                     {!compact && !hasFixedWidth(column) && neighbor && !hasFixedWidth(neighbor) && (
                       <span className="business-list__resize" data-tour="business-resize" role="separator" tabIndex={0} aria-orientation="vertical"
                         aria-label={`Redimensionar colunas ${column.label} e ${neighbor.label}`}
@@ -291,6 +314,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
             </tbody>
           </Table>
         </div>
+        {totals}
         <MainTablePagination total={page.total} from={page.from} to={page.to}
           currentPage={page.current_page} lastPage={page.last_page} pageSize={page.per_page}
           onPageSizeChange={changePageSize} toPage={pageHref}

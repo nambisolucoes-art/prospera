@@ -54,7 +54,8 @@ final class PermissionRegistry
                 throw new \RuntimeException('Declare os alvos admitidos da permissão '.$slug.' em config/permissions.php.');
             }
 
-            $actionName = config('permissions.actions.'.$action) ?? Str::headline($action);
+            $actionName = config('permissions.resource_actions.'.$module.'.'.$action)
+                ?? config('permissions.actions.'.$action) ?? Str::headline($action);
             $moduleName = config('permissions.modules.'.$module) ?? Str::headline($module);
 
             $definitions[] = [

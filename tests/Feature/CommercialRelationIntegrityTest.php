@@ -218,6 +218,11 @@ final class CommercialRelationIntegrityTest extends TestCase
 
     public function test_migration_assigns_the_single_company_and_derives_commercial_tags(): void
     {
+        // Remova a referência da etapa posterior à migração histórica exercitada neste teste.
+        (require database_path('migrations/2027_01_02_000011_create_corporate_cards.php'))->down();
+        (require database_path('migrations/2027_01_02_000010_create_card_clearings.php'))->down();
+        (require database_path('migrations/2027_01_02_000008_create_card_terminals_and_receivables.php'))->down();
+        (require database_path('migrations/2027_01_02_000005_create_financial_entries.php'))->down();
         (require database_path('migrations/2026_11_21_000002_add_commercial_tags.php'))->down();
         $migration = require database_path('migrations/2026_11_21_000001_add_company_to_commercial_relations.php');
         $account = $this->account('Conta de uma empresa');
@@ -254,11 +259,21 @@ final class CommercialRelationIntegrityTest extends TestCase
         $this->assertSame($company->id, (int) DB::table('suppliers')->where('person_id', $person->id)->value('company_id'));
         $this->assertFalse((bool) DB::table('suppliers')->where('person_id', $person->id)->value('active'));
         $this->assertDatabaseMissing('person_tag', ['person_id' => $person->id]);
+        (require database_path('migrations/2026_11_21_000002_add_commercial_tags.php'))->up();
+        (require database_path('migrations/2027_01_02_000005_create_financial_entries.php'))->up();
+        (require database_path('migrations/2027_01_02_000008_create_card_terminals_and_receivables.php'))->up();
+        (require database_path('migrations/2027_01_02_000010_create_card_clearings.php'))->up();
+        (require database_path('migrations/2027_01_02_000011_create_corporate_cards.php'))->up();
         $this->artisan('audit:check')->assertSuccessful();
     }
 
     public function test_migration_never_guesses_a_company_and_down_refuses_to_lose_relations(): void
     {
+        // Remova a referência da etapa posterior à migração histórica exercitada neste teste.
+        (require database_path('migrations/2027_01_02_000011_create_corporate_cards.php'))->down();
+        (require database_path('migrations/2027_01_02_000010_create_card_clearings.php'))->down();
+        (require database_path('migrations/2027_01_02_000008_create_card_terminals_and_receivables.php'))->down();
+        (require database_path('migrations/2027_01_02_000005_create_financial_entries.php'))->down();
         (require database_path('migrations/2026_11_21_000002_add_commercial_tags.php'))->down();
         $migration = require database_path('migrations/2026_11_21_000001_add_company_to_commercial_relations.php');
         $joao = $this->registerJoao('clientes', $this->roupas, [$this->express]);
@@ -290,6 +305,11 @@ final class CommercialRelationIntegrityTest extends TestCase
 
     public function test_migration_stops_when_a_commercial_tag_has_no_active_relation(): void
     {
+        // Remova a referência da etapa posterior à migração histórica exercitada neste teste.
+        (require database_path('migrations/2027_01_02_000011_create_corporate_cards.php'))->down();
+        (require database_path('migrations/2027_01_02_000010_create_card_clearings.php'))->down();
+        (require database_path('migrations/2027_01_02_000008_create_card_terminals_and_receivables.php'))->down();
+        (require database_path('migrations/2027_01_02_000005_create_financial_entries.php'))->down();
         (require database_path('migrations/2026_11_21_000002_add_commercial_tags.php'))->down();
         $migration = require database_path('migrations/2026_11_21_000001_add_company_to_commercial_relations.php');
         $account = $this->account('Conta incoerente');

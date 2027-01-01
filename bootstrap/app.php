@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnforceAccountInspection;
 use App\Http\Middleware\EnforceAudit;
+use App\Http\Middleware\EnsureFinanceEnabled;
 use App\Http\Middleware\EnsureIdentitySessionCurrent;
 use App\Http\Middleware\EnsureUserAccessEnabled;
 use App\Http\Middleware\JsonNavigation;
@@ -10,6 +11,7 @@ use App\Http\Middleware\ResolveOrganizationContext;
 use App\Http\Middleware\SelfServicePermissions;
 use App\Http\Middleware\SetReferrerPolicy;
 use App\Http\Middleware\ThrottleAccessRecovery;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +19,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'account' => ResolveAccountContext::class,
             'organization' => ResolveOrganizationContext::class,
+            'finance' => EnsureFinanceEnabled::class,
         ]);
 
         // Global, para cobrir também as respostas de exceção (redirecionamento de login, 403, 404, 419 e 429).
@@ -51,6 +55,21 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson()
                 || $request->routeIs('account.company.*.find-person'),
         );
+        $exceptions->render(fn (AccessDeniedHttpException $exception, Request $request): ?Response => $request->expectsJson() && $exception->getMessage() === 'This action is unauthorized.'
+                ? response()->json(['message' => 'Seu cargo não permite esta ação.'], 403) : null);
+
+        // Bloqueio mútuo entre duas gravações: nada foi gravado, e a tela pode reenviar com a mesma chave.
+        // Em transação aninhada, o Laravel troca a QueryException por DeadlockException.
+        $exceptions->render(fn (PDOException $exception): ?Response => $exception instanceof DeadlockException || in_array(
+            (string) ($exception->errorInfo[0] ?? ''),
+            ['40001', '40P01'],
+            true,
+        ) ? response()->json(
+            ['message' => 'Outra gravação estava em andamento. Nada foi registrado. Tente salvar de novo.'],
+            503,
+            ['Retry-After' => '1'],
+        ) : null);
+
         // Limite de requisições: mensagem em português, mantendo o 429 e os cabeçalhos de espera.
         // A abertura direta recebe a aplicação, que repete o pedido em JSON e mostra a mensagem no layout.
         $exceptions->render(function (ThrottleRequestsException $exception, Request $request): ?Response {

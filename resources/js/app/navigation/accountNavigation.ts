@@ -15,6 +15,7 @@ const platformEntries: SidebarEntry[] = [
     href: '/saas/usuarios',
     iconClass: 'ti-user',
   },
+  { key: 'platform-banks', label: 'Bancos', href: '/saas/bancos', iconClass: 'ti-archive' },
 ];
 
 const accountEntries: SidebarEntry[] = [
@@ -89,7 +90,7 @@ export function accountNavigation(
     }),
     ...navigationEntryForPermissions(permissions, 'financial-registry', {
       key: 'cost-centers',
-      label: 'Centros de custo',
+      label: 'Centros de custos',
       href: '@/centros-de-custo',
       iconClass: 'ti-pie-chart',
     }),
@@ -145,9 +146,53 @@ export function accountNavigation(
       iconClass: 'ti-bookmark-alt',
     }),
   ];
+  const financial: SidebarEntry[] = [
+    ...navigationEntryForPermissions(permissions, 'receivables', {
+      key: 'receivables', label: 'Contas a receber', href: '@/financeiro/contas-a-receber', iconClass: 'ti-import',
+    }),
+    ...navigationEntryForPermissions(permissions, 'payables', {
+      key: 'payables', label: 'Contas a pagar', href: '@/financeiro/contas-a-pagar', iconClass: 'ti-export',
+    }),
+    ...navigationEntryForPermissions(permissions, 'card-receivables', {
+      key: 'card-receivables', label: 'Cartões a receber', href: '@/financeiro/cartoes-a-receber', iconClass: 'ti-credit-card',
+    }),
+    ...navigationEntryForPermissions(permissions, 'card-bills', {
+      key: 'card-bills', label: 'Cartões a pagar', href: '@/financeiro/cartoes-a-pagar', iconClass: 'ti-credit-card',
+    }),
+    ...navigationEntryForPermissions(permissions, 'financial-accounts', {
+      key: 'financial-accounts', label: 'Contas financeiras', href: '@/financeiro/contas', iconClass: 'ti-briefcase',
+    }),
+    ...navigationEntryForPermissions(permissions, 'financial-transfers', {
+      key: 'financial-movements', label: 'Movimentações', href: '@/financeiro/movimentacoes', iconClass: 'ti-exchange-vertical',
+    }),
+    ...(['financial-statements', 'financial-balances'].every((module) => permissions.includes(`account.${module}.view`)) ? [{
+      key: 'financial-statement', label: 'Extrato', href: '@/financeiro/extrato', iconClass: 'ti-receipt',
+    }] : []),
+  ];
+  const financialRecords: SidebarEntry[] = [
+    ...navigationEntryForPermissions(permissions, 'payment-methods', {
+      key: 'payment-methods', label: 'Formas de pagamento', href: '@/financeiro/formas-de-pagamento', iconClass: 'ti-wallet',
+    }),
+    ...navigationEntryForPermissions(permissions, 'card-terminals', {
+      key: 'card-terminals', label: 'Maquinetas', href: '@/financeiro/maquinetas', iconClass: 'ti-credit-card',
+    }),
+    ...navigationEntryForPermissions(permissions, 'corporate-cards', {
+      key: 'corporate-cards', label: 'Cartões da empresa', href: '@/financeiro/cartoes-da-empresa', iconClass: 'ti-credit-card',
+    }),
+    ...navigationEntryForPermissions(permissions, 'card-brands', {
+      key: 'card-brands', label: 'Bandeiras', href: '@/financeiro/bandeiras', iconClass: 'ti-flag-alt',
+    }),
+    ...navigationEntryForPermissions(permissions, 'banks', {
+      key: 'banks', label: 'Bancos', href: '@/financeiro/bancos', iconClass: 'ti-archive',
+    }),
+    ...navigationEntryForPermissions(permissions, 'financial-account-types', {
+      key: 'financial-account-types', label: 'Tipos de conta', href: '@/financeiro/tipos-de-conta', iconClass: 'ti-layers',
+    }),
+  ];
   const organizationHref = organizationEntryHref(permissions);
   const accounting = permissions.includes('account.accounting.view');
-  const settings: SidebarEntry[] = organizationHref || accounting
+  const financialSettings = permissions.includes('account.financial-settings.view');
+  const settings: SidebarEntry[] = organizationHref || accounting || financialSettings
     ? [
         {
           key: 'settings',
@@ -168,13 +213,21 @@ export function accountNavigation(
               href: '@/configuracoes/contabil',
               iconClass: 'ti-book',
             }] : []),
+            ...(financialSettings ? [{
+              key: 'financial-settings',
+              label: 'Financeiro',
+              href: '@/configuracoes/financeiro',
+              iconClass: 'ti-money',
+            }] : []),
           ],
         },
       ]
     : [];
   return [
     ...(permissions.includes('account.dashboard.view') ? accountEntries : []),
+    ...(financial.length ? [{ key: 'financial', title: 'Financeiro' }, ...financial] : []),
     ...(records.length ? [{ key: 'records', title: 'Cadastros' }, ...records] : []),
+    ...(financialRecords.length ? [{ key: 'financial-records', title: 'Cadastros financeiros' }, ...financialRecords] : []),
     ...(institutional.length ? [{ key: 'institutional', title: 'Institucional' }, ...institutional] : []),
     ...navigationEntryForPermissions(permissions, 'users', {
       key: 'users',

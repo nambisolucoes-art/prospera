@@ -35,7 +35,7 @@ final class ApiPage
             'page_route' => $request->route()?->getName(),
             'name' => config('app.name'),
             'auth' => [
-                'permissions' => $user === null ? [] : app(EffectivePermissions::class)->visibleSlugsFor($user),
+                'permissions' => $user === null ? [] : self::withoutDisabled(app(EffectivePermissions::class)->visibleSlugsFor($user)),
                 'inspection_mode' => $inspection?->mode->value,
                 // A troca de conta só aparece com mais de uma conta disponível e nunca durante a inspeção.
                 'accounts' => $user === null || $user->is_saas_admin || $inspection !== null
@@ -52,6 +52,22 @@ final class ApiPage
             'organization_context' => self::organization($request, $user),
             'toast' => $request->session()->pull('toast'),
         ], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    /**
+     * Com a chave do financeiro desligada, menus e atalhos dele somem. As permissões gravadas não mudam.
+     *
+     * @param  list<string>  $slugs
+     * @return list<string>
+     */
+    private static function withoutDisabled(array $slugs): array
+    {
+        if ((bool) config('finance.enabled')) {
+            return $slugs;
+        }
+
+        return array_values(array_filter($slugs, static fn (string $slug): bool => ! str_starts_with($slug, 'account.')
+            || ! in_array(explode('.', $slug)[1], (array) config('finance.modules'), true)));
     }
 
     /**

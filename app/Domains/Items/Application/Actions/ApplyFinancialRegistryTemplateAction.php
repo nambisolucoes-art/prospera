@@ -42,6 +42,12 @@ final readonly class ApplyFinancialRegistryTemplateAction
                 ]);
                 $reference = $this->create->execute($data, $node, $kind);
                 $ids[$code] = $reference->id;
+                $purpose = $kind === FinancialReferenceKind::Plan
+                    ? (FinancialRegistryTemplate::PURPOSES[$code] ?? null) : null;
+                if ($purpose !== null) {
+                    $reference->assignPurpose($purpose);
+                    $reference->saveOrFail();
+                }
                 if ($kind === FinancialReferenceKind::Plan && $separator === false) {
                     $roots[] = $reference;
                 }

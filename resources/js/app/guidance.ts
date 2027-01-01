@@ -71,14 +71,14 @@ export function tourFor(
       at('items-inactive', 'Inativo', 'Marque abaixo do custo de referência para inativar o item.'),
       at('items-revenue', 'Receita', 'Marque Item de receita para selecionar uma conta analítica ativa de Receita e configurar seu rateio. Se tiver permissão, cadastre uma conta de Receita pelo seletor.'),
       at('items-expense', 'Despesa', 'Marque Item de despesa para selecionar uma conta analítica ativa de Despesa e configurar um rateio separado.'),
-      at('revenue_allocation', 'Centros de custo da receita',
+      at('revenue_allocation', 'Centros de custos da receita',
         'Use Adicionar na tabela para preencher centro e percentual. Use a paginação no rodapé e a borracha para excluir as linhas selecionadas.'),
-      at('expense_allocation', 'Centros de custo da despesa',
+      at('expense_allocation', 'Centros de custos da despesa',
         'Use a tabela da despesa para configurar seu próprio rateio.'),
       at('form-actions', 'Concluir o cadastro', 'Salve ou volte à lista com os filtros preservados.'),
     ];
   } else if (/^\/conta\/(?:plano-de-contas|centros-de-custo)$/.test(path)) {
-    title = path.endsWith('/plano-de-contas') ? 'Plano de contas' : 'Centros de custo';
+    title = path.endsWith('/plano-de-contas') ? 'Plano de contas' : 'Centros de custos';
     help = 'classificacoes-financeiras';
     steps = [
       at('financial-registry-search', 'Buscar por código ou nome',
@@ -91,6 +91,80 @@ export function tourFor(
         'Abra os filhos à esquerda. Use o botão + na linha de um sintético ativo para abrir o cadastro com o prefixo fixo e o número final sugerido. No desktop, clique duas vezes no texto da linha para abrir a edição.'),
       at('financial-registry-form', 'Dados do cadastro',
         'No Cadastro, o código informa o superior. No Plano de contas, os filhos herdam a natureza e a classificação do grupo quando definida.'),
+    ];
+  } else if (path === '/conta/financeiro/contas-a-receber' || path === '/conta/financeiro/contas-a-pagar') {
+    const receiving = path.endsWith('receber');
+    title = receiving ? 'Contas a receber' : 'Contas a pagar';
+    help = 'contas-a-receber-e-a-pagar';
+    steps = [
+      ...businessListTourSteps({ filters: 'Busque por contraparte, documento ou número e filtre por situação e período. Mais filtros traz competência, forma prevista, plano de contas e centro de custos.' }),
+      at('entry-data', 'Dados gerais', 'Busque a contraparte com ao menos 3 letras. A competência acompanha a emissão até você escolher outra.'),
+      at('entry-items', 'Itens', 'Escolha o item. Valor e classificação vêm do cadastro dele, e podem mudar só aqui.'),
+      at('entry-installments', 'Parcelas', 'Uma parcela acompanha o valor. Use Parcelar para dividir. Depois de salva, use Mudar vencimento.'),
+      at('entry-settle', receiving ? 'Recebimento' : 'Pagamento', 'Marque para dar baixa junto com o cadastro, no todo ou em parte.'),
+      at('entry-history', 'Baixas registradas', 'Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico.'),
+      at('entry-attachments', 'Anexos', 'Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha.'),
+    ];
+  } else if (path === '/conta/financeiro/cartoes-a-receber') {
+    title = 'Cartões a receber';
+    help = 'cartoes-a-receber';
+    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo, documento ou lançamento e filtre por situação, maquineta e período. Marque os repasses que caíram juntos e use Compensar.' });
+  } else if (path === '/conta/financeiro/cartoes-a-pagar') {
+    title = 'Cartões a pagar';
+    help = 'cartoes-a-pagar';
+    steps = [
+      at('card-bills-tabs', 'Faturas e parcelas', 'Faturas reúne o que fechar e pagar em cada cartão. Parcelas mostra cada compra e crédito.'),
+      ...businessListTourSteps({ filters: 'Filtre por situação, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco.' }),
+    ];
+  } else if (path === '/conta/financeiro/contas') {
+    title = 'Contas financeiras';
+    help = 'contas-financeiras';
+    steps = [
+      at('financial-accounts-totals', 'Totais separados', 'Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje.'),
+      at('financial-accounts', 'Contas', 'Cada cartão mostra o saldo e o movimento do período. Use os botões para abrir o extrato, transferir ou registrar o saldo inicial.'),
+      at('financial-account-form', 'Cadastro da conta', 'Informe o nome e o tipo. Banco, agência e número aparecem quando o tipo pede.'),
+    ];
+  } else if (path === '/conta/financeiro/movimentacoes') {
+    title = 'Movimentações entre contas';
+    help = 'contas-financeiras';
+    steps = businessListTourSteps({ filters: 'Busque por número, documento ou descrição e filtre por conta, tipo e período.' });
+  } else if (path === '/conta/financeiro/extrato') {
+    title = 'Extrato';
+    help = 'extrato-financeiro';
+    steps = [
+      at('business-filters', 'Conta e período', 'Escolha a conta e as datas. O PDF segue os mesmos filtros.'),
+      at('statement-summary', 'Resumo', 'Saldo anterior, entradas, saídas e saldo final são sempre os reais da conta, mesmo com linhas ocultas.'),
+    ];
+  } else if (path === '/conta/financeiro/formas-de-pagamento') {
+    title = 'Formas de pagamento';
+    help = 'cadastros-financeiros';
+    steps = businessListTourSteps({ filters: 'Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia.' });
+  } else if (path === '/conta/financeiro/maquinetas') {
+    title = 'Maquinetas';
+    help = 'cadastros-financeiros';
+    steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo número ou pela operadora.' });
+  } else if (path === '/conta/financeiro/cartoes-da-empresa') {
+    title = 'Cartões da empresa';
+    help = 'cadastros-financeiros';
+    steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo final, pela bandeira ou pelo emissor.' });
+  } else if (path === '/conta/financeiro/bandeiras') {
+    title = 'Bandeiras de cartão';
+    help = 'cadastros-financeiros';
+    steps = businessListTourSteps({ filters: 'Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia.' });
+  } else if (path === '/conta/financeiro/bancos') {
+    title = 'Bancos';
+    help = 'cadastros-financeiros';
+    steps = businessListTourSteps({ filters: 'Busque pelo código ou pelo nome da instituição.' });
+  } else if (path === '/conta/financeiro/tipos-de-conta') {
+    title = 'Tipos de conta';
+    help = 'cadastros-financeiros';
+    steps = businessListTourSteps({ filters: 'Confira os tipos usados no cadastro das contas financeiras.' });
+  } else if (path === '/conta/configuracoes/financeiro') {
+    title = 'Configurações do financeiro';
+    help = 'configuracao-financeira';
+    steps = [
+      at('financial-settings', 'Parâmetros', 'Escolha o plano de contas de cada valor que não vem dos itens. Salve tudo de uma vez.'),
+      at('financial-period-lock', 'Bloqueio por data', 'Impeça mudanças em períodos já conferidos. A mudança pede motivo.'),
     ];
   } else if (path === '/conta/unidades-de-medida') {
     title = 'Unidades de medida';
@@ -349,7 +423,7 @@ export function tourFor(
     help = 'configuracao-contabil';
     steps = [
       at('accounting-requirements', 'Obrigatoriedade por módulo',
-        'Marque Sim para exigir plano de contas, centro de custo ou ambos no módulo indicado.'),
+        'Marque Sim para exigir plano de contas, centro de custos ou ambos no módulo indicado.'),
       at('form-actions', 'Salvar a configuração',
         'Salve para aplicar a regra aos próximos cadastros e edições deste módulo na conta.'),
     ];
@@ -500,6 +574,10 @@ export function tourFor(
       at('user-assignment', 'Primeira atribuição', 'Escolha Onde e Cargo para conceder acesso no local selecionado.'),
       at('user-tags', 'Etiqueta automática', 'A etiqueta Usuário é aplicada ao cadastrar o acesso na conta.'),
     ]);
+  } else if (path === '/saas/bancos') {
+    title = 'Bancos';
+    help = 'bancos-da-plataforma';
+    steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo código ou pelo ISPB.' });
   } else if (path === '/saas/usuarios') {
     title = 'Usuários da plataforma';
     help = 'usuarios';

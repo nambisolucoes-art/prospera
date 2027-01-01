@@ -1,6 +1,6 @@
-# Plano de contas e Centros de custo
+# Plano de contas e Centros de custos
 
-Artigo de ajuda: Plano de contas e centros de custo.
+Artigo de ajuda: Plano de contas e centros de custos.
 
 | Alvo | Orientação |
 | --- | --- |

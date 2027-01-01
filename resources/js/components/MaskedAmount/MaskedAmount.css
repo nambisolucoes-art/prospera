@@ -1,0 +1,3 @@
+.masked-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.masked-amount[data-tone="in"] { color: #2f7d32; }
+.masked-amount[data-tone="out"] { color: #c62828; }

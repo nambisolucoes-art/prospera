@@ -2,9 +2,16 @@
 
 use App\Domains\Access\Domain\Models\Permission;
 use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
+use App\Domains\Finance\Domain\Enums\FinancialParameterKey;
+use App\Domains\Finance\Domain\Enums\OperationKind;
+use App\Domains\Finance\Domain\Enums\SettlementBehavior;
 use App\Domains\Media\Domain\Models\MediaVariant;
 use App\Domains\Organization\Domain\Models\Company;
 use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
+
+$behaviors = collect(SettlementBehavior::cases())
+    ->mapWithKeys(fn (SettlementBehavior $behavior) => [$behavior->value => $behavior->label()])->all();
 
 return [
     'entities' => [
@@ -29,6 +36,23 @@ return [
         'financial_reference' => 'Classificação financeira',
         'item_financial_reference' => 'Classificação financeira',
         'item_unit' => 'Unidade de medida',
+        'payment-method' => 'Forma de pagamento',
+        'bank' => 'Banco',
+        'bank-catalog' => 'Catálogo de bancos',
+        'financial-account-type' => 'Tipo de conta financeira',
+        'financial-parameter' => 'Parâmetro financeiro',
+        'financial-account' => 'Conta financeira',
+        'financial-entry' => 'Lançamento financeiro',
+        'financial-attachment' => 'Anexo de lançamento',
+        'card-terminal' => 'Maquineta',
+        'card-sale' => 'Venda no cartão',
+        'card-clearing' => 'Depósito de cartão',
+        'corporate-card' => 'Cartão da empresa',
+        'card-brand' => 'Bandeira de cartão',
+        'card-bill' => 'Fatura de cartão',
+        'corporate-purchase' => 'Compra no cartão da empresa',
+        'financial-operation' => 'Operação financeira',
+        'financial-period-lock' => 'Bloqueio financeiro',
         'department' => 'Departamento',
         'job-title' => 'Função',
         'employee' => 'Colaborador',
@@ -51,6 +75,23 @@ return [
         'password-reset-requested' => 'Redefinição de senha solicitada',
         'invitation-requested' => 'Reenvio de convite solicitado',
         'invitation-sent' => 'Convite enviado',
+        'exported' => 'Exportação',
+        'settled' => 'Baixa',
+        'settlement-reversed' => 'Estorno de baixa',
+        'refunded' => 'Devolução',
+        'refund-reversed' => 'Estorno de devolução',
+        'rescheduled' => 'Reparcelamento',
+        'due-date-corrected' => 'Correção de vencimento',
+        'schedule-adjusted' => 'Ajuste de agenda',
+        'cleared' => 'Compensação',
+        'clearing-reversed' => 'Estorno de compensação',
+        'imported' => 'Carga inicial',
+        'closed' => 'Fechamento',
+        'bill-reopened' => 'Fechamento desfeito',
+        'bill-paid' => 'Pagamento de fatura',
+        'bill-payment-reversed' => 'Estorno de pagamento de fatura',
+        'credit-refunded' => 'Reembolso do emissor',
+        'reschedule-undone' => 'Reparcelamento desfeito',
         'catalog-synchronized' => 'Sincronização',
     ],
     // Origem da operação: quem a executou, não o nó organizacional afetado.
@@ -110,6 +151,27 @@ return [
         ],
         'hour-exception' => [
             'kind' => ['holiday' => 'Feriado', 'temporary_closure' => 'Fechamento temporário', 'special_hours' => 'Horário especial'],
+        ],
+        'payment-method' => [
+            'receipt_behavior' => $behaviors,
+            'payment_behavior' => $behaviors,
+            'card_kind' => ['debit' => 'Só débito', 'credit' => 'Só crédito'],
+        ],
+        'financial-account-type' => [
+            'nature' => collect(FinancialAccountNature::cases())
+                ->mapWithKeys(fn (FinancialAccountNature $nature) => [$nature->value => $nature->label()])->all(),
+        ],
+        'card-terminal' => [
+            'first_unit' => ['days' => 'Dias', 'months' => 'Meses'], 'next_unit' => ['days' => 'Dias', 'months' => 'Meses'],
+        ],
+        'financial-operation' => [
+            'kind' => collect(OperationKind::cases())
+                ->mapWithKeys(fn (OperationKind $kind) => [$kind->value => $kind->label()])->all(),
+        ],
+        'financial-parameter' => [
+            'parameter' => collect(FinancialParameterKey::cases())
+                ->mapWithKeys(fn (FinancialParameterKey $key) => [$key->value => $key->label()])->all(),
+            'allocation_mode' => ['inherit' => 'Igual ao do lançamento', 'own' => 'Rateio próprio'],
         ],
         'role' => ['system_key' => ['administrator' => 'Administrador da conta', 'member' => 'Usuário']],
         'account-invitation' => [

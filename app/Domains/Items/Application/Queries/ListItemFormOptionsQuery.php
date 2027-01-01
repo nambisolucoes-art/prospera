@@ -27,7 +27,7 @@ final readonly class ListItemFormOptionsQuery
                 ->where('active', true)
                 ->where(fn (Builder $query) => $query->where('kind', 'center')->orWhere(
                     fn (Builder $plans) => $plans->where('kind', 'plan')->where('nature', 'result')
-                        ->whereIn('result_classification', ['revenue', 'expense']),
+                        ->whereIn('result_classification', ['revenue', 'expense', 'cost']),
                 ))
                 ->orderBy('name')->orderBy('id')
                 ->get(['id', 'name', 'kind', 'code', 'result_classification', 'active'])->all(),

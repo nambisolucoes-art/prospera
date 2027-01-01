@@ -1,0 +1,24 @@
+<!--
+titulo: Formas de pagamento, maquinetas, cartões, bancos e tipos de conta
+resumo: Prepare os cadastros usados pelas contas financeiras, pelos recebimentos e pelos pagamentos.
+categoria: Cadastros financeiros
+palavras-chave: forma de pagamento, forma de recebimento, Pix, dinheiro, boleto, cartão, maquineta, taxa, operadora, cartão da empresa, bandeira, emissor, banco, tipo de conta
+-->
+<p><span class="dropcap text-primary">A</span>bra <strong>Cadastros financeiros</strong>. Os cadastros pertencem à conta e valem para todas as empresas dela.</p>
+<h2 id="formas">Formas de pagamento</h2>
+<p>Comece por <strong>Adicionar sugestões</strong> ou use <strong>Cadastro</strong>. O nome é livre. O comportamento diz ao sistema o que fazer em cada lado: ao receber, o valor pode entrar direto na conta ou passar pela maquineta. Ao pagar, pode sair direto da conta ou entrar na fatura do cartão da empresa.</p>
+<p>Na forma que passa pela maquineta, <strong>Cartão aceito</strong> diz se ela é só débito, só crédito ou se o sistema pergunta na venda.</p>
+<p>Deixe um lado vazio quando a forma não for usada nele. <mark>Depois do primeiro uso, o comportamento daquele lado não muda.</mark> O nome e a situação continuam livres.</p>
+<h2 id="maquinetas">Maquinetas</h2>
+<p>Informe a conta em que a operadora deposita, os prazos de repasse e, se quiser controlar, as taxas: débito, crédito à vista, crédito parcelado por faixa de parcelas e um valor fixo por operação. Com alguma taxa maior que zero, a ficha pede a operadora, que é um fornecedor, o item de despesa e a forma que quita a taxa, com <strong>Ao pagar</strong> igual a <strong>Retida no repasse do cartão</strong>.</p>
+<p>O sistema cria a conta <strong>Cartões a receber</strong> de cada maquineta. Ela mostra o que a operadora ainda deve e não aceita transferência nem ajuste. <mark>Mudar prazos e taxas vale só para as próximas vendas.</mark> Maquineta inativa não recebe vendas novas.</p>
+<h2 id="cartoes">Cartões da empresa e bandeiras</h2>
+<p>Cadastre cada cartão com nome, os quatro últimos números, o emissor, que é um fornecedor, e os dias de fechamento e de vencimento. <mark>O número completo do cartão não é guardado.</mark> A conta de pagamento é só uma sugestão para pagar a fatura.</p>
+<p>O sistema cria uma conta financeira para cada cartão, com o que a empresa deve a ele. Mudar os dias vale para as próximas compras. Cartão inativo não recebe compras novas, mas suas faturas continuam podendo ser pagas.</p>
+<p><strong>Bandeiras</strong> é opcional e serve para identificar o cartão.</p>
+<h2 id="bancos">Bancos</h2>
+<p>A lista traz as instituições do <abbr title="Sistema de Transferência de Reservas">STR</abbr>, do Banco Central. Busque pelo código ou pelo nome. Cadastre apenas a instituição que não estiver na lista.</p>
+<h2 id="tipos">Tipos de conta</h2>
+<p>O tipo define a natureza da conta financeira, como caixa, conta em instituição ou investimento, e se agência e número são obrigatórios.</p>
+<h2 id="inativar">Inativar ou excluir</h2>
+<p>Cadastro em uso não pode ser excluído. Inative para que ele deixe de aparecer em novos registros sem mudar os antigos.</p>

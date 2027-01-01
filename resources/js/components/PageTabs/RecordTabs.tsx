@@ -1,4 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import Button from '@/components/Button/Button';
+import Modal from '@/components/Modal/Modal';
 import { useApiPage } from '@/hooks/useApiPage';
 import { RecordFormContext, RecordListContext, type RecordRegistration } from './RecordTabsContext';
 import '@/components/Tabs/Tabs.css';
@@ -30,6 +32,29 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   const panel = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const scroll = useRef(0);
+  const dirty = useRef(false);
+  const [leaving, setLeaving] = useState<{ href?: string }>();
+  const setDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
+
+  useEffect(() => {
+    if (active !== 'record') dirty.current = false;
+    const unload = (event: BeforeUnloadEvent) => { if (dirty.current) event.preventDefault(); };
+    const follow = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href]');
+      if (!dirty.current || !(link instanceof HTMLAnchorElement) || link.target === '_blank'
+        || link.origin !== window.location.origin || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaving({ href: link.href });
+    };
+    window.addEventListener('beforeunload', unload);
+    document.addEventListener('click', follow, true);
+    return () => {
+      window.removeEventListener('beforeunload', unload);
+      document.removeEventListener('click', follow, true);
+    };
+  }, [active]);
+
   useEffect(() => {
     if (active !== 'record') return;
     const discard = () => {
@@ -75,7 +100,17 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   }
 
   function cancel() {
-    if (active === 'record') close();
+    if (active !== 'record') return;
+    if (dirty.current) setLeaving({});
+    else close();
+  }
+
+  function leave() {
+    const href = leaving?.href;
+    dirty.current = false;
+    setLeaving(undefined);
+    close();
+    if (href) void navigate(href);
   }
 
   const tabs = [
@@ -113,7 +148,9 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
       role="tabpanel" id={id + 'record-panel'} aria-labelledby={id + 'record'} hidden={active !== 'record'}>
       {active === 'record' && <RecordFormContext.Provider value={{
         cancel,
+        setDirty,
         saved: async () => {
+          dirty.current = false;
           close();
           await navigate(url, { replace: true, preserveScroll: true, onlyIfCurrent: true });
         },
@@ -121,5 +158,12 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
         {details ?? registration?.render(close)}
       </RecordFormContext.Provider>}
     </div>
+    {leaving && <Modal open bootstrap manageFocus size="small" title="Alterações não salvas" onClose={() => setLeaving(undefined)}
+      footer={(stay) => <>
+        <Button tone="white" onClick={() => void stay()}>Continuar editando</Button>
+        <Button tone="danger" onClick={leave}>Descartar</Button>
+      </>}>
+      <p>O que você digitou ainda não foi salvo.</p>
+    </Modal>}
   </div>;
 }

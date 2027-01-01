@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Platform\Application\Actions\Accounts;
 
 use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Items\Application\Actions\CreateDefaultItemUnitsAction;
 use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
 use App\Domains\Platform\Application\Data\Accounts\CreateAccountData;
 use App\Domains\Platform\Application\Queries\Accounts\AccountCodeExistsQuery;
@@ -25,6 +26,7 @@ final readonly class CreateAccountAction
         private CreateUserAction $createUser,
         private SendUserInvitationAction $invite,
         private CreateCompanyAction $createCompany,
+        private CreateDefaultItemUnitsAction $createDefaultUnits,
         private AccountCodeExistsQuery $accountCodeExists,
     ) {}
 
@@ -74,6 +76,7 @@ final readonly class CreateAccountAction
 
             // Toda conta nasce com a primeira empresa e a unidade principal (seção 6.5).
             $this->createCompany->execute($data->companyFor($account), $account->id);
+            $this->createDefaultUnits->execute($account->id);
 
             try {
                 return $this->createUser->execute($data->administrator, UserRole::AccountAdministrator, $account);

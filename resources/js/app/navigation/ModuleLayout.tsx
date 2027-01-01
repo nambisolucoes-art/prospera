@@ -43,7 +43,7 @@ export default function ModuleLayout({
   records?: boolean;
   registration?: RecordRegistration;
   recordDetails?: ReactNode;
-  onCloseRecord?: () => void;
+  onCloseRecord?: (restorePosition?: boolean) => void;
 }) {
   const embedded = useContext(RecordFormContext);
   const { props, url } = usePage<SessionProps>();

@@ -1,0 +1,72 @@
+import type { Rate } from '@/app/modules/items/catalog/ItemCatalog.types';
+import { addDays, addMonths } from '@/utils/businessDates';
+import { allocateCents, fromCents, toCents } from '@/utils/money';
+import type { ItemOption } from './Entry.types';
+
+export type ItemState = {
+  key: string; id?: number; item: ItemOption | null; description: string; quantity: string; unit_price: string; discount: string;
+  freight: string; other_costs: string; other_expenses: string; plan_id: string; allocation: Rate[];
+  document_number: string; complement: string; seller_id: string; removable: boolean;
+};
+export type InstallmentState = {
+  key: string; id?: number; due_on: string; amount: string; description: string; document_number: string; payment_method_id: string;
+};
+export type ChargeKey = 'freight' | 'other_costs' | 'other_expenses';
+export type Totals = Record<'discount' | ChargeKey, string>;
+
+let sequence = 0;
+export function newKey() {
+  sequence += 1;
+  return `n${sequence}`;
+}
+
+export function emptyItem(): ItemState {
+  return {
+    key: newKey(), item: null, description: '', quantity: '1', unit_price: '0.00', discount: '0.00', freight: '0.00',
+    other_costs: '0.00', other_expenses: '0.00', plan_id: '', allocation: [], document_number: '', complement: '',
+    seller_id: '', removable: true,
+  };
+}
+
+export function emptyInstallment(due_on: string, amount = '0.00'): InstallmentState {
+  return { key: newKey(), due_on, amount, description: '', document_number: '', payment_method_id: '' };
+}
+
+export function decimalQuantity(value: string) {
+  return value.trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+}
+
+// Quantidade x unitário, arredondado uma vez, meio para cima. Mesmo critério do servidor.
+export function grossCents(quantity: string, unitPrice: string): number {
+  const match = /^(\d{1,6})(?:\.(\d{1,4}))?$/.exec(decimalQuantity(quantity));
+  if (!match) return 0;
+  const units = BigInt(match[1] + (match[2] ?? '').padEnd(4, '0'));
+  return Number((units * BigInt(toCents(unitPrice)) + 5000n) / 10000n);
+}
+
+export function composeEntry(items: ItemState[], totals: Totals, options: {
+  generalDiscount: boolean; generalCharges: boolean; charges: ChargeKey[];
+}) {
+  const gross = items.map(({ quantity, unit_price: price }) => grossCents(quantity, price));
+  const discounts = options.generalDiscount ? allocateCents(toCents(totals.discount), gross)
+    : items.map(({ discount }) => toCents(discount));
+  const bases = gross.map((value, index) => Math.max(0, value - discounts[index]));
+  const weights = bases.some(Boolean) ? bases : gross;
+  const shares = options.charges.map((key) => options.generalCharges ? allocateCents(toCents(totals[key]), weights)
+    : items.map((item) => toCents(item[key])));
+  const rows = items.map((_, index) => {
+    const charges = shares.reduce((sum, share) => sum + share[index], 0);
+    return { gross: gross[index], discount: discounts[index], charges, net: gross[index] - discounts[index] + charges };
+  });
+  const total = (key: 'gross' | 'discount' | 'charges' | 'net') => rows.reduce((sum, row) => sum + row[key], 0);
+  return { rows, gross: total('gross'), discount: total('discount'), charges: total('charges'), net: total('net') };
+}
+
+export function generateInstallments({ first, count, interval, days, total, description, method }: {
+  first: string; count: number; interval: 'month' | 'days'; days: number; total: number; description: string; method: string;
+}): InstallmentState[] {
+  return allocateCents(total, Array.from({ length: count }, () => 1)).map((cents, index) => ({
+    ...emptyInstallment(interval === 'month' ? addMonths(first, index) : addDays(first, index * days), fromCents(cents)),
+    description, payment_method_id: method,
+  }));
+}

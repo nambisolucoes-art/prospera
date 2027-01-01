@@ -12,7 +12,7 @@ export default function ItemFinancialReferenceDialog({ kind, classification, onC
   const plan = kind === 'plan';
 
   return <SelectCreateDialog<{ reference: Reference }>
-    title={plan ? 'Cadastrar conta de resultado' : 'Cadastrar centro de custo'}
+    title={plan ? 'Cadastrar conta de resultado' : 'Cadastrar centro de custos'}
     action={plan ? '@/plano-de-contas' : '@/centros-de-custo'} onClose={onClose}
     onSave={({ reference }) => onSave(reference)}>
     {(errors) => <>

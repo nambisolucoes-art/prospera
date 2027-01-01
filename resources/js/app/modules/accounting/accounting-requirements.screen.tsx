@@ -15,7 +15,7 @@ type Requirement = {
 
 const fields = [
   { name: 'plan_required', label: 'Plano de contas obrigatório' },
-  { name: 'cost_center_required', label: 'Centro de custo obrigatório' },
+  { name: 'cost_center_required', label: 'Centro de custos obrigatório' },
 ] as const;
 
 function ModuleRequirements({ requirement, writable }: { requirement: Requirement; writable: boolean }) {

@@ -18,9 +18,10 @@ export type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   leadingIcon?: string;
   trailingIcon?: string;
   compact?: boolean;
+  layout?: FormFieldProps['layout'];
 };
 
-export function Field({ label, info, error, action, controlAside, leadingIcon, trailingIcon, compact, ...props }: FieldProps) {
+export function Field({ label, info, error, action, controlAside, leadingIcon, trailingIcon, compact, layout = 'horizontal', ...props }: FieldProps) {
   const id = useId();
   const grouped = Boolean(action || leadingIcon || trailingIcon);
   const input = <TextInput {...props} id={id} aria-labelledby={`${id}-label`} invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
@@ -30,18 +31,20 @@ export function Field({ label, info, error, action, controlAside, leadingIcon, t
     : input;
 
   return (
-    <FormField id={id} label={label} info={info} error={error} layout="horizontal" requiredIndicator={props.required} passiveLabel>
+    <FormField id={id} label={label} info={info} error={error} layout={layout} requiredIndicator={props.required} passiveLabel>
       {controlAside ? <div className="business-form__control-row">{control}{controlAside}</div> : control}
     </FormField>
   );
 }
 
-export function MoneyField({ label, error, ...props }: ComponentProps<typeof MoneyInput> & {
+export function MoneyField({ label, info, error, layout = 'horizontal', ...props }: ComponentProps<typeof MoneyInput> & {
   label: string;
+  layout?: FormFieldProps['layout'];
+  info?: string;
   error?: string;
 }) {
   const id = useId();
-  return <FormField id={id} label={label} error={error} layout="horizontal" passiveLabel>
+  return <FormField id={id} label={label} info={info} error={error} layout={layout} requiredIndicator={props.required} passiveLabel>
     <MoneyInput {...props} id={id} aria-labelledby={`${id}-label`}
       invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />
   </FormField>;
@@ -51,8 +54,10 @@ export function MoneyField({ label, error, ...props }: ComponentProps<typeof Mon
  * Data no formulário de negócio: calendário do tema Bold, digitação com máscara DD/MM/AAAA e envio de `AAAA-MM-DD` em `name`.
  * Controlado (`value` e `onChange`) ou não (`defaultValue`). Nunca `type="date"` do navegador.
  */
-export function DateField({ label, info, error, name, value, defaultValue = '', onChange, required, min, max, disabled }: {
-  label: string; info?: string; error?: string; name: string; value?: string; defaultValue?: string;
+export function DateField({ label, info, error, name, value, defaultValue = '', onChange, required, min, max, disabled, month, layout = 'horizontal' }: {
+  // Mês e ano, com valor `AAAA-MM`, como na competência.
+  month?: boolean; layout?: FormFieldProps['layout'];
+  label: string; info?: string; error?: string; name?: string; value?: string; defaultValue?: string;
   onChange?: (value: string) => void; required?: boolean; min?: string; max?: string; disabled?: boolean;
 }) {
   const id = useId();
@@ -60,9 +65,9 @@ export function DateField({ label, info, error, name, value, defaultValue = '', 
   const current = value ?? own;
 
   return (
-    <FormField id={id} label={label} info={info} error={error} layout="horizontal" requiredIndicator={required} passiveLabel>
+    <FormField id={id} label={label} info={info} error={error} layout={layout} requiredIndicator={required} passiveLabel>
       <div className="business-form__short-control">
-        <DatePicker id={id} label={label} name={name} value={current} min={min} max={max} required={required} disabled={disabled}
+        <DatePicker id={id} label={label} month={month} name={name} value={current} min={min} max={max} required={required} disabled={disabled}
           invalid={Boolean(error)} describedBy={error ? `${id}-error` : undefined}
           onChange={(next) => { setOwn(next); onChange?.(next); }} />
       </div>

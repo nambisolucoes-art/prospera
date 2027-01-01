@@ -6,6 +6,7 @@ namespace App\Domains\Items\Domain\Models;
 
 use App\Domains\Audit\Domain\Concerns\AuditsChanges;
 use App\Domains\Audit\Domain\Contracts\Auditable;
+use App\Domains\Items\Domain\Contracts\ClassificationUsage;
 use App\Domains\Items\Domain\DTOs\CreateItemUnitDTO;
 use App\Domains\Items\Domain\DTOs\UpdateItemUnitDTO;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -54,6 +55,12 @@ class ItemUnit extends Model implements Auditable
     {
         if (DB::table('items')->where('account_id', $this->account_id)->where('unit', $this->code)->exists()) {
             throw ValidationException::withMessages(['_form' => 'Esta unidade está em uso no cadastro de itens.']);
+        }
+
+        foreach (app()->tagged('classification.usage') as $usage) {
+            if ($usage instanceof ClassificationUsage && $usage->usesUnit($this->account_id, $this->code)) {
+                throw ValidationException::withMessages(['_form' => 'Esta unidade está em uso no financeiro.']);
+            }
         }
     }
 }

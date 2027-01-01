@@ -4,9 +4,11 @@ import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import MainTablePagination from '@/components/MainTable/MainTablePagination';
 import Modal from '@/components/Modal/Modal';
 import FormTable from '@/components/FormTable/FormTable';
+import { allocateCents, formatCents } from '@/utils/money';
 import type { ApiErrors } from '@/utils/apiRequest';
 import ItemAllocationEditor from './ItemAllocationEditor';
 import type { LinkedReference, Rate, Reference } from './ItemCatalog.types';
+import './ItemCatalog.css';
 
 const percentage = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 type Dialog = { mode: 'add' } | { mode: 'edit'; rate: Rate } | { mode: 'delete' };
@@ -23,6 +25,7 @@ export default function ItemAllocationTable({
   name,
   errors,
   error,
+  amount,
   onChange,
   onReferenceCreated,
 }: {
@@ -37,6 +40,8 @@ export default function ItemAllocationTable({
   name: string;
   errors: ApiErrors;
   error?: string;
+  // Valor em centavos a distribuir: acrescenta a coluna em reais.
+  amount?: number;
   onChange: (rates: Rate[]) => void;
   onReferenceCreated?: (reference: Reference) => void;
 }) {
@@ -56,7 +61,9 @@ export default function ItemAllocationTable({
   const visibleIds = visibleRates.map(({ center_id }) => center_id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
   const canDelete = rates.some(({ center_id }) => selected.includes(center_id));
-  const columnCount = readOnly ? 2 : 4;
+  const columnCount = (readOnly ? 2 : 4) + (amount === undefined ? 0 : 1);
+  const shares = points === 10000 && amount !== undefined
+    ? allocateCents(amount, rates.map(({ percent }) => Math.round(Number(percent) * 100))) : [];
   const names = new Map([...linked, ...centers].map(({ id, code, name, active }) => [
     String(id), code + ' ' + name + (active ? '' : ' (inativo)'),
   ]));
@@ -98,30 +105,31 @@ export default function ItemAllocationTable({
 
   return <div className="items-allocation" data-tour={name} data-invalid={Boolean(error) || undefined}>
     <FormTable tableRef={table} label={required ? label + ', obrigatório' : label}
-      title={<>{required && <span className="formField__required" aria-hidden="true">*</span>}Centros de custo</>}
+      title={<>{required && <span className="formField__required" aria-hidden="true">*</span>}Centros de custos</>}
       striped={!disabled}
       columnCount={columnCount}
       actions={!readOnly && <>
-        <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar centro de custo"
-          aria-label="Adicionar centro de custo" aria-haspopup="dialog"
+        <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar centro de custos"
+          aria-label="Adicionar centro de custos" aria-haspopup="dialog"
           loading={loading}
           disabled={disabled || rates.length >= 100 || (!onReferenceCreated && !centers.some(({ id }) => !rates.some(({ center_id }) => center_id === String(id))))}
           onClick={() => open({ mode: 'add' })} />
         <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" aria-haspopup="dialog"
           title="Excluir selecionados"
-          aria-label="Excluir centros de custo selecionados"
+          aria-label="Excluir centros de custos selecionados"
           disabled={disabled || !canDelete} onClick={() => open({ mode: 'delete' })} />
       </>}
       header={<>
         {!readOnly && <th scope="col" className="form-table__selection">
           <ChoiceControl type="checkbox" tone="primary" id={id} single checked={allSelected}
-            aria-label="Selecionar os centros de custo desta página"
+            aria-label="Selecionar os centros de custos desta página"
             disabled={disabled || visibleIds.length === 0}
             onChange={(checked) => setSelected((current) => checked
               ? [...new Set([...current, ...visibleIds])] : current.filter((id) => !visibleIds.includes(id)))} />
         </th>}
-        <th scope="col">Centro de custo</th>
+        <th scope="col">Centro de custos</th>
         <th scope="col" className="items-allocation__percent">Percentual</th>
+        {amount !== undefined && <th scope="col" className="items-allocation__percent">Valor</th>}
         {!readOnly && <th scope="col" className="form-table__edit">Ações</th>}
       </>}
       footer={
@@ -141,7 +149,7 @@ export default function ItemAllocationTable({
     >
       {visibleRates.map((rate, rowIndex) => {
         const index = offset + rowIndex;
-        const center = names.get(rate.center_id) ?? 'Centro de custo inacessível';
+        const center = names.get(rate.center_id) ?? 'Centro de custos inacessível';
         return <tr key={rate.center_id}>
           {!readOnly && <td className="form-table__selection">
             <ChoiceControl type="checkbox" tone="primary" id={id + '-' + rate.center_id} single
@@ -161,6 +169,7 @@ export default function ItemAllocationTable({
               {errors[name + '.' + index + '.percent']}
             </span>}
           </td>
+          {amount !== undefined && <td>{shares[index] === undefined ? '' : formatCents(shares[index])}</td>}
           {!readOnly && <td className="form-table__edit">
             <div className="business-list__actions">
               <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-pencil" title="Editar rateio"
@@ -170,7 +179,7 @@ export default function ItemAllocationTable({
           </td>}
         </tr>;
       })}
-      {rates.length === 0 && <tr><td colSpan={columnCount}>Nenhum centro de custo informado.</td></tr>}
+      {rates.length === 0 && <tr><td colSpan={columnCount}>Nenhum centro de custos informado.</td></tr>}
     </FormTable>
 
     {rates.length > 0 && <p className="items-allocation__total" role="status">Total {percentage.format(points / 100)}%.

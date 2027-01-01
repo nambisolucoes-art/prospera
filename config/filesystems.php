@@ -65,6 +65,15 @@ return [
             'report' => false,
         ],
 
+        // Anexos dos lançamentos. Privado: o arquivo só sai pela rota do lançamento, depois da permissão.
+        'financial-attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/finance'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

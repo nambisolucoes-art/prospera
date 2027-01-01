@@ -55,7 +55,7 @@ class Client extends Model implements Auditable
             'details.address.city' => 'Cidade',
             'details.address.state' => 'Estado',
             'accounting_requirements.items.plan_required' => 'Plano de contas obrigatório em Itens',
-            'accounting_requirements.items.cost_center_required' => 'Centro de custo obrigatório em Itens',
+            'accounting_requirements.items.cost_center_required' => 'Centro de custos obrigatório em Itens',
         ];
     }
 

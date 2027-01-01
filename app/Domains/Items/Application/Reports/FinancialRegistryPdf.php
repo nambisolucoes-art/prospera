@@ -12,7 +12,7 @@ use App\Support\Pdf\PdfDocument;
 use App\Support\TaxDocument;
 use Carbon\CarbonImmutable;
 
-/** Plano de contas ou centros de custo em A4: uma caixa por raiz e os descendentes em linhas alternadas. */
+/** Plano de contas ou centros de custos em A4: uma caixa por raiz e os descendentes em linhas alternadas. */
 final readonly class FinancialRegistryPdf
 {
     private const LEFT = 20;
@@ -38,7 +38,7 @@ final readonly class FinancialRegistryPdf
         string $search,
     ): string {
         $plan = $kind === FinancialReferenceKind::Plan;
-        $title = $plan ? 'Plano de Contas' : 'Centros de Custo';
+        $title = $plan ? 'Plano de Contas' : 'Centros de Custos';
         $pdf = new PdfDocument($title);
         $pdf->addPage();
         $top = $this->header($pdf, $plan, $title, count($rows), $account, $search);

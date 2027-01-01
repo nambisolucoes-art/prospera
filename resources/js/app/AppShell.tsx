@@ -34,6 +34,7 @@ export default function AppShell({ children, navigation, layout, standalone = fa
   const { props } = useApiPage<SessionProps>();
   const sidebar = useSidebarState();
   const pathname = usePathname();
+  const content = useRef<HTMLElement>(null);
   const activeSidebarCollapsed = !sidebar.mobile && (layout?.collapsed ?? sidebar.collapsed);
   const mobileSidebarOpen = sidebar.mobile && sidebar.mobileOpen;
   const closeMobile = sidebar.closeMobile;
@@ -60,6 +61,7 @@ export default function AppShell({ children, navigation, layout, standalone = fa
       <RouteReady pathname={pathname} />
       {standalone ? (typeof children === 'function' ? children(sidebar) : children) : (
         <div key={layout?.key ?? 'primary'} className={`app-page ${activeSidebarCollapsed ? 'app-page--sidebarCollapsed' : ''} ${mobileSidebarOpen ? 'app-page--mobile-sidebar-open' : ''} ${layout ? 'app-page--layout' : ''} ${layout?.smallMenu ? 'app-page--menuSmall' : ''}`}>
+          <button type="button" className="app-page__skip" onClick={() => content.current?.focus()}>Ir para o conteúdo</button>
           <AppHeader>
             <AccountInspectionBanner />
             <TopBarPrimary
@@ -77,7 +79,7 @@ export default function AppShell({ children, navigation, layout, standalone = fa
             smallMenu={!sidebar.mobile && layout?.smallMenu} header={layout?.sidebarHeader}
             onNavigate={sidebar.mobile ? closeMobile : undefined} />
 
-          <main className="app-content-placeholder" aria-label="Conteúdo principal">
+          <main ref={content} tabIndex={-1} className="app-content-placeholder" aria-label="Conteúdo principal">
             <div className="app-content-placeholder__inner">
               {typeof children === 'function' ? children(sidebar) : children}
             </div>

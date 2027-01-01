@@ -203,7 +203,7 @@ Decisões consolidadas. O registro formal está na seção 28.
 | Código | Decisão | Origem |
 | --- | --- | --- |
 | DA-01 | Hierarquia Tenant > Empresa > Estabelecimento. `clients` continua sendo o tenant (nome físico preservado; conceito "Conta") | [DP] + [R] |
-| DA-02 | Empresa é entidade própria (`companies`), proprietária lógica do catálogo comercial, das relações comerciais e do financeiro | [DP] |
+| DA-02 | Empresa é entidade própria (`companies`), proprietária lógica do catálogo comercial, das relações comerciais e do financeiro. No financeiro, a responsável é a empresa principal da conta, e centros de custos são da conta (plano 005, seção 2.2) | [DP] |
 | DA-03 | Toda empresa tem pelo menos um estabelecimento ativo. A unidade principal é provisionada na mesma transação da empresa | [DP] |
 | DA-04 | Matriz e filial são atributos explícitos do estabelecimento, nunca inferidos do número de ordem do CNPJ | [R] |
 | DA-05 | Documento fiscal tratado por um objeto de valor único (`TaxDocument`): raiz, ordem e dígitos, com suporte a CNPJ alfanumérico; a comparação de pessoa jurídica é feita pela raiz | [R] |
@@ -701,6 +701,8 @@ A listagem de Itens segue as empresas da Área de Trabalho. Plano de contas e Ce
 - A edição da identidade comum exige permissão na conta. Cadastro, leitura e alterações da adesão são autorizados na empresa. Alterações no cadastro valem para operações futuras.
 
 ### 10.4 Financeiro (contrato futuro)
+
+> **Substituído pelo [plano 005](005-quitacoes-contas-e-cartoes.md), seção 2.2.** O financeiro é da conta, com a empresa principal como responsável preenchida pelo servidor, sem estabelecimento. Centros de custos são da conta, e caixas são contas financeiras livres. O texto abaixo fica como registro do contrato original.
 
 - **Responsável:** a empresa é a responsável jurídica (`company_id`) por contas bancárias, contas a receber e a pagar e obrigações. O estabelecimento identifica a origem operacional (`establishment_id`, opcional conforme o documento).
 - **Centros de custo:** pertencem à empresa.

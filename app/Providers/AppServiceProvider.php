@@ -10,6 +10,14 @@ use App\Domains\Access\Application\Context\OrganizationContext;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Audit\Application\Actions\AuditContext;
 use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Finance\Application\Actions\Accounts\FinancePrimaryCompanyUsage;
+use App\Domains\Finance\Application\Actions\Cards\AcquirerPaymentHandler;
+use App\Domains\Finance\Application\Actions\CorporateCards\CorporateCardPaymentHandler;
+use App\Domains\Finance\Application\Actions\Settlements\DirectPaymentHandler;
+use App\Domains\Finance\Application\Queries\Cards\CardTerminalUsage;
+use App\Domains\Finance\Application\Queries\CorporateCards\CorporateCardUsage;
+use App\Domains\Finance\Application\Queries\FinanceCatalogUsage;
+use App\Domains\Finance\Application\Queries\FinancialClassificationUsage;
 use App\Domains\Institutional\Application\Context\HoursResolver;
 use App\Domains\Institutional\Application\Context\ProfileResolver;
 use App\Domains\Institutional\Application\Queries\Profile\ProfileLogoUsage;
@@ -43,6 +51,11 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(ProfileLogoUsage::class, 'media.usage');
+        $this->app->tag(FinancialClassificationUsage::class, 'classification.usage');
+        $this->app->tag(FinanceCatalogUsage::class, 'finance.catalog-usage');
+        $this->app->tag(FinancePrimaryCompanyUsage::class, 'primary-company.usage');
+        $this->app->tag([DirectPaymentHandler::class, AcquirerPaymentHandler::class, CorporateCardPaymentHandler::class], 'finance.payment-handler');
+        $this->app->tag([CardTerminalUsage::class, CorporateCardUsage::class], 'finance.account-dependency');
         $this->app->scoped(AuditContext::class);
         $this->app->scoped(AccountContext::class);
         $this->app->scoped(EffectivePermissions::class);

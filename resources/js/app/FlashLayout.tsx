@@ -16,7 +16,7 @@ export default function FlashLayout({ children }: { children: ReactNode }) {
   const displayed = useRef<unknown>(undefined);
   const sequence = useRef(0);
 
-  useEffect(() => {
+  const show = useCallback((toast: unknown) => {
     if (!toast || toast === displayed.current || typeof toast !== 'object') return;
     if (!('type' in toast) || typeof toast.type !== 'string' || !Object.prototype.hasOwnProperty.call(titles, toast.type)) return;
     if (!('message' in toast) || typeof toast.message !== 'string' || !toast.message.trim()) return;
@@ -32,8 +32,17 @@ export default function FlashLayout({ children }: { children: ReactNode }) {
       autoHideDelay: 5000,
       clickToHide: false,
     };
-    setNotifications((items) => [...items, notification]);
-  }, [toast]);
+    // Uma confirmação nova toma o lugar da anterior, para não cobrir a tela em gravações seguidas.
+    setNotifications((items) => [...items.filter((item) => item.tone !== 'success'), notification]);
+  }, []);
+
+  useEffect(() => show(toast), [show, toast]);
+
+  useEffect(() => {
+    const receive = (event: Event) => show((event as CustomEvent<unknown>).detail);
+    window.addEventListener('prospera:toast', receive);
+    return () => window.removeEventListener('prospera:toast', receive);
+  }, [show]);
 
   const close = useCallback((id: number) => {
     setNotifications((items) => items.filter((item) => item.id !== id));

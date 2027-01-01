@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $tax_root
  * @property string|null $individual_document
  * @property bool $active
+ * @property bool $is_primary
  */
 #[Fillable([
     'account_id',
@@ -50,11 +51,11 @@ class Company extends Model implements Auditable
         'lucro-real' => 'Lucro real',
     ];
 
-    protected $attributes = ['active' => true];
+    protected $attributes = ['active' => true, 'is_primary' => false];
 
     protected function casts(): array
     {
-        return ['active' => 'boolean'];
+        return ['active' => 'boolean', 'is_primary' => 'boolean'];
     }
 
     public static function auditType(): string
@@ -76,6 +77,7 @@ class Company extends Model implements Auditable
             'tax_regime' => 'Regime tributário',
             'main_cnae' => 'CNAE principal',
             'active' => 'Situação',
+            'is_primary' => 'Empresa principal',
         ];
     }
 
@@ -113,6 +115,25 @@ class Company extends Model implements Auditable
             'main_cnae' => $data->mainCnae,
             'active' => $data->active,
         ]);
+    }
+
+    public function markAsPrimary(): void
+    {
+        $this->is_primary = true;
+    }
+
+    public function unmarkAsPrimary(): void
+    {
+        $this->is_primary = false;
+    }
+
+    /** Única empresa ativa da conta: recebe a marca de principal sem ambiguidade. */
+    public function isOnlyActiveInAccount(): bool
+    {
+        return $this->active && ! self::where('account_id', $this->account_id)
+            ->where('active', true)
+            ->when($this->exists, fn ($query) => $query->whereKeyNot($this->getKey()))
+            ->exists();
     }
 
     public function taxDocument(): ?TaxDocument

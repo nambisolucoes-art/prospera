@@ -1,0 +1,35 @@
+.financial-settings__name { width: 24%; }
+.financial-settings__centers { width: 26%; }
+
+[data-tour="financial-settings"] .form-table { margin-bottom: 20px; }
+[data-tour="financial-settings"] .form-table tbody th { font-weight: 400; }
+
+.financial-settings__rates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.financial-settings__copy {
+  padding: 4px 0 0;
+  border: 0;
+  background: none;
+  color: var(--bold-color-primary);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  [data-tour="financial-settings"] .form-table :is(tbody, tr, th, td) { display: block; width: auto; }
+  [data-tour="financial-settings"] .form-table thead { display: none; }
+  [data-tour="financial-settings"] .form-table tbody th { border-bottom: 0; font-weight: 600; }
+  [data-tour="financial-settings"] .form-table tbody td { border-top: 0; }
+}
+
+.financial-settings__note { margin: 0 0 12px; font-size: 12px; }
+.form-table .financial-settings__name ~ th { vertical-align: middle; }
+
+.financial-settings__history { margin: 14px 0 0; font-size: 12px; }
+.financial-settings__history li { padding: 3px 0; }
+
+.financial-settings__heading { margin: 0 0 8px; font-size: 14px; font-weight: 600; }

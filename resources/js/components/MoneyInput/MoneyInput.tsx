@@ -28,20 +28,51 @@ function displaySettledAmount(whole: string, fraction: string | undefined, decim
 }
 
 export default function MoneyInput({
-  name, defaultValue, currency = 'BRL', disabled, ...props
+  name, value, defaultValue, currency = 'BRL', disabled, allowZero = false, onValueChange, ...props
 }: Omit<TextInputProps, 'value' | 'onChange' | 'type' | 'defaultValue'> & {
   defaultValue?: string | number;
+  // Valor decimal controlado. Muda o texto só quando difere do que já está digitado.
+  value?: string;
   currency?: keyof typeof formats;
+  // Zero é uma resposta: aparece como 0,00, e o campo vazio segue vazio para o servidor recusar.
+  allowZero?: boolean;
+  // Recebe o valor decimal a cada mudança, para totais ao vivo.
+  onValueChange?: (amount: string) => void;
 }) {
   const { symbol, decimal, group } = formats[currency];
   const input = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
   const [text, setText] = useState(() => {
-    const { whole, fraction } = splitAmount(String(defaultValue ?? ''), '.');
-    return displaySettledAmount(whole, fraction, decimal, group);
+    const { whole, fraction } = splitAmount(String(value ?? defaultValue ?? ''), '.');
+    return settle(whole, fraction);
   });
+
+  function settle(whole: string, fraction: string | undefined) {
+    if (!allowZero) return displaySettledAmount(whole, fraction, decimal, group);
+    return whole || fraction ? displayAmount(whole, (fraction ?? '').padEnd(2, '0'), decimal, group) : '';
+  }
+
   const { whole, fraction } = splitAmount(text, decimal);
-  const amount = (whole || '0') + '.' + (fraction ?? '').padEnd(2, '0');
+  const amount = decimalOf(text);
+
+  function decimalOf(value: string) {
+    if (allowZero && !value) return '';
+    const parts = splitAmount(value, decimal);
+    return (parts.whole || '0') + '.' + (parts.fraction ?? '').padEnd(2, '0');
+  }
+
+  function update(next: string) {
+    setText(next);
+    onValueChange?.(decimalOf(next));
+  }
+
+  useLayoutEffect(() => {
+    if (value === undefined) return;
+    const next = splitAmount(value, '.');
+    const target = settle(next.whole, next.fraction);
+    if (decimalOf(target) !== decimalOf(text)) setText(target);
+    // O texto digitado só cede quando o valor de fora muda.
+  }, [value]);
 
   useLayoutEffect(() => {
     if (caret.current === null) return;
@@ -67,7 +98,7 @@ export default function MoneyInput({
             position = Math.min(position, formatted.indexOf(decimal));
           }
           if (formatted !== text) caret.current = position;
-          setText(formatted);
+          update(formatted);
         }}
         onPaste={(event) => {
           const field = event.currentTarget;
@@ -76,10 +107,10 @@ export default function MoneyInput({
           if (!/^\d+(?:[.,]\d{1,2})?$/.test(pasted)) return;
           const { whole, fraction } = splitAmount(pasted.replace(/[.,]/, decimal), decimal);
           event.preventDefault();
-          if (whole.length <= 12) setText(displayAmount(whole, fraction, decimal, group));
+          if (whole.length <= 12) update(displayAmount(whole, fraction, decimal, group));
         }}
         onBlur={() => {
-          setText(displaySettledAmount(whole, fraction, decimal, group));
+          setText(settle(whole, fraction));
         }} />
     </InputGroup>
     {name && <input type="hidden" name={name} value={amount} disabled={disabled} />}
