@@ -23,14 +23,15 @@ final readonly class FindFinanceContextQuery
         }
 
         $timezone = DB::table('establishments')->where('company_id', $company->id)->where('is_primary', true)
-            ->value('timezone');
+            ->value('timezone') ?? 'America/Sao_Paulo';
 
         return new FinanceContext(
             $accountId,
             $company->id,
             $company->name,
             $company->taxDocument()?->formatted(),
-            CarbonImmutable::parse(CarbonImmutable::now($timezone ?? 'America/Sao_Paulo')->toDateString()),
+            CarbonImmutable::parse(CarbonImmutable::now($timezone)->toDateString()),
+            $timezone,
         );
     }
 

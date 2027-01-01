@@ -97,18 +97,19 @@ export function tourFor(
     title = receiving ? 'Contas a receber' : 'Contas a pagar';
     help = 'contas-a-receber-e-a-pagar';
     steps = [
-      ...businessListTourSteps({ filters: 'Busque por contraparte, documento ou número e filtre por situação e período. Mais filtros traz competência, forma prevista, plano de contas e centro de custos.' }),
-      at('entry-data', 'Dados gerais', 'Busque a contraparte com ao menos 3 letras. A competência acompanha a emissão até você escolher outra.'),
-      at('entry-items', 'Itens', 'Escolha o item. Valor e classificação vêm do cadastro dele, e podem mudar só aqui.'),
-      at('entry-installments', 'Parcelas', 'Uma parcela acompanha o valor. Use Parcelar para dividir. Depois de salva, use Mudar vencimento.'),
-      at('entry-settle', receiving ? 'Recebimento' : 'Pagamento', 'Marque para dar baixa junto com o cadastro, no todo ou em parte.'),
+      ...businessListTourSteps({ filters: 'Busque por descrição, contraparte ou documento. A lista traz todas as situações: no filtro, marque só as que quer ver.', moreFilters: 'Abra a faixa para filtrar por contraparte, formas, caixa ou banco, valor, competência, item e classificação.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' }),
+      at('entry-export', 'Exportar', 'O botão de PDF abre o menu com Retrato, Paisagem e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela.'),
+      at('entry-data', 'Dados gerais', 'A descrição é o nome do título na listagem. Em branco, vale o nome do item. Clique na contraparte para abrir a lista e busque por nome, CPF ou CNPJ. A competência acompanha a emissão até você escolher outra.'),
+      at('entry-items', 'Itens', 'Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui.'),
+      at('entry-installments', 'Parcelas', 'Use + para adicionar uma parcela ou o raio para gerar várias com simulação. Depois de salva, use Mudar vencimento.'),
+      at('entry-settle', receiving ? 'Recebimento' : 'Pagamento', 'Marque para dar baixa junto com o cadastro, no todo ou em parte. Cada forma tem a própria data.'),
       at('entry-history', 'Baixas registradas', 'Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico.'),
       at('entry-attachments', 'Anexos', 'Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha.'),
     ];
   } else if (path === '/conta/financeiro/cartoes-a-receber') {
     title = 'Cartões a receber';
     help = 'cartoes-a-receber';
-    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo, documento ou lançamento e filtre por situação, maquineta e período. Marque os repasses que caíram juntos e use Compensar.' });
+    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo, documento ou lançamento e filtre por situação. Marque os repasses que caíram juntos e use Compensar.', moreFilters: 'Abra a faixa para filtrar por maquineta, conta e período.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' });
   } else if (path === '/conta/financeiro/cartoes-a-pagar') {
     title = 'Cartões a pagar';
     help = 'cartoes-a-pagar';

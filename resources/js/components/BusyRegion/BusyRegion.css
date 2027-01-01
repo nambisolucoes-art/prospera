@@ -1,0 +1,11 @@
+.busyRegion { position: relative; min-height: 34px; }
+.busyRegion > :not(.busyRegion__loader) { transition: opacity 0.15s; }
+.busyRegion[aria-busy="true"] > :not(.busyRegion__loader) { opacity: 0.35; }
+.busyRegion__loader { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; gap: 8px; color: var(--bold-color-heading); font-size: 12px; font-weight: 600; animation: busyRegion-in 0.15s ease-out; }
+.busyRegion__loader > .loadingIndicator { --loading-indicator-size: 20px; --loading-indicator-color: var(--bold-color-primary); }
+
+@keyframes busyRegion-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .busyRegion__loader { animation: none; }
+  .busyRegion > :not(.busyRegion__loader) { transition: none; }
+}

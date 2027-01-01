@@ -95,6 +95,31 @@ final class FinancialSettlementTest extends TestCase
         $this->artisan('finance:check')->assertSuccessful();
     }
 
+    public function test_payments_on_different_dates_become_one_settlement_per_date(): void
+    {
+        $entry = $this->receivable();
+        $installment = (int) DB::table('financial_installments')->where('entry_id', $entry)->value('id');
+        $payment = fn (string $on, string $amount): array => [
+            'payment_method_id' => $this->method, 'financial_account_id' => $this->cash, 'amount' => $amount, 'effective_on' => $on,
+        ];
+        $send = fn (array $payments) => $this->postJson($this->url.'/financeiro/contas-a-receber/'.$entry.'/baixas', [
+            'version' => DB::table('financial_entries')->where('id', $entry)->value('version'), 'submission_key' => 'datas-'.(++$this->keys),
+            'acknowledged' => true, 'settlement' => [
+                'effective_on' => '2027-01-08', 'installments' => [['id' => $installment, 'principal' => '60.00']], 'payments' => $payments,
+            ],
+        ]);
+        $send([$payment('2027-01-10', '35.00'), $payment('2027-01-08', '20.00')])->assertJsonValidationErrors('settlement.payments');
+        $send([$payment('2027-01-10', '35.00'), $payment('2027-01-11', '25.00')])->assertUnprocessable();
+        $this->assertSame([0, 0], [$this->balance(), $this->settled($entry)]);
+
+        $send([$payment('2027-01-10', '35.00'), $payment('2027-01-08', '20.00'), $payment('2027-01-08', '5.00')])->assertOk();
+        $this->assertSame([6000, 6000], [$this->balance(), $this->settled($entry)]);
+        $this->assertEquals([['2027-01-08', 25], ['2027-01-10', 35]], DB::table('financial_settlements')->orderBy('effective_on')
+            ->join('financial_settlement_installments as part', 'part.settlement_id', '=', 'financial_settlements.id')
+            ->get(['effective_on', 'principal'])->map(fn ($row): array => [substr((string) $row->effective_on, 0, 10), (float) $row->principal])->all());
+        $this->artisan('finance:check')->assertSuccessful();
+    }
+
     public function test_refund_reopens_the_debt_and_protects_the_settlement(): void
     {
         $entry = $this->receivable();
@@ -414,6 +439,110 @@ final class FinancialSettlementTest extends TestCase
         $this->postJson("{$side}/cartoes-a-pagar/faturas/{$bill}/desfazer", $undo)->assertOk();
         $this->assertSame(10000, $this->balance());
         $this->artisan('finance:check')->assertSuccessful();
+    }
+
+    public function test_last_changed_entry_comes_first_and_the_list_shows_its_description(): void
+    {
+        $base = $this->url.'/financeiro/contas-a-receber';
+        $order = fn (): array => $this->getJson($base.'?status=all')->assertOk()->json('rows.data.*.entry_id');
+        $first = $this->receivable('60.00', 'primeira');
+        $this->travel(1)->minutes();
+        $second = $this->receivable('35.00', 'segunda');
+        $this->assertSame([$second, $first], $order());
+
+        $this->travel(1)->minutes();
+        $this->settle($first, '20.00')->assertOk();
+        $this->assertSame([$first, $second], $order());
+
+        $this->travel(1)->minutes();
+        $this->postJson($base."/{$second}/cancelar", ['reason' => 'Lançada errada', ...$this->submission($second)])->assertOk();
+        $this->assertSame([$second, $first], $order());
+
+        $this->travel(1)->minutes();
+        $operation = (int) DB::table('financial_settlements')->where('entry_id', $first)->value('operation_id');
+        $this->reverse('receber', $first, $operation, 'baixas')->assertOk();
+        $this->assertSame([$first, $second], $order());
+
+        // Sem descrição própria, vale o nome do item. A busca encontra os dois.
+        DB::table('financial_entries')->where('id', $second)->update(['description' => 'Aluguel de janeiro']);
+        $this->getJson($base.'?status=all&search=aluguel')->assertOk()->assertJsonCount(1, 'rows.data')
+            ->assertJsonPath('rows.data.0.title', 'Aluguel de janeiro');
+        $this->getJson($base.'?status=all&search=consultoria')->assertOk()->assertJsonCount(2, 'rows.data')
+            ->assertJsonPath('rows.data.0.title', 'Consultoria');
+    }
+
+    public function test_export_follows_the_screen_filters_and_its_own_permission(): void
+    {
+        $paid = $this->receivable('60.00', 'paga');
+        $this->settle($paid, '20.00')->assertOk();
+        $canceled = $this->receivable('35.00', 'cancelada');
+        $this->postJson($this->url."/financeiro/contas-a-receber/{$canceled}/cancelar", [
+            'reason' => 'Lançada errada', ...$this->submission($canceled),
+        ])->assertOk();
+        $base = $this->url.'/financeiro/contas-a-receber';
+        $csv = fn (string $query): string => $this->get($base.'/exportar/csv?'.$query)->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename="contas-a-receber.csv"')->streamedContent();
+
+        $lines = explode("\r\n", trim($csv('status=all')));
+        $this->assertCount(3, $lines);
+        $this->assertStringContainsString('"Ana Cliente";11.444.777/0001-61;', $lines[1]);
+        $this->assertStringContainsString(';Consultoria;', $lines[1]);
+        $this->assertStringContainsString(';10/01/2027;Caixa;;60,00;0,00;0,00;20,00;40,00;Parcial', $lines[1]);
+        $this->assertStringEndsWith(';35,00;0,00;0,00;0,00;0,00;Cancelada', $lines[2]);
+
+        // Cada filtro novo encontra e exclui, na tela e no arquivo.
+        $found = fn (string $query): int => $this->getJson($base.'?status=all&'.$query)->assertOk()->json('rows.total');
+        foreach ([
+            'counterparty='.$this->customer => 2, 'counterparty=999' => 0, 'counterparty_status=inactive' => 0,
+            'counterparty_status=active' => 2, 'description=consul' => 2, 'description=outra' => 0, 'item='.$this->item => 2,
+            'item=999' => 0, 'seller=999' => 0, 'tag=999' => 0, 'paid_method='.$this->method => 1, 'account='.$this->cash => 1,
+            'account='.$this->cash.'&paid_method=999' => 0, 'value_from=40&value_to=60' => 1,
+            'value_type=balance&value_from=40&value_to=40' => 1, 'value_type=paid&value_from=20' => 1, 'value_type=paid&value_to=19.99' => 1,
+            'date_type=canceled&from=2027-01-10&to=2027-01-10' => 1, 'date_type=canceled&from=2027-01-11' => 0,
+            'date_type=rescheduled&from=2027-01-01' => 0,
+        ] as $query => $total) {
+            $this->assertSame($total, $found($query), $query);
+            $this->assertCount($total + 1, explode("\r\n", trim($csv('status=all&'.$query))), $query);
+        }
+        $this->getJson($base.'?status=open,partial')->assertOk()->assertJsonPath('rows.total', 1);
+        $this->getJson($base.'?status=all&item='.$this->item)->assertJsonPath('selected.item.label', 'Consultoria');
+        // Sem digitar nada, a busca já traz a lista, com o documento completo para quem consulta clientes.
+        $this->getJson($base.'/contrapartes')->assertOk()->assertJsonPath('more', false)
+            ->assertJsonPath('options.0.document', '11.444.777/0001-61');
+        $this->getJson($base.'/contrapartes?page=2')->assertOk()->assertJsonCount(0, 'options');
+        $this->getJson($base.'/itens')->assertOk()->assertJsonPath('options.0.label', 'Consultoria');
+        $this->getJson($base.'/filtros/contrapartes?q=Ana')->assertOk()->assertJsonPath('options.0.value', (string) $this->customer);
+
+        // Situações somam entre si. Sem nenhuma, vêm todas, inclusive a cancelada.
+        foreach (['' => 2, 'partial' => 1, 'canceled' => 1, 'partial,canceled' => 2, 'open,overdue,settled' => 0, 'all' => 2,
+            'open,overdue,partial,partial_overdue,settled' => 1] as $status => $total) {
+            $this->getJson($base.'?status='.$status)->assertOk()->assertJsonPath('rows.total', $total);
+        }
+        $this->travelTo('2027-02-20');
+        $this->getJson($base.'?status=partial')->assertOk()->assertJsonPath('rows.total', 0);
+        $this->getJson($base.'?status=partial_overdue')->assertOk()->assertJsonPath('rows.total', 1);
+        $this->travelBack();
+        $this->getJson($base.'?status=outra')->assertUnprocessable();
+
+        foreach (['retrato', 'paisagem', 'sintetico'] as $layout) {
+            $pdf = (string) $this->get($base.'/exportar/'.$layout.'?status=all')->assertOk()
+                ->assertHeader('Content-Type', 'application/pdf')->getContent();
+            $this->assertStringStartsWith('%PDF-1.4', $pdf);
+            $this->assertStringContainsString($layout === 'retrato' ? '[0 0 595 842]' : '[0 0 842 595]', $pdf);
+        }
+        $this->get($base.'/exportar/retrato?mark=refunded,reversed&status=open,partial_overdue')->assertOk();
+        $this->get($base.'/exportar/xls')->assertNotFound();
+
+        $role = $this->role($this->account, 'Consulta', ['account.receivables.list']);
+        $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
+        $this->getJson($base)->assertOk()->assertJsonPath('abilities.export', false);
+        $this->getJson($base.'/exportar/csv')->assertForbidden();
+
+        // Quem lança sem consultar clientes vê o documento mascarado.
+        $role = $this->role($this->account, 'Lançador', ['account.receivables.list', 'account.receivables.create']);
+        $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
+        $masked = (string) $this->getJson($base.'/contrapartes')->assertOk()->json('options.0.document');
+        $this->assertSame('11.444.777/****-**', $masked);
     }
 
     private function terminal(bool $fees = false): int

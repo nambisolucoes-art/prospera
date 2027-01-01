@@ -10,6 +10,7 @@ import { useApiPage } from '@/hooks/useApiPage';
 import { toCents } from '@/utils/money';
 import type { CatalogRow } from '@/app/modules/finance/catalogs/FinancialCatalog';
 import type { Option } from '@/app/modules/finance/shared/Finance.types';
+import { personColumns } from '@/app/modules/finance/shared/selectColumns';
 import './Cards.css';
 
 type Unit = 'days' | 'months';
@@ -90,7 +91,7 @@ export default function CardTerminalFields({ errors, entry, options }: { errors:
         {costs && <>
           <input type="hidden" name="supplier_id" value={supplier?.value ?? ''} />
           <input type="hidden" name="fee_item_id" value={item?.value ?? ''} />
-          <RemoteSelect label="Operadora" info="Fornecedor que cobra a taxa, por exemplo a Stone." required minimum={3} source="@/financeiro/maquinetas/operadoras" value={supplier} error={errors.supplier_id}
+          <RemoteSelect label="Operadora" info="Fornecedor que cobra a taxa, por exemplo a Stone." required columns={personColumns} source="@/financeiro/maquinetas/operadoras" value={supplier} error={errors.supplier_id}
             onChange={setSupplier} menuAction={auth.permissions.includes('account.suppliers.create')
               ? { label: 'Cadastrar fornecedor', onSelect: () => setCreating(true) } : undefined} />
           <RemoteSelect label="Item de despesa da taxa" info="Item usado para lançar a taxa, por exemplo Taxa de cartão." required source="@/financeiro/maquinetas/itens" value={item} error={errors.fee_item_id} onChange={setItem} />

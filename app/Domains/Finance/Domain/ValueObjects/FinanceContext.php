@@ -15,5 +15,6 @@ final readonly class FinanceContext
         public string $companyName,
         public ?string $companyDocument,
         public CarbonImmutable $today,
+        public string $timezone = 'America/Sao_Paulo',
     ) {}
 }

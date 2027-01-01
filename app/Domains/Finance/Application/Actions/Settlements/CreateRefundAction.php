@@ -130,6 +130,7 @@ final readonly class CreateRefundAction
 
                 $entry->version++;
                 $entry->saveOrFail();
+                $entry->bringToTop();
                 AuditLog::record('financial-entry', $entry->id, $entry->account_id, 'refunded', $entry->auditLabel(), array_filter([
                     'refunded' => ['label' => 'Valor devolvido', 'before' => null, 'after' => $cash->formatted()],
                     'abated' => $abated->isZero() ? null : ['label' => 'Saldo abatido', 'before' => null, 'after' => $abated->formatted()],

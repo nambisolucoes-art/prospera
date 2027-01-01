@@ -5,6 +5,7 @@ import SelectCreateDialog from '@/components/SelectControl/SelectCreateDialog';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { CatalogRow } from '@/app/modules/finance/catalogs/FinancialCatalog';
 import type { Option } from '@/app/modules/finance/shared/Finance.types';
+import { personColumns } from '@/app/modules/finance/shared/selectColumns';
 import '@/app/modules/finance/cards/Cards.css';
 
 export type CorporateCard = CatalogRow & {
@@ -36,7 +37,7 @@ export default function CorporateCardFields({ errors, entry, options }: { errors
       }} controlAside={<span role="status" className="formField__hint card-digits">{trimmed && 'Ficaram só os quatro últimos.'}</span>} />
     <Select label="Bandeira" name="brand_id" searchable error={errors.brand_id} defaultValue={String(entry?.brand_id ?? '')}
       options={[{ value: '', label: 'Não informada' }, ...keep(options.brands, entry?.brand_id, entry?.brand)]} />
-    <RemoteSelect label="Emissor" info="Fornecedor que cobra a fatura, por exemplo o banco." required minimum={3} source="@/financeiro/cartoes-da-empresa/emissores"
+    <RemoteSelect label="Emissor" info="Fornecedor que cobra a fatura, por exemplo o banco." required columns={personColumns} source="@/financeiro/cartoes-da-empresa/emissores"
       value={supplier} error={errors.supplier_id} onChange={setSupplier} menuAction={auth.permissions.includes('account.suppliers.create')
         ? { label: 'Cadastrar fornecedor', onSelect: () => setCreating(true) } : undefined} />
     <Field label="Fecha no dia" name="closing_day" required compact inputMode="numeric" maxLength={2} defaultValue={entry?.closing_day} error={errors.closing_day}

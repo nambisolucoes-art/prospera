@@ -2,13 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { DateField, Field, MoneyField, Select } from '@/components/MainForm/FormFields';
 import { MainFormActions } from '@/components/MainForm/MainForm';
 import Modal from '@/components/Modal/Modal';
+import TotalCards from '@/components/TotalCards/TotalCards';
 import { useApiForm } from '@/hooks/useApiForm';
 import { formatCents, fromCents, toCents } from '@/utils/money';
 import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
 import { useSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
 import ConflictReload, { useCurrentEntry } from './ConflictReload';
 import PaymentLines from './PaymentLines';
-import { cardRefunds, newPayment, paymentAmounts, refundPayment } from './settlementMath';
+import { cardRefunds, paymentAmounts, refundPayment, type PaymentState } from './settlementMath';
 import { refundEffects, refundOutcomes, useEntryScope, type EntryDetails, type RefundOutcome } from './Entry.types';
 
 // Dinheiro que voltou de fato. A escolha do que aconteceu decide se o saldo reabre ou se a venda diminui.
@@ -28,7 +29,7 @@ export default function RefundDialog({ entry: opened, onSaved, onClose }: {
   const [reason, setReason] = useState('');
   const [returned, setReturned] = useState('0.00');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
-  const [payments, setPayments] = useState(() => [newPayment('', options.accounts.length === 1 ? options.accounts[0].value : '')]);
+  const [payments, setPayments] = useState<PaymentState[]>([]);
 
   // Dívida mantida: valor por parcela. Nos outros casos, o valor por parcela é o saldo abatido.
   const owed = outcome === 'owed';
@@ -85,19 +86,21 @@ export default function RefundDialog({ entry: opened, onSaved, onClose }: {
             error={errors[`installments.${row.index}.amount`]} onValueChange={(value) => setAmounts({ ...amounts, [row.id]: value })} />
           <p className="formField__hint business-form__control-start entry-hint">{owed ? text.paid : 'Saldo'}: {formatCents(row.limit)}</p>
         </div>)}
-        <PaymentLines payments={payments} amounts={lines} on={effectiveOn} source={entry}
-          methods={[...cardRefunds(entry, owed), ...options.refund_methods]} outgoing={receivable} prefix="payments"
-          label="Formas da devolução" errors={errors} onChange={setPayments}>Adicionar forma</PaymentLines>
+        <div className="entry-payments">
+          <PaymentLines payments={payments} amounts={lines} due={cash} on={effectiveOn} source={entry}
+            methods={[...cardRefunds(entry, owed), ...options.refund_methods]} outgoing={receivable} prefix="payments"
+            label="Formas da devolução" name="forma" errors={errors}
+            onChange={(next) => { setPayments(next); form.clearErrorsUnder('payments'); }} />
+          {errors.payments ? <p role="alert" className="formField__error">{errors.payments}</p>
+            : payments.length > 0 && missing !== 0 && <p role="status" className="formField__error">
+              {missing > 0 ? `Faltam ${formatCents(missing)} nas formas.` : `As formas passam ${formatCents(-missing)}.`}</p>}
+        </div>
       </>}
       <Field label="Motivo" required maxLength={500} value={reason} error={errors.reason} onChange={(event) => setReason(event.target.value)} />
-      {outcome !== '' && <dl className="entry-summary" aria-live="polite">
-        <div><dt>Total devolvido</dt><dd>{formatCents(cash)}</dd></div>
-        {!owed && balance > 0 && <div><dt>Saldo abatido</dt><dd>{formatCents(abated)}</dd></div>}
-        <div><dt>Saldo do lançamento depois</dt><dd>{formatCents(Math.max(0, balance + (owed ? cash : -abated)))}</dd></div>
-      </dl>}
-      {errors.payments ? <p role="alert" className="formField__error entry-summary__error">{errors.payments}</p>
-        : outcome !== '' && missing !== 0 && <p role="status" className="formField__error entry-summary__error">
-          {missing > 0 ? `Faltam ${formatCents(missing)} nas formas.` : `As formas passam ${formatCents(-missing)}.`}</p>}
+      {outcome !== '' && <TotalCards totals={[
+        { label: 'Total devolvido', value: formatCents(cash) }, ...(!owed && balance > 0 ? [{ label: 'Saldo abatido', value: formatCents(abated) }] : []),
+        { label: 'Saldo depois', value: formatCents(Math.max(0, balance + (owed ? cash : -abated))) },
+      ]} />}
       <AcknowledgeField errors={errors} />
       {errors._form && <p className="formField__error" role="alert">{errors._form}</p>}
       <ConflictReload form={form} onReload={reload} />

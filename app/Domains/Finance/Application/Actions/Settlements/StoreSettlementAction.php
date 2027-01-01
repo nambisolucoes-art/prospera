@@ -56,7 +56,7 @@ final readonly class StoreSettlementAction
                 'fine' => ($row['fine'] ?? Money::zero())->decimal(),
             ]);
             $settled = Money::cents(Money::of($saved->get($id)?->settled_amount)->cents + $sign * $row['principal']->cents);
-            DB::table('financial_installments')->where('id', $id)->update(['settled_amount' => $settled->decimal()]);
+            DB::table('financial_installments')->where('id', $id)->update(['settled_amount' => $settled->decimal(), 'changed_at' => now()]);
         }
 
         // As formas com conta seguem a mesma ordem dos movimentos da operação.

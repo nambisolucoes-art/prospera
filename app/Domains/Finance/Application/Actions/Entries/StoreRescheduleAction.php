@@ -32,7 +32,7 @@ final readonly class StoreRescheduleAction
             'reason' => $reason, 'undoes_id' => $undoesId, 'user_id' => Auth::id(), 'created_at' => now(),
             'last_settlement_id' => self::lastSettlement((int) $installment->id),
         ]);
-        DB::table('financial_installments')->where('id', $installment->id)->update(['due_on' => $dueOn]);
+        DB::table('financial_installments')->where('id', $installment->id)->update(['due_on' => $dueOn, 'changed_at' => now()]);
 
         $entry->version++;
         $entry->saveOrFail();

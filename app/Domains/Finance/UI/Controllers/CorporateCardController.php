@@ -56,12 +56,13 @@ final readonly class CorporateCardController
             Gate::authorize('account.corporate-cards.create', $node);
         }
 
-        return response()->json(['options' => $search->execute(
+        return response()->json($search->execute(
             $this->findContext->require($node->accountId),
             EntryDirection::Payable,
-            (string) $request->query('q', ''),
+            mb_substr((string) $request->query('q', ''), 0, 120),
+            min(1000, max(1, $request->integer('page', 1))),
             false,
-        )]);
+        ));
     }
 
     public function store(Request $request, OrganizationContext $context, CreateCorporateCardAction $create): JsonResponse

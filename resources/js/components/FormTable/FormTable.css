@@ -73,10 +73,40 @@
   justify-content: center;
 }
 
+/* O total desce para baixo da paginação quando não cabem lado a lado. */
+.form-table__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; background: var(--bold-color-border); }
+.form-table__footer > .business-list__footer { flex: 1 1 auto; }
+.form-table__totals { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 18px; margin-inline-start: auto; padding: 6px 12px; color: var(--bold-color-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.form-table__totals > [data-tone="danger"] { color: var(--bold-color-danger); }
+.form-table__edit--wide { width: 92px; }
+.form-table tr[data-highlight] { outline: 2px solid var(--bold-color-primary); outline-offset: -2px; }
+.form-table .form-table__amount { width: 130px; text-align: start; font-variant-numeric: tabular-nums; }
+.form-table .form-table__short { width: 110px; }
+
+/* Substitui no celular o que as colunas escondidas mostravam. */
+.form-table__narrow { display: none; }
+
+@media (max-width: 767px) {
+  .form-table__narrow { display: block; }
+  .form-table .form-table__wide { display: none; }
+  .form-table .form-table__amount { width: 104px; }
+}
+
 @media (max-width: 420px) {
   .form-table__toolbar {
+    grid-template-columns: auto minmax(0, 1fr);
     padding-inline: 5px;
   }
+
+  .form-table__toolbar > span { text-align: end; }
+
+  .form-table :is(th, td):not(tfoot td, [colspan]) { padding-inline: 4px; font-size: 12px; }
+  .form-table > thead > tr > th { font-size: 11px; letter-spacing: -0.2px; }
+  .form-table .form-table__selection { width: 28px; }
+  .form-table .form-table__amount { width: 76px; }
+  .form-table .form-table__edit { width: 42px; }
+  .form-table > thead > tr > .form-table__edit { padding-inline: 1px; }
+  .form-table__edit .business-list__actions { flex-wrap: wrap; }
 
   .form-table__actions .button {
     padding-inline: 6px;

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import Button from '@/components/Button/Button';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
+import CollapsePanel from '@/components/CollapsePanel/CollapsePanel';
 import MainTable from '@/components/MainTable/MainTable';
 import MainTableSearch from '@/components/MainTable/MainTableSearch';
-import MainTableTotals from '@/components/MainTable/MainTableTotals';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
+import Overview, { percentOf } from '@/components/Overview/Overview';
 import PeriodFilter from '@/components/PeriodFilter/PeriodFilter';
 import SelectControl from '@/components/SelectControl/SelectControl';
 import TableLabel from '@/components/TableLabel/TableLabel';
@@ -37,7 +38,7 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, today, li
   const canClear = writable && abilities.clear;
   const { query, setQuery, submit, apply } = useMainTableFilters(receivablesPath, filters.search);
   const [dialog, setDialog] = useState<Dialog>();
-  const [more, setMore] = useState(Boolean(filters.terminal || filters.account || filters.from || filters.to || !['', 'due'].includes(filters.date_type)));
+  const active = [filters.terminal, filters.account, filters.from, filters.to, !['', 'due'].includes(filters.date_type)].filter(Boolean).length;
   // A seleção vale para o filtro em que foi feita e atravessa as páginas dele.
   const scope = JSON.stringify(filters);
   const [chosen, setChosen] = useState<{ scope: string; ids: number[]; all: boolean; nets: Record<number, number> }>({ scope, ids: [], all: false, nets: {} });
@@ -50,6 +51,8 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, today, li
   // Guarda o líquido de cada repasse marcado, porque a seleção atravessa as páginas.
   const choose = (ids: number[]) => setChosen({ scope, ids, all: false, nets: { ...selected.nets, ...Object.fromEntries(rows.data.map(({ id, expected }) => [id, toCents(expected)])) } });
   const chosenNet = selected.ids.reduce((sum, id) => sum + (selected.nets[id] ?? 0), 0);
+  const [open, cleared] = [totals.open, totals.cleared].map(toCents);
+  const showsCleared = !['', 'overdue', 'pending'].includes(filters.status);
   const close = () => setDialog(undefined);
   const saved = async () => {
     choose([]);
@@ -60,6 +63,26 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, today, li
   return <ModuleLayout tenant title="Cartões a receber">
     <MainTable label="Cartões a receber" preferenceKey="card-receivables" page={rows} rows={rows.data} rowKey={(row) => row.id}
       empty={filters.search && !filters.status ? 'Nenhum repasse a receber nesta busca. Os já compensados aparecem em Todos.' : 'Nenhum repasse encontrado.'}
+      moreFilters={<CollapsePanel title="Mais filtros" defaultOpen={active > 0} tourTarget="business-more-filters"
+        summary={active > 0 && <small>{active === 1 ? '1 em uso' : `${active} em uso`}</small>}><div className="entry-filters">
+        <SelectControl id="card-receivables-terminal" label="Maquineta" searchable value={filters.terminal} onChange={(terminal) => apply({ terminal })}
+          options={[{ value: '', label: 'Todas as maquinetas' }, ...terminals]} />
+        {accounts.length > 1 && <SelectControl id="card-receivables-account" label="Conta de depósito" searchable value={filters.account}
+          onChange={(account) => apply({ account })} options={[{ value: '', label: 'Todas as contas' }, ...accounts]} />}
+        <SelectControl id="card-receivables-date" label="Data de" value={filters.date_type} onChange={(date_type) => apply({ date_type })} options={[
+          { value: 'due', label: 'Por previsão' }, { value: 'cleared', label: 'Por depósito' }, { value: 'sold', label: 'Por venda' },
+        ]} />
+        <PeriodFilter id="card-receivables" from={filters.from} to={filters.to} onChange={apply} />
+      </div></CollapsePanel>}
+      overview={totals.open !== undefined && <Overview preferenceKey="card-receivables" cards={[
+        { title: 'A receber', cents: open, iconClass: 'md md-credit-card', tone: 'warning', progress: {
+          label: 'Repasses', note: String(totals.open_count), parts: [{ percent: percentOf(open, showsCleared ? open + cleared : open), tone: 'warning' }] } },
+        { title: 'Previsto até hoje', cents: toCents(totals.expected), iconClass: 'md md-event-available', tone: 'info', progress: {
+          label: 'Do a receber', parts: [{ percent: percentOf(toCents(totals.expected), open), tone: 'info' }] } },
+        // Entre os que ainda faltam receber, a soma seria só a parte já depositada dos parciais.
+        ...(showsCleared ? [{ title: 'Compensado', cents: cleared, iconClass: 'md md-done-all', tone: 'success' as const, progress: {
+          label: 'Do total', parts: [{ percent: percentOf(cleared, open + cleared), tone: 'success' as const }] } }] : []),
+      ]} />}
       toolbarActions={writable && <>
         {canClear && count > 0 && <Button className="business-list__toolbar-action" tone="success" aria-haspopup="dialog" title="Líquido previsto dos repasses marcados"
           onClick={() => clear(selected.all ? { filters, count } : { ids: selected.ids })}>Compensar ({count}){!selected.all && `, líquido ${formatCents(chosenNet)}`}</Button>}
@@ -75,15 +98,6 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, today, li
           { value: '', label: 'A receber' }, { value: 'overdue', label: 'Atrasados' }, { value: 'pending', label: 'Parciais' },
           { value: 'cleared', label: 'Compensados' }, { value: 'canceled', label: 'Cancelados' }, { value: 'reversed', label: 'Estornados' }, { value: 'all', label: 'Todos' },
         ]} />
-        <Button className="entry-filters__more" tone="white" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Menos filtros' : 'Mais filtros'}</Button>
-        {more && <div className="entry-filters"><SelectControl id="card-receivables-terminal" label="Maquineta" searchable value={filters.terminal} onChange={(terminal) => apply({ terminal })}
-          options={[{ value: '', label: 'Todas as maquinetas' }, ...terminals]} />
-        {accounts.length > 1 && <SelectControl id="card-receivables-account" label="Conta de depósito" searchable value={filters.account}
-          onChange={(account) => apply({ account })} options={[{ value: '', label: 'Todas as contas' }, ...accounts]} />}
-        <SelectControl id="card-receivables-date" label="Data de" value={filters.date_type} onChange={(date_type) => apply({ date_type })} options={[
-          { value: 'due', label: 'Por previsão' }, { value: 'cleared', label: 'Por depósito' }, { value: 'sold', label: 'Por venda' },
-        ]} />
-        <PeriodFilter id="card-receivables" from={filters.from} to={filters.to} onChange={apply} /></div>}
         {filters.sale && <Button tone="white" onClick={() => apply({ sale: '', status: '' })}>Ver todas as vendas</Button>}
       </>}
       columns={[
@@ -108,10 +122,10 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, today, li
         { id: 'sold', label: 'Venda', width: 100, fixed: true, optional: true, render: (row) => formatDate(row.sold_on) },
         { id: 'account', label: 'Conta', width: 130, optional: true, render: (row) => row.account },
         { id: 'cleared', label: 'Depósito em', width: 110, fixed: true, optional: filters.status !== 'cleared', render: (row) => row.cleared_on && formatDate(row.cleared_on) },
-        { id: 'gross', label: 'Valor', width: 110, hideBelow: 620, fixed: true, align: 'end', render: (row) => formatMoney(row.gross) },
-        { id: 'fee', label: 'Taxa prevista', width: 126, hideBelow: 1000, fixed: true, align: 'end', render: (row) => formatMoney(row.fee) },
-        { id: 'net', label: 'Líquido', width: 110, hideBelow: 1250, fixed: true, align: 'end', render: (row) => formatMoney(row.net) },
-        { id: 'open', label: 'Falta receber', width: 126, compact: !narrow, compactWidth: 98, fixed: true, align: 'end', render: (row) => formatMoney(row.open) },
+        { id: 'gross', label: 'Valor', width: 110, hideBelow: 620, fixed: true, render: (row) => formatMoney(row.gross) },
+        { id: 'fee', label: 'Taxa prevista', width: 126, hideBelow: 1000, fixed: true, render: (row) => formatMoney(row.fee) },
+        { id: 'net', label: 'Líquido', width: 110, hideBelow: 1250, fixed: true, render: (row) => formatMoney(row.net) },
+        { id: 'open', label: 'Falta receber', width: 126, compact: !narrow, compactWidth: 98, fixed: true, render: (row) => formatMoney(row.open) },
         { id: 'status', label: 'Situação', width: 138, fixed: true, render: (row) => <><RowStatus row={row} />
           {row.nature && <small className="entry-marks" title={row.nature}>{row.nature}</small>}
           {toCents(row.cancelled) > 0 && row.status !== 'canceled' && <small className="entry-marks">Cancelado {formatMoney(row.cancelled)}</small>}</> },
@@ -121,12 +135,7 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, today, li
           {abilities.view && <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-info" title="Visualizar" aria-haspopup="dialog"
             aria-label={`Abrir repasse de ${receivableName(row)}`} onClick={() => setDialog({ mode: 'view', id: row.id })} />}
         </div> },
-      ]}
-      totals={totals.open !== undefined && <MainTableTotals label="Totais do filtro" items={[
-        { label: 'A receber', value: formatMoney(totals.open) }, { label: 'Previsto até hoje', value: formatMoney(totals.expected) },
-        // Entre os que ainda faltam receber, a soma seria só a parte já depositada dos parciais.
-        ...(['', 'overdue', 'pending'].includes(filters.status) ? [] : [{ label: 'Compensado', value: formatMoney(totals.cleared) }]),
-      ]} />} />
+      ]} />
     {dialog?.mode === 'clear' && <ClearingDialog selection={dialog.selection} onClose={close} onSaved={saved} />}
     {dialog?.mode === 'view' && <ReceivableDialog id={dialog.id} abilities={abilities} writable={writable} onClose={close} onSaved={saved}
       onDeposit={(operation) => setDialog({ mode: 'deposit', operation })} onClear={() => clear({ ids: [dialog.id] })} />}

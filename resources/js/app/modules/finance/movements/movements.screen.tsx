@@ -70,7 +70,7 @@ function Movements({ rows, filters, accounts, today, abilities }: Exclude<Props,
         </> },
         { id: 'document', label: 'Documento', width: 110, hideBelow: 1100, render: (row) => row.document ?? '' },
         { id: 'description', label: 'Descrição', width: 180, hideBelow: 760, render: (row) => row.reason ?? row.description ?? '' },
-        { id: 'amount', label: 'Valor', width: 130, compact: true, compactWidth: 100, fixed: true, align: 'end', render: (row) =>
+        { id: 'amount', label: 'Valor', width: 130, compact: true, compactWidth: 100, fixed: true, render: (row) =>
           <span className={row.reversed ? 'movement-amount--reversed' : undefined}>
             <MaskedAmount value={row.amount} signed={row.kind !== 'transfer'} /></span> },
         { id: 'status', label: 'Situação', width: 110, fixed: true, render: (row) => row.reversed

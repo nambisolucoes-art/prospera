@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Field } from '@/components/MainForm/FormFields';
 import RemoteSelect from '@/components/SelectControl/RemoteSelect';
 import SelectCreateDialog from '@/components/SelectControl/SelectCreateDialog';
-import TableLabel from '@/components/TableLabel/TableLabel';
 import { useApiPage } from '@/hooks/useApiPage';
+import { personColumns } from '@/app/modules/finance/shared/selectColumns';
 import { useEntryScope, wording, type CounterpartyOption } from './Entry.types';
 
 // Cliente ou fornecedor, com busca no servidor e cadastro rápido.
@@ -16,11 +16,8 @@ export default function CounterpartyField({ label = 'Contraparte', side, value, 
   const { props: { auth } } = useApiPage();
   const [creating, setCreating] = useState(false);
   return <>
-    <RemoteSelect<CounterpartyOption> label={label} required minimum={3} source={`${text.path}/contrapartes`} value={value} error={error}
+    <RemoteSelect<CounterpartyOption> label={label} required columns={personColumns} source={`${text.path}/contrapartes`} value={value} error={error}
       disabled={disabled} onChange={onChange} menuTourTarget="entry-counterparty"
-      renderValue={(option) => option.label} renderOption={(option) => <>{option.label}
-        {option.document && <small className="entry-option__note"> {option.document}</small>}
-        {option.overdue && <> <TableLabel tone="danger">Inadimplente</TableLabel></>}</>}
       menuAction={auth.permissions.includes(text.createPermission)
         ? { label: `Cadastrar ${text.counterparty}`, onSelect: () => setCreating(true) } : undefined} />
     {value?.overdue && <p role="status" className="formField__error business-form__control-start entry-hint">Há parcelas vencidas desta contraparte.</p>}

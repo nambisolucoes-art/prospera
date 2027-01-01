@@ -1,40 +1,17 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import BusyRegion from '@/components/BusyRegion/BusyRegion';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import CompactButton from '@/components/CompactButton/CompactButton';
+import FormTable from '@/components/FormTable/FormTable';
 import { DateField, MoneyField, Select } from '@/components/MainForm/FormFields';
-import { useContextUrl } from '@/hooks/useContextUrl';
-import { ApiError, apiRequest, type ApiErrors } from '@/utils/apiRequest';
+import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import { useEntryScope } from '@/app/modules/finance/entries/Entry.types';
 import { purchasePayload, type CycleRow, type PurchaseState } from '@/app/modules/finance/entries/settlementMath';
+import { useSimulation } from '@/app/modules/finance/shared/useSimulation';
 import { billsPath, dueFor } from './CorporateCard.types';
 import '@/app/modules/finance/cards/Cards.css';
-
-type Simulation = { request: string; rows: CycleRow[]; errors: ApiErrors };
-
-// O servidor calcula fechamentos, vencimentos e centavos: a tela mostra a mesma agenda que será gravada.
-function usePurchaseSimulation(card: ReturnType<typeof purchasePayload>, amount: number, on: string): Simulation | undefined {
-  const resolve = useContextUrl();
-  const request = card.corporate_card_id && amount > 0 && on ? JSON.stringify({ card, amount: fromCents(amount), purchased_on: on }) : '';
-  const [result, setResult] = useState<Simulation>();
-  const url = resolve(`${billsPath}/simular`);
-  useEffect(() => {
-    if (!request) return;
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      apiRequest<{ rows: CycleRow[] }>(url, { method: 'POST', body: request, headers: { 'Content-Type': 'application/json' }, signal: abort.signal })
-        .then(({ rows }) => setResult({ request, rows, errors: {} }))
-        .catch((error: unknown) => {
-          if (!abort.signal.aborted) setResult({
-            request, rows: [], errors: error instanceof ApiError && Object.keys(error.errors).length ? error.errors : { card: 'Não foi possível calcular as faturas.' },
-          });
-        });
-    }, 250);
-    return () => { window.clearTimeout(timer); abort.abort(); };
-  }, [request, url]);
-  return request && result?.request === request ? result : undefined;
-}
 
 // Compra paga com cartão da empresa: quantas vezes e em quais faturas ela entra.
 export default function CorporatePurchaseFields({ purchase, cardId, amount, on, prefix, errors, onChange, children }: {
@@ -44,14 +21,17 @@ export default function CorporatePurchaseFields({ purchase, cardId, amount, on, 
   const id = useId();
   const [open, setOpen] = useState(false);
   const days = useEntryScope().options.corporate_cards.find(({ value }) => value === cardId);
-  const payload = { ...purchasePayload(purchase, []), corporate_card_id: cardId };
-  const simulation = usePurchaseSimulation(payload, amount, on);
+  const payload = { ...purchasePayload(purchase, [], amount), corporate_card_id: cardId };
+  const { current: simulation, previous, loading } = useSimulation<CycleRow>(`${billsPath}/simular`, cardId && amount > 0 && on
+    ? JSON.stringify({ card: payload, amount: fromCents(amount), purchased_on: on }) : '', 'Não foi possível calcular as faturas.');
   const error = (name: string) => simulation ? simulation.errors[`card.${name}`] : errors[`${prefix}.${name}`];
   // Mudar a compra volta a agenda ao calculado.
   const change = (next: PurchaseState) => onChange({ ...purchase, schedule: undefined, same_day: false, ...next });
-  const rows = simulation?.rows.length ? simulation.rows : purchase.schedule ?? [];
+  const rows = simulation?.rows.length ? simulation.rows : payload.schedule ?? (!simulation && cardId ? previous : []);
+  // Linhas da conta anterior não podem ser ajustadas.
+  const stale = !simulation && !purchase.schedule;
   const edit = (index: number, next: Partial<CycleRow>) => onChange({
-    ...purchase, same_day: false, schedule: rows.map((row, position) => position === index ? { ...row, ...next } : row),
+    ...purchase, restored: false, same_day: false, schedule: rows.map((row, position) => position === index ? { ...row, ...next } : row),
   });
   const missing = amount - rows.reduce((total, row) => total + toCents(row.amount), 0);
   const failure = error('schedule') ?? simulation?.errors.card;
@@ -70,16 +50,22 @@ export default function CorporatePurchaseFields({ purchase, cardId, amount, on, 
     {rows.length > 0 && <div className="card-sale__summary" role="status">
       <span>{several ? `${rows.length} faturas, a primeira vence em ${formatDate(rows[0].due_on)}, de ${formatMoney(rows[0].amount)}.`
         : `Entra na fatura que vence em ${formatDate(rows[0].due_on)}.`}</span>
-      <CompactButton icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Ocultar faturas' : 'Ver e ajustar faturas'}</CompactButton>
+      <CompactButton icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar faturas'}</CompactButton>
     </div>}
+    {(loading || (!open && !failure && several)) && <BusyRegion busy={loading} label="Atualizando as faturas">
+      {!open && !failure && several && <div className="entry-simulation"><FormTable label="Simulação das faturas" title="Simulação" striped columnCount={4} header={<>
+        <th scope="col">Parcela</th><th scope="col">Fecha em</th><th scope="col">Vence em</th><th scope="col">Valor</th></>}>
+        {rows.map((row, index) => <tr key={index}><td>{index + 1}/{rows.length}</td><td>{formatDate(row.closing_on)}</td><td>{formatDate(row.due_on)}</td><td>{formatMoney(row.amount)}</td></tr>)}
+      </FormTable></div>}
+    </BusyRegion>}
     {(open || Boolean(purchase.schedule && failure)) && rows.length > 0 && <div role="group" aria-label="Parcelas no cartão">
       {rows.map((row, index) => <div key={index} className="card-sale__row card-sale__row--cycle">
         <strong>{index + 1}</strong>
-        <DateField label="Fecha em" layout="stacked" required min={on} value={row.closing_on} error={error(`schedule.${index}.closing_on`)}
+        <DateField label="Fecha em" layout="stacked" required disabled={stale} min={on} value={row.closing_on} error={error(`schedule.${index}.closing_on`)}
           onChange={(closing_on) => edit(index, { closing_on, ...(closing_on && days ? { due_on: dueFor(closing_on, days.closing_day, days.due_day) } : {}) })} />
-        <DateField label="Vence em" layout="stacked" required min={row.closing_on} value={row.due_on} error={error(`schedule.${index}.due_on`)}
+        <DateField label="Vence em" layout="stacked" required disabled={stale} min={row.closing_on} value={row.due_on} error={error(`schedule.${index}.due_on`)}
           onChange={(due_on) => edit(index, { due_on })} />
-        <MoneyField label="Valor" layout="stacked" required readOnly={!several} value={row.amount} error={error(`schedule.${index}.amount`)}
+        <MoneyField label="Valor" layout="stacked" required disabled={stale} readOnly={!several} value={row.amount} error={error(`schedule.${index}.amount`)}
           onValueChange={(value) => { if (toCents(value) !== toCents(row.amount)) edit(index, { amount: value }); }} />
       </div>)}
       {purchase.schedule && <p><CompactButton icon="fa-undo" onClick={() => change({})}>Voltar ao calculado</CompactButton></p>}

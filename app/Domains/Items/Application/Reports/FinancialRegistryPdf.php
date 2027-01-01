@@ -6,11 +6,8 @@ namespace App\Domains\Items\Application\Reports;
 
 use App\Domains\Items\Domain\Enums\FinancialReferenceKind;
 use App\Domains\Platform\Domain\Models\Client;
-use App\Support\Contacts\ContactList;
-use App\Support\IanaTimezone;
 use App\Support\Pdf\PdfDocument;
-use App\Support\TaxDocument;
-use Carbon\CarbonImmutable;
+use App\Support\Pdf\ReportHeader;
 
 /** Plano de contas ou centros de custos em A4: uma caixa por raiz e os descendentes em linhas alternadas. */
 final readonly class FinancialRegistryPdf
@@ -24,10 +21,6 @@ final readonly class FinancialRegistryPdf
     private const ROW = 14;
 
     private const LINE = 10;
-
-    private const WEEKDAYS = [
-        'Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado',
-    ];
 
     /** @param list<FinancialRegistryRow> $rows */
     public function render(
@@ -90,7 +83,7 @@ final readonly class FinancialRegistryPdf
             $pdf->text(43, $top + 9.77, PdfDocument::encode('Nenhum registro encontrado.'), 8);
         }
 
-        return $pdf->output(PdfDocument::encode($this->footer($userName)));
+        return $pdf->output(ReportHeader::footer($userName));
     }
 
     private function header(
@@ -101,16 +94,7 @@ final readonly class FinancialRegistryPdf
         Client $account,
         string $search,
     ): float {
-        $pdf->png(resource_path('reports/prospera.png'), self::LEFT, 20, 89, 60);
-        $baseline = 29.28;
-        foreach ($this->identification($account) as $text) {
-            foreach (PdfDocument::wrap(PdfDocument::encode($text), self::RIGHT - 120, 10) as $line) {
-                $pdf->text(120, $baseline, $line, 10);
-                $baseline += 11.64;
-            }
-        }
-
-        $baseline = max(95.46, $baseline + 8);
+        $baseline = ReportHeader::draw($pdf, $this->identification($account));
         $pdf->text(self::LEFT, $baseline, PdfDocument::encode($title), 10, true);
         $baseline += 13.82;
         $filters = '[ Busca: '.($search === '' ? 'Todos' : $search).' ]  [ Registros: '.$count.' ]';
@@ -197,32 +181,12 @@ final readonly class FinancialRegistryPdf
     private function identification(Client $account): array
     {
         $details = $account->details ?? [];
-        $address = is_array($details['address'] ?? null) ? $details['address'] : [];
-        $street = implode(', ', array_filter([
-            $address['street'] ?? null, $address['number'] ?? null, $address['complement'] ?? null,
-        ], filled(...)));
-        $postalCode = preg_replace('/\A(\d{5})(\d{3})\z/', '$1-$2', (string) ($address['postal_code'] ?? ''));
-        $place = implode(' - ', array_filter([
-            $street, $address['neighborhood'] ?? null, $postalCode, $address['city'] ?? null, $address['state'] ?? null,
-        ], filled(...)));
 
-        $number = (string) $account->getAttribute('document');
-        $document = TaxDocument::cnpj($number) ?? TaxDocument::cpf($number);
-        $contacts = is_array($details['contacts'] ?? null) ? $details['contacts'] : [];
-        $phone = ContactList::formatPhone(ContactList::primaryPhone($contacts) ?? '');
-        $contact = implode(' - ', array_filter([
-            $document === null ? null : (strlen($number) === 11 ? 'CPF: ' : 'CNPJ: ').$document->formatted(),
-            filled($phone) ? 'FONE: '.$phone : null,
-        ]));
-
-        return array_values(array_filter([(string) $account->getAttribute('name'), $place, $contact], filled(...)));
-    }
-
-    private function footer(string $userName): string
-    {
-        $now = CarbonImmutable::now(IanaTimezone::DEFAULT);
-
-        return 'Impressão realizada pelo usuário '.$userName.' na '.self::WEEKDAYS[$now->dayOfWeek]
-            .', '.$now->format('d/m/Y').' às '.$now->format('H:i').' (Horário de Brasília)';
+        return ReportHeader::identification(
+            (string) $account->getAttribute('name'),
+            (string) $account->getAttribute('document'),
+            is_array($details['address'] ?? null) ? $details['address'] : [],
+            is_array($details['contacts'] ?? null) ? $details['contacts'] : [],
+        );
     }
 }

@@ -1,69 +1,80 @@
 import { useState } from 'react';
-import Button from '@/components/Button/Button';
-import CompactButton from '@/components/CompactButton/CompactButton';
-import FormTable from '@/components/FormTable/FormTable';
-import Modal from '@/components/Modal/Modal';
+import EditableTable from '@/components/FormTable/EditableTable';
+import RowDialog from '@/components/Modal/RowDialog';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatCents, formatMoney } from '@/utils/money';
 import EntryItemFields from './EntryItemFields';
-import { emptyItem, type composeEntry, type ItemState } from './entryMath';
+import { decimalQuantity, emptyItem, rowErrors, type composeEntry, type ItemState } from './entryMath';
+import { useEntryScope } from './Entry.types';
 
-type Composition = ReturnType<typeof composeEntry>;
+type Compose = (items: ItemState[]) => ReturnType<typeof composeEntry>;
+type Props = { items: ItemState[]; compose: Compose; errors: ApiErrors; perItemCharges: boolean; generalDiscount: boolean };
 
-// Um item fica na própria ficha. O segundo transforma a seção em tabela, com edição em janela.
-export default function EntryItems({ items, composition, errors, perItemCharges, generalDiscount, onChange }: {
-  items: ItemState[]; composition: Composition; errors: ApiErrors; perItemCharges: boolean; generalDiscount: boolean;
-  onChange: (items: ItemState[]) => void;
+function ItemDialog({ initial, items, compose, errors, perItemCharges, generalDiscount, onSave, onClose }: Props & {
+  initial: ItemState; onSave: (item: ItemState) => void; onClose: () => void;
 }) {
-  const [editing, setEditing] = useState<string>();
-  const index = items.findIndex(({ key }) => key === editing);
-  const update = (key: string, change: Partial<ItemState>) => onChange(items.map((item) => item.key === key ? { ...item, ...change } : item));
-  const fields = (position: number) => <EntryItemFields key={items[position].key} state={items[position]} amounts={composition.rows[position]}
-    errors={errors} prefix={`items.${position}.`} perItemCharges={perItemCharges} generalDiscount={generalDiscount}
-    onChange={(change) => update(items[position].key, change)} />;
+  const { options } = useEntryScope();
+  const [draft, setDraft] = useState(initial);
+  const [issues, setIssues] = useState<ApiErrors>({});
+  const found = items.findIndex(({ key }) => key === draft.key);
+  const position = found < 0 ? items.length : found;
+  const amounts = compose(found < 0 ? [...items, draft] : items.map((item) => item.key === draft.key ? draft : item)).rows[position];
 
-  function add() {
-    const item = emptyItem();
-    onChange([...items, item]);
-    setEditing(item.key);
+  function save(again: boolean) {
+    const points = draft.allocation.reduce((sum, { percent }) => sum + Math.round(Number(percent) * 100), 0);
+    const next: ApiErrors = {
+      ...(draft.item ? {} : { item_id: 'Selecione o item.' }),
+      ...(Number(decimalQuantity(draft.quantity)) > 0 ? {} : { quantity: 'Informe a quantidade.' }),
+      ...(amounts.gross > 0 && amounts.discount > amounts.gross ? { discount: 'O desconto não pode passar do valor do item.' } : {}),
+      ...(options.requirements.plan_required && !draft.plan_id ? { plan_id: 'Selecione o plano de contas.' } : {}),
+      ...(options.requirements.cost_center_required && !points ? { allocation: 'Informe ao menos um centro de custos.' }
+        : points > 0 && points !== 10000 ? { allocation: 'Os centros de custos precisam somar 100%.' } : {}),
+    };
+    setIssues(next);
+    if (Object.keys(next).length) return false;
+    onSave(draft);
+    if (again) setDraft(emptyItem());
+    return true;
   }
 
-  function close() {
-    // Um item aberto e deixado em branco não fica na lista.
-    if (index >= 0 && !items[index].item && items.length > 1) onChange(items.filter(({ key }) => key !== editing));
-    setEditing(undefined);
-  }
+  return <RowDialog size="large" title={found < 0 ? 'Adicionar item' : 'Editar item'} again={found < 0} onSave={save} onClose={onClose}>
+    <EntryItemFields key={draft.key} state={draft} amounts={amounts} errors={{ ...rowErrors(errors, `items.${position}.`), ...issues }}
+      perItemCharges={perItemCharges} generalDiscount={generalDiscount} onChange={(change) => setDraft({ ...draft, ...change })} />
+  </RowDialog>;
+}
 
-  const failure = (position: number) => Object.entries(errors).find(([key]) => key.startsWith(`items.${position}.`))?.[1];
+// Itens do lançamento. Cada um é preenchido em janela, e a tabela mostra o resultado.
+export default function EntryItems({ suggestedPrice, onChange, ...props }: Props & {
+  // Valor que o primeiro item já traz, como a diferença de uma fatura.
+  suggestedPrice?: string; onChange: (items: ItemState[]) => void;
+}) {
+  const { items, compose, errors } = props;
+  const { options } = useEntryScope();
+  const [editing, setEditing] = useState<ItemState>();
+  const composition = compose(items);
+  const planOf = ({ plan_id: id }: ItemState) => {
+    const plan = options.references.find((reference) => reference.kind === 'plan' && String(reference.id) === id);
+    return plan ? `${plan.code} ${plan.name}` : id ? 'Conta inativa' : 'Não informado';
+  };
+  const failure = (position: number) => Object.values(rowErrors(errors, `items.${position}.`))[0];
 
   return <>
-    {items.length === 1 ? <>
-      {fields(0)}
-      <div className="business-form__control-start entry-links"><CompactButton icon="fa-plus" onClick={add}>Adicionar item</CompactButton></div>
-    </> : <FormTable label="Itens" title="Itens" columnCount={5} actions={<Button tone="primary" iconOnly leftIconClass="fa fa-plus"
-      title="Adicionar item" aria-label="Adicionar item" aria-haspopup="dialog" onClick={add} />} header={<>
-      <th scope="col">Item</th><th scope="col" className="entry-cell--wide">Quantidade</th>
-      <th scope="col" className="entry-cell--end entry-cell--wide">Valor unitário</th>
-      <th scope="col" className="entry-cell--end">Total</th><th scope="col" className="entry-cell--actions">Ações</th>
-    </>}>
-      {items.map((item, position) => <tr key={item.key}>
-        <td>{item.description || item.item?.label || 'Item não escolhido'}
-          {failure(position) && <span role="alert" className="formField__error">{failure(position)}</span>}</td>
-        <td className="entry-cell--wide">{item.quantity} {item.item?.unit}</td>
-        <td className="entry-cell--end entry-cell--wide">{formatMoney(item.unit_price)}</td>
-        <td className="entry-cell--end">{formatCents(composition.rows[position].net)}</td>
-        <td className="entry-cell--actions"><div className="business-list__actions">
-          <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-pencil" title="Editar item" aria-haspopup="dialog"
-            aria-label={`Editar ${item.description || 'item'}`} onClick={() => setEditing(item.key)} />
-          <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Remover item" disabled={!item.removable}
-            aria-label={`Remover ${item.description || 'item'}`} onClick={() => onChange(items.filter(({ key }) => key !== item.key))} />
-        </div></td>
-      </tr>)}
-    </FormTable>}
-    {items.length > 1 && index >= 0 && <Modal open bootstrap manageFocus form size="large" title="Item do lançamento" onClose={close}
-      footer={(dismiss) => <Button tone="primary" onClick={() => void dismiss()}>Concluir</Button>}>
-      <div className="business-form">{fields(index)}</div>
-    </Modal>}
+    <EditableTable label="Itens" rows={items} rowKey={({ key }) => key} rowName={(item) => item.description || item.item?.label || 'item'}
+      empty="Nenhum item adicionado." addLabel="Adicionar item" editLabel="Editar" removable={({ removable }) => removable}
+      onAdd={() => setEditing({ ...emptyItem(), ...(suggestedPrice && !items.length ? { unit_price: suggestedPrice } : {}) })}
+      onEdit={setEditing} onRemove={(keys) => onChange(items.filter(({ key }) => !keys.includes(key)))}
+      totals={[{ label: 'Total', value: formatCents(Math.max(0, composition.net)) }]} columns={[
+        { label: 'Item', render: (item, index) => <>{item.description || item.item?.label}
+          {item.complement && <small className="entry-marks">{item.complement}</small>}
+          {failure(index) && <span role="alert" className="formField__error">{failure(index)}</span>}</> },
+        { label: 'Plano de contas', className: 'form-table__wide', render: planOf },
+        { label: 'Quantidade', className: 'form-table__wide form-table__short', render: (item) => `${item.quantity} ${item.item?.unit ?? ''}` },
+        { label: 'Valor unitário', className: 'form-table__wide form-table__amount', render: (item) => formatMoney(item.unit_price) },
+        { label: 'Total bruto', className: 'form-table__wide form-table__amount', render: (_, index) => formatCents(composition.rows[index].gross) },
+        { label: 'Total líquido', className: 'form-table__amount', render: (_, index) => formatCents(composition.rows[index].net) },
+      ]} />
     {errors.items && <p role="alert" className="formField__error">{errors.items}</p>}
+    {editing && <ItemDialog {...props} initial={editing} onClose={() => setEditing(undefined)} onSave={(saved) => onChange(items.some(({ key }) => key === saved.key)
+      ? items.map((item) => item.key === saved.key ? saved : item) : [...items, saved])} />}
   </>;
 }

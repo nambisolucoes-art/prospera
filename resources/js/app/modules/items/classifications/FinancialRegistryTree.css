@@ -32,8 +32,6 @@
 
 .financial-tree__toolbar-actions .fa-plus-circle { color: #9cdef0; }
 .financial-tree__toolbar-actions .fa-minus-circle { color: #ffdda7; }
-.financial-tree__toolbar-actions .fa-file-pdf-o { color: #bd3545; }
-.financial-tree__toolbar-actions .fa-file-excel-o { color: #15843c; }
 
 .financial-tree__branch {
   margin: 0;

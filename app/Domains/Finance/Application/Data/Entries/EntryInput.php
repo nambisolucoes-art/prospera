@@ -24,6 +24,7 @@ final readonly class EntryInput
      */
     private function __construct(
         public int $counterpartyId,
+        public ?string $description,
         public ?string $documentNumber,
         public CarbonImmutable $issuedOn,
         public int $competence,
@@ -53,6 +54,7 @@ final readonly class EntryInput
 
         return new self(
             (int) $values['counterparty_id'],
+            $values['description'] ?? null,
             $values['document_number'] ?? null,
             CarbonImmutable::parse($values['issued_on']),
             Competence::parse($values['competence']),
@@ -85,6 +87,7 @@ final readonly class EntryInput
 
         return [
             'counterparty_id' => ['required', 'integer', 'min:1'],
+            'description' => ['nullable', 'string', 'max:180'],
             'document_number' => ['nullable', 'string', 'max:60'],
             'issued_on' => ['required', 'date_format:Y-m-d'],
             'competence' => ['required', 'string', Competence::RULE],
@@ -135,6 +138,7 @@ final readonly class EntryInput
     {
         return [
             'counterparty_id' => 'Selecione a contraparte.',
+            'description' => 'Use até 180 caracteres.',
             'document_number' => 'Use até 60 caracteres.',
             'issued_on' => 'Informe a data de emissão.',
             'competence' => 'Informe o mês e o ano da competência.',

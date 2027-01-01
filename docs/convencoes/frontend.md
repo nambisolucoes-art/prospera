@@ -13,9 +13,17 @@ As decisões de frontend seguem os [pilares de arquitetura do Prospera](arquitet
 | A casca autenticada | `resources/js/app/AppShell.tsx` |
 | Uma listagem de registros | `components/MainTable/MainTable.tsx` |
 | Uma tabela dentro de uma ficha | `components/FormTable/FormTable.tsx` |
+| Linhas de uma ficha editadas em janela, com seleção, exclusão e totais | `components/FormTable/EditableTable.tsx`, com `components/Modal/RowDialog.tsx` para a janela |
+| Bloco que recalcula no servidor sem sair do lugar | `components/BusyRegion/BusyRegion.tsx` |
+| Totais em caixas no fim de uma ficha ou janela | `components/TotalCards/TotalCards.tsx` |
+| Busca no servidor com mais de um dado por opção | `columns` em `RemoteSelect` e `SearchFilter`. A busca acontece ao abrir |
 | Uma ficha de negócio | `components/MainForm/MainForm.tsx` e `components/MainForm/FormFields.tsx` |
 | Formulário HTTP e link interno | `components/JsonForm/` e `components/AppLink/` |
 | Cartões | `CardBox` para a caixa padrão, `AuthCard` para entrada e `StatisticsCard` para indicadores |
+| Filtro de listagem com busca no servidor | `components/SelectControl/SearchFilter.tsx`. Em fichas, `RemoteSelect` |
+| Filtros avançados de uma listagem | `components/CollapsePanel/CollapsePanel.tsx`, na propriedade `moreFilters` de `MainTable` |
+| Exportar uma listagem em PDF e CSV | `components/ExportActions/ExportActions.tsx`, em `toolbarActions` de `MainTable` |
+| Totais de uma listagem, acima da tabela | `components/Overview/Overview.tsx`, na propriedade `overview` de `MainTable` |
 | Espaçamento, bordas e cores | `resources/js/styles/tokens.css` |
 | Um exemplo visual do Bold | [Tema de referência](../../reference-theme/README.md) |
 
@@ -52,7 +60,7 @@ Endpoints de detalhes, arquivos, consultas auxiliares e escritas mantêm seu con
 | Listagem inteira, como Contas | `MainTable` | Colunas tipadas, função de renderização de célula, chave da linha, filtros, ações e página retornada pelo servidor |
 | Ficha ou formulário, como os rateios de Itens e os contatos de Pessoas | `FormTable` | Título, cabeçalho, linhas, estado vazio, ações e rodapé. Seleção, paginação local e edição são controladas pelo módulo consumidor |
 
-`MainTableHeader` apresenta o total centralizado e as ações de topo. O cabeçalho da tabela define as colunas, e o corpo renderiza as linhas e o estado vazio. `MainTablePagination` compõe faixa de registros, navegação e registros por página. A mesma paginação atende listagens com links e tabelas de ficha com callbacks. `Table` é a base HTML compartilhada. Use `th scope="col"` nas colunas e identifique tabelas e controles. [W3C Tables Tutorial](https://www.w3.org/WAI/tutorials/tables/).
+`MainTableHeader` apresenta o total centralizado e as ações de topo. Todas as colunas se redimensionam, menos a última e as travadas, e o conteúdo fica sempre à esquerda, junto da linha que se arrasta. `fixed` só protege a largura inicial. O cabeçalho da tabela define as colunas, e o corpo renderiza as linhas e o estado vazio. `MainTablePagination` compõe faixa de registros, navegação e registros por página. A mesma paginação atende listagens com links e tabelas de ficha com callbacks. `Table` é a base HTML compartilhada. Use `th scope="col"` nas colunas e identifique tabelas e controles. [W3C Tables Tutorial](https://www.w3.org/WAI/tutorials/tables/).
 
 ### Duplo clique na linha
 

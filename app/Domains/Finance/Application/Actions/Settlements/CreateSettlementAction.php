@@ -69,19 +69,23 @@ final readonly class CreateSettlementAction
                     );
                     $posted[] = $reversal->id;
                 }
-                $operation = $this->post->execute(
-                    $context,
-                    $entry,
-                    $data->settlement,
-                    $submissionId,
-                    $data->acknowledged,
-                    replacesId: $data->replacesId,
-                    checkBalances: false,
-                );
+                // Formas com datas diferentes viram uma baixa por data. A primeira é a que substitui a corrigida.
+                $operations = [];
+                foreach ($data->settlement->byDate() as $settlement) {
+                    $operations[] = $this->post->execute(
+                        $context,
+                        $entry,
+                        $settlement,
+                        $submissionId,
+                        $data->acknowledged,
+                        replacesId: $operations === [] ? $data->replacesId : null,
+                        checkBalances: false,
+                    )->id;
+                }
                 $this->undo->ensureRefundsCovered($entry);
-                $this->ensureBalances->execute([...$posted, $operation->id], 'settlement.payments', 'settlement.effective_on');
+                $this->ensureBalances->execute([...$posted, ...$operations], 'settlement.payments', 'settlement.effective_on');
 
-                return ['operation_id' => $operation->id, 'entry_id' => $entry->id];
+                return ['operation_id' => $operations[0], 'entry_id' => $entry->id];
             });
     }
 }

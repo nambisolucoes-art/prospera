@@ -28,6 +28,8 @@
   .business-list__filters > .datePicker { flex-basis: 100%; }
 }
 
+.business-list__panels { margin-bottom: 20px; }
+
 .business-list__frame {
   border: 1px solid var(--bold-color-border);
   border-radius: var(--bold-radius);
@@ -105,6 +107,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: start;
+  font-variant-numeric: tabular-nums;
 }
 
 .business-list__heading { padding-inline-end: 10px; }
@@ -254,7 +257,7 @@
 .business-list__navigation { justify-content: center; gap: 8px 12px; }
 .business-list__pages { justify-content: center; }
 .business-list__page-size { width: 64px; }
-.business-list__page-size .selectControl__menu { top: auto; bottom: 100%; }
+.business-list__page-size .selectControl__menu { --select-menu-folded: inset(100% 0 0 0); top: auto; bottom: calc(100% - 1px); }
 
 .business-list__pages :is(a, button, span) {
   display: inline-grid;
@@ -311,31 +314,6 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-}
-
-.business-list__table [data-align="end"] :is(.business-list__heading, .business-list__cell) {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-
-.business-list__totals {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px 28px;
-  margin: 0;
-  padding: 8px 10px;
-  border-top: 1px solid var(--bold-color-border);
-  font-size: 13px;
-}
-
-.business-list__totals > div { display: flex; gap: 6px; }
-.business-list__totals dt { font-weight: 400; }
-.business-list__totals dd {
-  margin: 0;
-  color: var(--bold-color-heading);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Dado de apoio que só aparece quando a coluna dele está oculta na tabela estreita. */

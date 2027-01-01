@@ -65,6 +65,7 @@ final readonly class CancelEntryAction
             }
             $entry->cancel($data->reason, (int) Auth::id());
             $entry->saveOrFail();
+            $entry->bringToTop();
         });
     }
 }

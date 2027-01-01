@@ -38,7 +38,7 @@ export type ChargeRow = {
 };
 export type BillRow = {
   key: string; id: number | null; card_id: string; card: string; reference: string | null; description: string | null; closed_on: string;
-  due_on: string; items: number; total: string; paid: string; open: string; status: BillStatus; overdue: boolean;
+  due_on: string; items: number; total: string; paid: string; open: string; status: BillStatus; overdue: boolean; changed_at: string;
 };
 export type BillPayment = {
   operation_id: number; number: number; effective_on: string; account: string; amount: string; reference: string | null; notes: string | null;

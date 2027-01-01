@@ -49,7 +49,7 @@ final readonly class EntryDetailsQuery
                 'value' => (string) $entry->counterpartyId(), 'label' => $person?->name,
                 'document' => SearchCounterpartiesQuery::mask($person?->document), 'active' => (bool) $person?->active,
             ],
-            'document_number' => $entry->document_number, 'issued_on' => $entry->issued_on->toDateString(),
+            'description' => $entry->description, 'document_number' => $entry->document_number, 'issued_on' => $entry->issued_on->toDateString(),
             'competence' => Competence::text($entry->competence), 'notes' => $entry->notes,
             'gross' => $entry->gross_amount, 'discount' => $entry->discount_amount, 'charges' => $entry->charges_amount,
             'net' => $entry->net_amount, 'modes' => $entry->charge_modes, 'freight_mode' => $entry->freight_mode,

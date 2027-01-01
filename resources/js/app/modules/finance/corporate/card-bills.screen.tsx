@@ -91,9 +91,9 @@ function Bills({ page, actions, round }: { page: Extract<Page, { view: 'bills' }
       { id: 'reference', label: 'Referência', width: 112, hideBelow: 700, render: (row) => row.reference ?? '' },
       { id: 'closed', label: 'Fechamento', width: 118, hideBelow: 900, fixed: true, render: (row) => formatDate(row.closed_on) },
       { id: 'items', label: 'Parcelas', width: 92, optional: true, fixed: true, render: (row) => row.items },
-      { id: 'total', label: 'Total', width: 115, hideBelow: 760, fixed: true, align: 'end', render: (row) => formatMoney(row.total) },
-      { id: 'paid', label: 'Pago', width: 110, hideBelow: 1150, fixed: true, align: 'end', render: (row) => row.id === null ? '' : formatMoney(row.paid) },
-      { id: 'open', label: 'Falta pagar', width: 115, compact: !narrow, compactWidth: 92, fixed: true, align: 'end', render: amount },
+      { id: 'total', label: 'Total', width: 115, hideBelow: 760, fixed: true, render: (row) => formatMoney(row.total) },
+      { id: 'paid', label: 'Pago', width: 110, hideBelow: 1150, fixed: true, render: (row) => row.id === null ? '' : formatMoney(row.paid) },
+      { id: 'open', label: 'Falta pagar', width: 115, compact: !narrow, compactWidth: 92, fixed: true, render: amount },
       { id: 'status', label: 'Situação', width: 125, fixed: true, render: (row) => <BillLabel row={row} /> },
       { id: 'actions', label: 'Ações', width: 90, compactWidth: 80, locked: true, render: (row) => <div className="business-list__actions" data-tour="card-bill-actions">
         {canClose && row.status === 'to-close' && <Button tone="warning" iconOnly leftIconClass="fa fa-lock" title="Fechar fatura" aria-haspopup="dialog" aria-label={`Fechar fatura ${billName(row)}`}
@@ -137,7 +137,7 @@ function Charges({ page, actions }: { page: Extract<Page, { view: 'charges' }>; 
       { id: 'bill', label: 'Fatura', width: 90, hideBelow: 1100, render: (row) => row.bill ?? '' },
       { id: 'receipt', label: 'Recibo', width: 110, optional: true, render: (row) => row.receipt ?? '' },
       { id: 'entry', label: 'Lançamento', width: 110, optional: true, render: (row) => row.entry_number ?? '' },
-      { id: 'amount', label: 'Valor', width: 115, compact: true, compactWidth: 92, fixed: true, align: 'end', render: (row) => <>{formatMoney(row.amount)}
+      { id: 'amount', label: 'Valor', width: 115, compact: true, compactWidth: 92, fixed: true, render: (row) => <>{formatMoney(row.amount)}
         {toCents(row.cancelled) > 0 && <small className="entry-marks">Era {formatMoney(row.original)}</small>}</> },
       { id: 'status', label: 'Situação', width: 115, fixed: true, render: status },
       ...(abilities.view ? [{ id: 'actions', label: 'Ações', width: 74, compactWidth: 60, locked: true, render: (row: ChargeRow) => <div className="business-list__actions">

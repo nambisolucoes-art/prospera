@@ -50,7 +50,7 @@ final readonly class UpdateEntryAction
                 $entry->fill(['notes' => $input->notes]);
             } elseif ($entry->hasSettledAmount()) {
                 $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
-                $entry->fill(['notes' => $input->notes, 'document_number' => $input->documentNumber]);
+                $entry->fill(['notes' => $input->notes, 'description' => $input->description, 'document_number' => $input->documentNumber]);
                 $this->annotateItems($entry, $input->items);
                 $this->syncInstallments->execute($entry, $input->installments, Money::of($entry->net_amount));
             } else {
@@ -108,6 +108,7 @@ final readonly class UpdateEntryAction
             }
             $entry->version++;
             $entry->saveOrFail();
+            $entry->bringToTop();
             if ($before !== $after) {
                 AuditLog::record('financial-entry', $entry->id, $entry->account_id, 'updated', $entry->auditLabel(), [
                     'content' => ['label' => 'Itens e parcelas', 'before' => $before, 'after' => $after],
@@ -134,6 +135,7 @@ final readonly class UpdateEntryAction
             }
             $linked->cancel('Cancelada junto com a compra ligada.', (int) Auth::id());
             $linked->saveOrFail();
+            $linked->bringToTop();
         }
     }
 

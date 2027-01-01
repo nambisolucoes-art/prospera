@@ -1,16 +1,17 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import Button from '@/components/Button/Button';
-import CompactButton from '@/components/CompactButton/CompactButton';
+import EditableTable from '@/components/FormTable/EditableTable';
+import FormTable from '@/components/FormTable/FormTable';
 import { DateField, Field, MoneyField, Select } from '@/components/MainForm/FormFields';
-import Modal from '@/components/Modal/Modal';
+import RowDialog from '@/components/Modal/RowDialog';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
-import { emptyInstallment, generateInstallments, type InstallmentState } from './entryMath';
+import { emptyInstallment, generateInstallments, rowErrors, type InstallmentState } from './entryMath';
 import { statusLabels, useEntryScope, type InstallmentDetails } from './Entry.types';
 
-// Com parcelas já digitadas, gerar pode trocar todas ou só distribuir o que falta.
+// Com parcelas já digitadas, gerar pode trocar todas ou só distribuir o que falta. A simulação acompanha os campos.
 function GenerateDialog({ due, next, net, rest, several, replaceable, method, onGenerate, onClose }: {
   // Mantidas as atuais, as novas seguem a última parcela.
   due: string; next: string; net: number; rest: number; several: boolean; replaceable: boolean; method: string;
@@ -31,31 +32,71 @@ function GenerateDialog({ due, next, net, rest, several, replaceable, method, on
   const valid = first && Number.isInteger(amount) && amount >= 1 && amount <= 120 && total >= amount
     && (interval === 'month' || (Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 365));
   const rows = valid ? generateInstallments({ first, count: amount, interval, days: Number(days), total, description, method: forecast }) : [];
-  return <Modal open bootstrap manageFocus form title="Parcelar" onClose={onClose} footer={(dismiss) => <>
-    <Button tone="white" onClick={() => void dismiss()}>Cancelar</Button>
-    <Button tone="primary" disabled={!rows.length} onClick={() => onGenerate(rows, keep)}>Gerar parcelas</Button>
-  </>}>
-    <div className="business-form">
-      {several && replaceable && <Select label="Parcelas atuais" value={keep ? 'keep' : 'replace'} onChange={(next) => { setKeep(next === 'keep'); setValue(undefined); }}
+  return <RowDialog title="Gerar parcelas" saveLabel="Gerar" disabled={!rows.length} onClose={onClose} onSave={() => { onGenerate(rows, keep); return true; }}>
+    <div className="form-grid">
+      {several && replaceable && <Select label="Parcelas atuais" layout="stacked" value={keep ? 'keep' : 'replace'} onChange={(choice) => { setKeep(choice === 'keep'); setValue(undefined); }}
         options={[{ value: 'keep', label: 'Manter e acrescentar' }, { value: 'replace', label: 'Substituir' }]} />}
-      {(several || !replaceable) && <MoneyField label="Valor a distribuir" required value={fromCents(total)} onValueChange={setValue} />}
-      <Field label="Quantidade" required compact inputMode="numeric" maxLength={3} value={count} onChange={(event) => setCount(event.target.value.replace(/\D/g, ''))}
-        error={count && (amount < 1 || amount > 120) ? 'Use de 1 a 120 parcelas.' : undefined} />
-      <DateField label="Primeiro vencimento" required value={first} onChange={setFirst} />
-      <Select label="Periodicidade" value={interval} onChange={(value) => setInterval(value as 'month' | 'days')}
-        options={[{ value: 'month', label: 'Mensal' }, { value: 'days', label: 'A cada número de dias' }]} />
-      {interval === 'days' && <Field label="Dias entre parcelas" compact inputMode="numeric" maxLength={3} value={days}
-        onChange={(event) => setDays(event.target.value.replace(/\D/g, ''))} />}
-      <Field label="Descrição" maxLength={255} value={description} onChange={(event) => setDescription(event.target.value)} />
-      <Select label="Forma prevista" searchable value={forecast} onChange={setForecast} options={[{ value: '', label: 'Não informada' }, ...options.methods]} />
-      <p className="formField__hint" role="status">{rows.length
-        ? `${rows.length} ${rows.length === 1 ? 'parcela' : 'parcelas'} de ${formatMoney(rows[rows.length - 1].amount)}${rows[0].amount === rows[rows.length - 1].amount ? '' : ` a ${formatMoney(rows[0].amount)}`}, de ${formatDate(rows[0].due_on)} a ${formatDate(rows[rows.length - 1].due_on)}. Total ${formatCents(total)}.`
-        : net < 1 ? 'Informe antes o valor dos itens.' : total < 1 ? 'Informe o valor a distribuir.' : 'Confira a quantidade e as datas.'}</p>
+      <div data-span="4"><DateField label="Primeiro vencimento" layout="stacked" required value={first} onChange={setFirst} /></div>
+      <div data-span="4"><Field label="Quantidade de parcelas" layout="stacked" required inputMode="numeric" maxLength={3} value={count}
+        onChange={(event) => setCount(event.target.value.replace(/\D/g, ''))} error={count && (amount < 1 || amount > 120) ? 'Use de 1 a 120 parcelas.' : undefined} /></div>
+      <div data-span="4"><MoneyField label="Valor a dividir" layout="stacked" required value={fromCents(total)} onValueChange={setValue} /></div>
+      <div data-span="6"><Select label="Periodicidade" layout="stacked" value={interval} onChange={(choice) => setInterval(choice as 'month' | 'days')}
+        options={[{ value: 'month', label: 'Mensal' }, { value: 'days', label: 'A cada número de dias' }]} /></div>
+      {interval === 'days' && <div data-span="6"><Field label="Intervalo de dias" layout="stacked" required inputMode="numeric" maxLength={3} value={days}
+        onChange={(event) => setDays(event.target.value.replace(/\D/g, ''))} /></div>}
+      <div data-span="6"><Select label="Forma prevista" layout="stacked" searchable value={forecast} onChange={setForecast} options={[{ value: '', label: 'Não informada' }, ...options.methods]} /></div>
+      <div data-span="6"><Field label="Descrição" layout="stacked" maxLength={255} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
     </div>
-  </Modal>;
+    {rows.length ? <div className="entry-simulation">
+      <FormTable label="Simulação das parcelas" title="Simulação" striped columnCount={3} header={<><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th></>}>
+        {rows.map((row, index) => <tr key={row.key}><td>{index + 1}/{rows.length}</td><td>{formatDate(row.due_on)}</td><td>{formatMoney(row.amount)}</td></tr>)}
+      </FormTable>
+    </div> : <p className="formField__hint" role="status">{total < 1 ? net < 1 ? 'Adicione antes os itens ou informe o valor a dividir.' : 'Informe o valor a dividir.'
+      : first ? 'Confira a quantidade e o intervalo.' : 'Informe o primeiro vencimento para ver a simulação.'}</p>}
+  </RowDialog>;
 }
 
-// Uma parcela acompanha o valor do lançamento. Com várias, a soma precisa fechar, e a diferença fica sempre à vista.
+function InstallmentDialog({ initial, position, saved, readOnly, locked, issued, suggest, errors, onSave, onClose }: {
+  initial: InstallmentState; position: number; saved?: InstallmentDetails; readOnly: boolean; locked: boolean; issued: string;
+  // Próxima parcela em branco, depois de guardar a atual.
+  suggest: (after: InstallmentState) => InstallmentState;
+  errors: ApiErrors; onSave: (row: InstallmentState) => void; onClose: () => void;
+}) {
+  const { options } = useEntryScope();
+  const [draft, setDraft] = useState(initial);
+  const [adding] = useState(position < 0);
+  const [issues, setIssues] = useState<ApiErrors>({});
+  const change = (next: Partial<InstallmentState>) => setDraft({ ...draft, ...next });
+  const failed = { ...(position < 0 ? {} : rowErrors(errors, `installments.${position}.`)), ...issues };
+
+  function save(again: boolean) {
+    const next: ApiErrors = {
+      ...(!draft.due_on ? { due_on: 'Informe o vencimento.' } : !saved && issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
+      ...(toCents(draft.amount) > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
+    };
+    setIssues(next);
+    if (Object.keys(next).length) return false;
+    onSave(draft);
+    if (again) setDraft(suggest(draft));
+    return true;
+  }
+
+  return <RowDialog title={adding ? 'Adicionar parcela' : 'Editar parcela'} again={adding} disabled={readOnly} onSave={save} onClose={onClose}>
+    <div key={draft.key} className="form-grid">
+      <div data-span="6"><DateField label="Vencimento" layout="stacked" required value={draft.due_on} disabled={locked || saved !== undefined} min={issued || undefined}
+        onChange={(due_on) => change({ due_on })} error={failed.due_on} info={saved ? 'Use Mudar vencimento, na tabela.' : undefined} /></div>
+      <div data-span="6"><MoneyField label="Valor" layout="stacked" required value={draft.amount} disabled={locked} onValueChange={(amount) => change({ amount })} error={failed.amount} /></div>
+      <div data-span="6"><Field label="Descrição" layout="stacked" maxLength={255} value={draft.description} readOnly={readOnly}
+        onChange={(event) => change({ description: event.target.value })} error={failed.description} /></div>
+      <div data-span="6"><Field label="Documento" layout="stacked" maxLength={60} value={draft.document_number} readOnly={locked}
+        onChange={(event) => change({ document_number: event.target.value })} error={failed.document_number} /></div>
+      <Select label="Forma prevista" layout="stacked" searchable value={draft.payment_method_id} disabled={locked} options={[{ value: '', label: 'Não informada' }, ...options.methods]}
+        onChange={(payment_method_id) => change({ payment_method_id })} error={failed.payment_method_id} />
+    </div>
+  </RowDialog>;
+}
+
+// Parcelas do lançamento. A soma precisa fechar com os itens, e a diferença fica sempre à vista no rodapé.
 export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, onReschedule, onChange }: {
   installments: InstallmentState[]; net: number; issued: string;
   // Maior número já usado, quando a numeração está congelada.
@@ -64,69 +105,68 @@ export default function EntryInstallments({ installments, net, issued, details, 
   onReschedule?: (installment: InstallmentDetails) => void;
   canceled: boolean; onChange: (installments: InstallmentState[]) => void;
 }) {
-  const id = useId();
   const { options } = useEntryScope();
   const [generating, setGenerating] = useState(false);
-  const single = installments.length === 1;
+  const [editing, setEditing] = useState<InstallmentState>();
   const rest = net - installments.reduce((sum, { amount }) => sum + toCents(amount), 0);
-  const update = (key: string, change: Partial<InstallmentState>) => onChange(installments.map((row) => row.key === key ? { ...row, ...change } : row));
-  const methods = [{ value: '', label: 'Não informada' }, ...options.methods];
   const detail = (row: InstallmentState) => details.find((saved) => saved.id === row.id);
-  const settled = details.some((row) => row.settled !== '0.00');
-  const due = installments[installments.length - 1]?.due_on ?? '';
   const replaceable = details.length === 0;
-  const latest = installments.filter((row) => toCents(row.amount) > 0).reduce((last, { due_on }) => due_on > last ? due_on : last, '');
-  const next = latest && generateInstallments({ first: latest, count: 2, interval: 'month', days: 30, total: 2, description: '', method: '' })[1].due_on;
+  const latest = installments.reduce((last, { due_on }) => due_on > last ? due_on : last, '');
+  const nextDue = (after: string) => after && generateInstallments({ first: after, count: 2, interval: 'month', days: 30, total: 2, description: '', method: '' })[1].due_on;
   const added = installments.filter(({ id: saved }) => saved === undefined);
   const number = (row: InstallmentState, index: number) => lastSequence === undefined ? index + 1
     : detail(row)?.sequence ?? lastSequence + 1 + added.indexOf(row);
   const last = lastSequence === undefined ? installments.length : lastSequence + added.length;
+  const methodOf = (row: InstallmentState) => options.methods.find(({ value }) => value === row.payment_method_id)?.label ?? detail(row)?.method ?? 'Não informada';
+  const failure = (index: number) => Object.values(rowErrors(errors, `installments.${index}.`))[0];
+  const saved = editing && detail(editing);
+
+  function save(row: InstallmentState) {
+    const others = installments.filter(({ key }) => key !== row.key);
+    const next = { ...row, follows: !others.length && toCents(row.amount) === net };
+    onChange(installments.length === others.length ? [...installments, next] : installments.map((current) => current.key === row.key ? next : current));
+  }
 
   return <>
-    <div className="entry-lines" role="group" aria-labelledby={id}>
-      <span id={id} hidden>Parcelas</span>
-      {installments.map((row, index) => {
-        const saved = detail(row);
-        const locked = canceled || (saved !== undefined && saved.settled !== '0.00');
-        const prefix = `installments.${index}.`;
-        return <div key={row.key} className="entry-line entry-line--due" data-highlight={(!single && focus !== undefined && focus === row.id) || undefined}>
-          {(!single || saved) && <div className="entry-line__status"><strong>{number(row, index)}/{last}</strong>
-            {saved && <TableLabel tone={saved.overdue ? 'danger' : statusLabels[saved.status].tone}>
-              {saved.overdue ? 'Vencida' : statusLabels[saved.status].label}</TableLabel>}
-            {saved?.status === 'partial' && <small>Saldo {formatMoney(saved.balance)}</small>}
-            {saved && saved.due_on !== saved.original_due_on && <small>Vencimento original {formatDate(saved.original_due_on)}</small>}</div>}
-          <DateField label="Vencimento" layout="stacked" required value={row.due_on} disabled={locked || saved !== undefined} min={issued || undefined}
-            onChange={(due_on) => update(row.key, { due_on })} error={errors[prefix + 'due_on']} />
-          <MoneyField label="Valor da parcela" layout="stacked" required value={row.amount} disabled={locked} readOnly={single && !settled}
-            onValueChange={(amount) => update(row.key, { amount })} error={errors[prefix + 'amount'] && single && net <= 0
-              ? net < 0 ? undefined : 'O valor do lançamento precisa ser maior que zero.' : errors[prefix + 'amount']} />
-          <Select label="Forma prevista" layout="stacked" searchable value={row.payment_method_id} disabled={locked} options={methods}
-            onChange={(payment_method_id) => update(row.key, { payment_method_id })} error={errors[prefix + 'payment_method_id']} />
-          <Field label="Descrição" layout="stacked" maxLength={255} value={row.description} readOnly={canceled}
-            onChange={(event) => update(row.key, { description: event.target.value })} error={errors[prefix + 'description']} />
-          {(!single || row.document_number) && <Field label="Documento" layout="stacked" maxLength={60} value={row.document_number} readOnly={locked}
-            onChange={(event) => update(row.key, { document_number: event.target.value })} error={errors[prefix + 'document_number']} />}
-          {(saved || !single) && <div className="entry-line__actions">
-            {saved && onReschedule && (saved.status === 'open' || saved.status === 'partial') && <Button tone="white" size="sm" className="entry-line__reschedule" title="Reparcelar o saldo"
-              aria-label={`Mudar vencimento da parcela ${number(row, index)}`} aria-haspopup="dialog" onClick={() => onReschedule(saved)}>Mudar vencimento</Button>}
-            {!single && !canceled && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Remover parcela" disabled={saved && (saved.has_history || saved.changes.length > 0)}
-            aria-label={`Remover parcela ${number(row, index)}`} onClick={() => onChange(installments.filter(({ key }) => key !== row.key))} />}
-          </div>}
-        </div>;
+    <EditableTable label="Parcelas" rows={installments} rowKey={({ key }) => key} rowName={(row, index) => `parcela ${number(row, index)}`} readOnly={canceled}
+      empty="Nenhuma parcela adicionada." addLabel="Adicionar parcela" editLabel="Editar"
+      actions={(replaceable || rest > 0) && <Button tone="primary" iconOnly leftIconClass="fa fa-bolt" title="Gerar parcelas" aria-label="Gerar parcelas" aria-haspopup="dialog"
+        onClick={() => setGenerating(true)} />}
+      onAdd={() => setEditing(emptyInstallment(nextDue(latest), fromCents(Math.max(0, rest))))} onEdit={canceled ? undefined : setEditing}
+      onRemove={(keys) => onChange(installments.filter(({ key }) => !keys.includes(key)))}
+      removable={(row) => !detail(row)?.has_history && !detail(row)?.changes.length}
+      highlighted={(row) => installments.length > 1 && focus !== undefined && focus === row.id}
+      rowActions={onReschedule && ((row, index) => {
+        const current = detail(row);
+        return current && (current.status === 'open' || current.status === 'partial') && <Button tone="warning" iconOnly leftIconClass="fa fa-calendar" title="Mudar vencimento"
+          aria-label={`Mudar vencimento da parcela ${number(row, index)}`} aria-haspopup="dialog" onClick={() => onReschedule(current)} />;
       })}
-    </div>
-    {!canceled && <div className="entry-links">
-      {(replaceable || rest > 0) && <CompactButton icon="fa-list-ol" aria-haspopup="dialog" onClick={() => setGenerating(true)}>Parcelar</CompactButton>}
-      <CompactButton icon="fa-plus" onClick={() => onChange([...installments, emptyInstallment(due, fromCents(Math.max(0, rest)))])}>Adicionar parcela</CompactButton>
-      {!single && rest !== 0 && <span role="status" className="formField__error">{rest > 0 ? 'Faltam' : 'Excedem'} {formatCents(Math.abs(rest))}</span>}
-      {!single && rest === 0 && <span role="status" className="formField__hint">Parcelas somam {formatCents(net)}</span>}
-    </div>}
+      totals={[
+        ...(installments.length && rest !== 0 ? [{ label: rest > 0 ? 'Faltam' : 'Excedem', value: formatCents(Math.abs(rest)), tone: 'danger' as const }] : []),
+        { label: 'Total', value: formatCents(net - rest) },
+      ]} columns={[
+        { label: 'Parcela', className: 'form-table__wide entry-cell--sequence', render: (row, index) => `${number(row, index)}/${last}` },
+        { label: 'Vencimento', render: (row, index) => {
+          const current = detail(row);
+          return <><small className="form-table__narrow entry-marks">Parcela {number(row, index)}/{last}{current && `, ${current.overdue ? 'Vencida' : statusLabels[current.status].label}`}</small>{row.due_on ? formatDate(row.due_on) : 'Não informado'}
+            {current && current.due_on !== current.original_due_on && <small className="entry-marks">Original {formatDate(current.original_due_on)}</small>}
+            {failure(index) && <span role="alert" className="formField__error">{failure(index)}</span>}</>;
+        } },
+        { label: 'Descrição', className: 'form-table__wide', render: ({ description }) => description },
+        { label: 'Documento', className: 'form-table__wide', render: ({ document_number: document }) => document },
+        { label: 'Forma prevista', className: 'form-table__wide', render: methodOf },
+        ...(details.length ? [{ label: 'Situação', className: 'form-table__wide form-table__short', render: (row: InstallmentState) => {
+          const current = detail(row);
+          return current ? <TableLabel tone={current.overdue ? 'danger' : statusLabels[current.status].tone}>{current.overdue ? 'Vencida' : statusLabels[current.status].label}</TableLabel> : 'Nova';
+        } }] : []),
+        { label: 'Valor', className: 'form-table__amount', render: (row) => <>{formatMoney(row.amount)}
+          {detail(row)?.status === 'partial' && <small className="entry-marks">Saldo {formatMoney(detail(row)?.balance ?? '0')}</small>}</> },
+      ]} />
     {errors.installments && <p role="alert" className="formField__error">{errors.installments}</p>}
-    {generating && <GenerateDialog due={installments[0]?.due_on ?? ''} next={next} net={net} rest={rest} several={!single} replaceable={replaceable}
-      method={installments[0]?.payment_method_id ?? ''} onClose={() => setGenerating(false)} onGenerate={(rows, keep) => {
-        // Linhas ainda sem valor dão lugar às geradas.
-        onChange(keep ? [...installments.filter((row) => row.id !== undefined || toCents(row.amount) > 0), ...rows] : rows);
-        setGenerating(false);
-      }} />}
+    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} saved={saved} readOnly={canceled}
+      locked={canceled || (saved !== undefined && saved.settled !== '0.00')} issued={issued} errors={errors} onSave={save} onClose={() => setEditing(undefined)}
+      suggest={(after) => emptyInstallment(nextDue(after.due_on > latest ? after.due_on : latest), fromCents(Math.max(0, rest - toCents(after.amount))))} />}
+    {generating && <GenerateDialog due={installments[0]?.due_on ?? ''} next={nextDue(latest)} net={net} rest={rest} several={installments.length > 0} replaceable={replaceable}
+      method={installments[0]?.payment_method_id ?? ''} onClose={() => setGenerating(false)} onGenerate={(rows, keep) => onChange(keep ? [...installments, ...rows] : rows)} />}
   </>;
 }

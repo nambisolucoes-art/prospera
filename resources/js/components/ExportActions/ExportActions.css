@@ -1,0 +1,42 @@
+.export-actions { display: inline-flex; flex: none; gap: 3px; vertical-align: middle; }
+.export-actions .button { width: 32px; min-width: 32px; height: 32px; padding: 0; border: 1px solid var(--bold-color-border) !important; }
+.export-actions .fa-file-pdf-o { color: #bd3545; }
+.export-actions .fa-file-excel-o { color: #15843c; }
+/* As camadas do botão e do menu valem só aqui dentro: por fora, ficam acima da tabela e abaixo da barra do topo. */
+.export-actions__host { position: relative; isolation: isolate; }
+.export-actions__host[data-open="true"] { z-index: 20; }
+
+/* Aberto, o botão perde a linha de baixo e fica por cima da linha do menu: o contorno dos dois vira um só. */
+.export-actions__host > .button { z-index: 2; transition: border-color 0s .25s; }
+.export-actions__host[data-open="true"] > .button { border-bottom-color: var(--bold-color-surface) !important; background: var(--bold-color-surface) !important; transition-delay: 0s; }
+
+/* Desce a partir do botão ao abrir e sobe de volta ao fechar. */
+.export-actions__menu {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  z-index: 1;
+  min-width: 200px;
+  margin: 0;
+  padding: 15px 0;
+  border: 1px solid var(--bold-color-border);
+  background: var(--bold-color-surface);
+  list-style: none;
+  text-align: start;
+  clip-path: inset(0 0 100% 0);
+  visibility: hidden;
+  transition: clip-path .25s ease, visibility .25s;
+}
+.export-actions__host[data-open="true"] > .export-actions__menu { clip-path: inset(0); visibility: visible; }
+.export-actions__menu a { display: block; padding: 8px 25px; color: #494e53; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: color .2s ease; }
+.export-actions__menu a:is(:hover, :focus-visible) { color: #1c84e7; }
+.export-actions__menu a:focus-visible { outline: 2px solid var(--bold-color-primary); outline-offset: -4px; }
+
+/* No celular os botões ficam à direita, e o menu abre para dentro da tela. */
+@media (max-width: 530px) {
+  .export-actions__menu { right: 0; left: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-actions__host > .button, .export-actions__menu, .export-actions__menu a { transition: none; }
+}

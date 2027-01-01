@@ -39,6 +39,11 @@ export function useApiForm<T extends Values>(initial: T) {
       ? Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))) : {});
   }
 
+  // Corrigida uma linha da ficha, os avisos dela saem. `items.` limpa todos os itens.
+  function clearErrorsUnder(prefix: string) {
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))));
+  }
+
   function resetAndClearErrors() {
     setValues(defaults.current);
     setErrors({});
@@ -100,7 +105,7 @@ export function useApiForm<T extends Values>(initial: T) {
   }
 
   return {
-    data, errors, conflict, processing, recentlySuccessful, setData, clearErrors, resetAndClearErrors, submit,
+    data, errors, conflict, processing, recentlySuccessful, setData, clearErrors, clearErrorsUnder, resetAndClearErrors, submit,
     post: (url: string, options?: SubmitOptions) => void submit('post', url, options),
     delete: (url: string, options?: SubmitOptions) => void submit('delete', url, options),
   };

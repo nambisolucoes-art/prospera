@@ -49,3 +49,52 @@ a.dashboardTwoStatCard:focus-visible {
   color: var(--bold-color-legacy-text);
   font-size: 14px;
 }
+
+/* Indicador de valor, como o MiniStat dos widgets do tema: círculo sólido, valor à direita e barra. */
+.dashboardTwoStatCard [data-tone="primary"], .dashboardTwoStatCard[data-tone="primary"] { --stat-tone: var(--bold-color-primary); }
+.dashboardTwoStatCard [data-tone="info"], .dashboardTwoStatCard[data-tone="info"] { --stat-tone: var(--bold-color-info); }
+.dashboardTwoStatCard [data-tone="danger"], .dashboardTwoStatCard[data-tone="danger"] { --stat-tone: var(--bold-color-danger); }
+.dashboardTwoStatCard [data-tone="success"], .dashboardTwoStatCard[data-tone="success"] { --stat-tone: var(--bold-color-success); }
+.dashboardTwoStatCard [data-tone="warning"], .dashboardTwoStatCard[data-tone="warning"] { --stat-tone: var(--bold-color-warning); }
+
+.dashboardTwoStatCard [data-tone="purple"], .dashboardTwoStatCard[data-tone="purple"] { --stat-tone: var(--bold-color-purple); }
+.dashboardTwoStatCard [data-tone="pink"], .dashboardTwoStatCard[data-tone="pink"] { --stat-tone: var(--bold-color-pink); }
+
+.dashboardTwoStatCard--amount {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 20px 10px;
+  min-height: 0;
+  padding: 20px;
+}
+.dashboardTwoStatCard--amount > .dashboardTwoStatCard__content { container-type: inline-size; align-self: start; padding: 2px 0 0; text-align: end; }
+.dashboardTwoStatCard--amount .dashboardTwoStatCard__value {
+  color: var(--bold-color-legacy-text);
+  font-size: min(var(--stat-size, 24px), calc(100cqi / (var(--stat-length, 1) * .56)));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.43;
+  white-space: nowrap;
+}
+.dashboardTwoStatCard--amount .dashboardTwoStatCard__title { margin-top: 0; }
+.dashboardTwoStatCard--amount > .dashboardTwoStatCard__icon {
+  order: -1;
+  width: var(--stat-icon, 60px);
+  height: var(--stat-icon, 60px);
+  border-radius: 50%;
+  background-color: var(--stat-tone);
+  color: #fff;
+  font-size: calc(var(--stat-icon, 60px) / 2);
+}
+.dashboardTwoStatCard__progress { grid-column: 1 / -1; color: var(--bold-color-heading); font: 500 14px/1.1 var(--bold-font-ui); text-transform: uppercase; }
+.dashboardTwoStatCard__progress > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
+.dashboardTwoStatCard__bar { display: flex; height: 5px; margin-top: 10px; overflow: hidden; border-radius: 4px; background: var(--bold-color-surface-alt); }
+.dashboardTwoStatCard__bar > i { background: var(--stat-tone); transition: width .6s ease; }
+.dashboardTwoStatCard__spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@starting-style {
+  .dashboardTwoStatCard__bar > i { width: 0 !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboardTwoStatCard__bar > i { transition: none; }
+}

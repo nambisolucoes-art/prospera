@@ -1,5 +1,5 @@
 import { formatDate } from '@/utils/businessDates';
-import { formatMoney, fromCents, toCents } from '@/utils/money';
+import { allocateCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import type { Option } from '@/app/modules/finance/shared/Finance.types';
 import { newKey } from './entryMath';
 import type { CardKind, Direction, EntryDetails, EntryOptions, MethodOption, TerminalOption } from './Entry.types';
@@ -9,6 +9,8 @@ export type PaymentState = {
   key: string; payment_method_id: string; financial_account_id: string; reference: string;
   // Sem valor próprio, a linha recebe o que falta.
   amount?: string;
+  // Dia em que o dinheiro entrou ou saiu. Sem ele, vale a data da baixa.
+  effective_on?: string;
   card?: CardState;
   // Compra no cartão da empresa.
   purchase?: PurchaseState;
@@ -18,11 +20,11 @@ export type PaymentState = {
 export type ScheduleRow = { due_on: string; amount: string };
 // Sem `first_on` e `schedule`, vale o prazo da maquineta.
 // `terminal_name` identifica a maquineta inativa ao corrigir uma baixa.
-export type CardState = { terminal_id?: string; terminal_name?: string; modality?: string; installments?: number; first_on?: string; schedule?: ScheduleRow[] };
+export type CardState = { terminal_id?: string; terminal_name?: string; modality?: string; installments?: number; first_on?: string; schedule?: ScheduleRow[]; restored?: boolean };
 export type CycleRow = { closing_on: string; due_on: string; amount: string };
 // Sem `first_on` e `schedule`, valem os dias do cartão. `card_name` identifica o cartão inativo ao corrigir uma baixa.
 export type PurchaseState = {
-  corporate_card_id?: string; card_name?: string; installments?: number; first_on?: string; schedule?: CycleRow[]; same_day?: boolean;
+  corporate_card_id?: string; card_name?: string; installments?: number; first_on?: string; schedule?: CycleRow[]; same_day?: boolean; restored?: boolean;
 };
 // Formas que já executam a baixa deste lado, com as maquinetas e os cartões da empresa.
 export type PaymentChoices = { methods: MethodOption[]; terminals: TerminalOption[]; cards: Option[] };
@@ -39,10 +41,18 @@ export const usesCorporateCard = (methods: { value: string; behavior?: string }[
   methods.some(({ value, behavior }) => value === method && behavior === 'corporate_card');
 
 // Compra como o servidor espera. Com um cartão só, ele já vem escolhido.
-export function purchasePayload(purchase: PurchaseState = {}, cards: Option[]) {
+// Ao corrigir uma baixa, a agenda gravada mantém as datas e acompanha o novo valor. Depois de ajustada à mão, vale o que foi digitado.
+function scheduleFor<Row extends { amount: string }>({ schedule, restored }: { schedule?: Row[]; restored?: boolean }, amount = 0): Row[] | null {
+  if (!schedule) return null;
+  if (!restored || amount <= 0) return schedule;
+  const shares = allocateCents(amount, schedule.map((row) => toCents(row.amount)));
+  return schedule.map((row, index) => ({ ...row, amount: fromCents(shares[index]) }));
+}
+
+export function purchasePayload(purchase: PurchaseState = {}, cards: Option[], amount?: number) {
   return {
     corporate_card_id: purchase.corporate_card_id || (cards.length === 1 ? cards[0].value : null), installments: purchase.installments ?? 1,
-    first_on: purchase.first_on || null, schedule: purchase.schedule ?? null, same_day: Boolean(purchase.same_day),
+    first_on: purchase.first_on || null, schedule: scheduleFor(purchase, amount), same_day: Boolean(purchase.same_day),
   };
 }
 
@@ -56,26 +66,27 @@ export function cardFor(methods: CardMethod[], method: string, card: CardState =
 }
 
 // Dados da venda como o servidor espera. Com uma maquineta só, ela já vem escolhida.
-export function cardPayload(card: CardState = {}, terminals: TerminalOption[]) {
+export function cardPayload(card: CardState = {}, terminals: TerminalOption[], amount?: number) {
   return {
     terminal_id: card.terminal_id || (terminals.length === 1 ? terminals[0].value : null), modality: card.modality || null,
-    installments: card.modality === 'installments' ? Math.max(2, card.installments ?? 2) : 1, first_on: card.first_on || null, schedule: card.schedule ?? null,
+    installments: card.modality === 'installments' ? Math.max(2, card.installments ?? 2) : 1, first_on: card.first_on || null, schedule: scheduleFor(card, amount),
   };
 }
 type Part = { principal?: string; discount?: string; interest?: string; fine?: string };
 export type SettlementState = {
-  effective_on: string; notes: string; selected: string[]; parts: Record<string, Part>; charges: boolean; payments: PaymentState[];
+  effective_on: string; notes: string; selected: string[]; parts: Record<string, Part>; payments: PaymentState[];
 };
 
 export function newPayment(method = '', account = ''): PaymentState {
   return { key: newKey(), payment_method_id: method, financial_account_id: account, reference: '' };
 }
 
-export function startSettlement(today: string, selected: string[], accounts: Option[]): SettlementState {
-  return {
-    effective_on: today, notes: '', selected, parts: {}, charges: false,
-    payments: [newPayment('', accounts.length === 1 ? accounts[0].value : '')],
-  };
+// Com a forma prevista e um só caixa ou banco, a linha já vem pronta. Sem isso, o operador adiciona.
+export function startSettlement(today: string, selected: string[], installments: Payable[], options: EntryOptions, direction: Direction): SettlementState {
+  const { methods } = paymentChoices(options, direction);
+  const method = forecastMethod(selected, installments, methods);
+  const ready = options.accounts.length === 1 && methods.some(({ value, behavior }) => value === method && behavior === 'direct');
+  return { effective_on: today, notes: '', selected, parts: {}, payments: ready ? [newPayment(method, options.accounts[0].value)] : [] };
 }
 
 // Linha sem valor próprio recebe o que falta para o total.
@@ -87,10 +98,9 @@ export function paymentAmounts(payments: PaymentState[], due: number) {
 export function settlementNumbers(state: SettlementState, installments: Payable[]) {
   const rows = installments.filter(({ ref }) => state.selected.includes(ref)).map((installment) => {
     const part = state.parts[installment.ref] ?? {};
-    const charge = (value?: string) => state.charges ? toCents(value) : 0;
     return {
       ref: installment.ref, principal: part.principal === undefined ? installment.balance : toCents(part.principal),
-      discount: charge(part.discount), interest: charge(part.interest), fine: charge(part.fine),
+      discount: toCents(part.discount), interest: toCents(part.interest), fine: toCents(part.fine),
     };
   });
   const due = rows.reduce((sum, row) => sum + row.principal - row.discount + row.interest + row.fine, 0);
@@ -100,28 +110,28 @@ export function settlementNumbers(state: SettlementState, installments: Payable[
   return { rows, due, payments, paid, missing: due - paid, remaining: balance - rows.reduce((sum, row) => sum + row.principal, 0) };
 }
 
-// A primeira linha já vem com a forma prevista na parcela, quando ela já executa a baixa.
-export function forecastMethod(state: SettlementState, installments: Payable[], usable: Option[]) {
-  const method = installments.find(({ ref }) => state.selected.includes(ref))?.method ?? '';
+// Forma prevista na parcela, quando ela já executa a baixa.
+export function forecastMethod(selected: string[], installments: Payable[], usable: Option[]) {
+  const method = installments.find(({ ref }) => selected.includes(ref))?.method ?? '';
   return usable.some(({ value }) => value === method) ? method : '';
 }
 
 export function settlementPayload(state: SettlementState, installments: Payable[], reference: 'id' | 'key', { methods, terminals, cards }: PaymentChoices) {
   const numbers = settlementNumbers(state, installments);
-  const forecast = forecastMethod(state, installments, methods);
+  const dates = state.payments.map((payment) => payment.effective_on || state.effective_on).sort();
   return {
-    effective_on: state.effective_on, notes: state.notes || null,
+    effective_on: dates[0] ?? state.effective_on, notes: state.notes || null,
     installments: numbers.rows.map(({ ref, ...values }) => ({
       [reference]: reference === 'id' ? Number(ref) : ref,
       ...Object.fromEntries(Object.entries(values).map(([name, cents]) => [name, fromCents(cents)])),
     })),
     payments: state.payments.map((payment, index) => {
-      const method = payment.payment_method_id || (index === 0 && forecast) || null;
-      const card = usesCard(methods, method ?? '');
+      const method = payment.payment_method_id || null;
       return {
         payment_method_id: method, amount: fromCents(numbers.payments[index]), reference: payment.reference || null,
-        ...(card ? { card: cardPayload(cardFor(methods, method ?? '', payment.card), terminals) }
-          : usesCorporateCard(methods, method ?? '') ? { card: purchasePayload(payment.purchase, cards) } : { financial_account_id: payment.financial_account_id || null }),
+        effective_on: payment.effective_on || state.effective_on,
+        ...(usesCard(methods, method ?? '') ? { card: cardPayload(cardFor(methods, method ?? '', payment.card), terminals, numbers.payments[index]) }
+          : usesCorporateCard(methods, method ?? '') ? { card: purchasePayload(payment.purchase, cards, numbers.payments[index]) } : { financial_account_id: payment.financial_account_id || null }),
       };
     }),
   };

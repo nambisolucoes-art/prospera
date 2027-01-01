@@ -117,3 +117,19 @@ html:has(.business-form > .business-form__actions) { scroll-padding-bottom: calc
     --business-label-width: clamp(155px, 16.6667cqw, 310px);
   }
 }
+
+/* Campos lado a lado, com rótulo em cima, em janelas. `data-span` é quantas das 12 colunas o campo ocupa. */
+.form-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 0 10px; }
+.form-grid > * { grid-column: span 12; min-width: 0; }
+.form-grid > [data-span="6"] { grid-column: span 6; }
+.form-grid > [data-span="4"] { grid-column: span 4; }
+.form-grid > [data-span="3"] { grid-column: span 3; }
+.business-form .form-grid :is(.textInput, .selectControl, .business-form__short-control) { max-width: none; }
+
+@media (max-width: 767px) {
+  .form-grid > :is([data-span="3"], [data-span="4"]) { grid-column: span 6; }
+  .form-grid > [data-span="6"] { grid-column: span 12; }
+}
+@media (max-width: 420px) {
+  .form-grid > [data-span="4"] { grid-column: span 12; }
+}

@@ -120,7 +120,7 @@ final readonly class RegisterEntryAction
         $freight = $payable && $input->freightMode !== 'none';
 
         return [
-            $direction->counterpartyColumn() => $input->counterpartyId, 'document_number' => $input->documentNumber,
+            $direction->counterpartyColumn() => $input->counterpartyId, 'description' => $input->description, 'document_number' => $input->documentNumber,
             'issued_on' => $input->issuedOn->toDateString(), 'competence' => $input->competence,
             'gross_amount' => $composition->gross->decimal(), 'discount_amount' => $composition->discount->decimal(),
             'charges_amount' => $composition->charges->decimal(), 'net_amount' => $composition->net->decimal(),
@@ -150,7 +150,9 @@ final readonly class RegisterEntryAction
             'card_transaction_id' => $cardTransactionId,
             'direction' => $original->direction->opposite(), 'origin' => 'refund', 'submission_id' => $submissionId,
             'refund_of_entry_id' => $original->id, 'refund_scope' => $scope, 'customer_id' => $original->customer_id,
-            'supplier_id' => $original->supplier_id, 'document_number' => $original->document_number,
+            'supplier_id' => $original->supplier_id,
+            'description' => $original->description === null ? null : mb_substr('Devolução: '.$original->description, 0, 180),
+            'document_number' => $original->document_number,
             'issued_on' => $on->toDateString(), 'competence' => $competence, 'notes' => $notes,
             'gross_amount' => $composition->gross->decimal(), 'discount_amount' => '0.00', 'charges_amount' => '0.00',
             'net_amount' => $composition->net->decimal(),

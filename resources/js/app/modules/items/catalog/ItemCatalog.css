@@ -28,13 +28,6 @@
   margin-inline-start: auto;
 }
 
-.items-allocation__total {
-  color: var(--bold-color-heading);
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: end;
-}
-
 @media (min-width: 768px) {
   .items-financial__fields {
     --business-label-width: calc(var(--item-label-width) - 17px);

@@ -65,6 +65,10 @@ final readonly class EntryFormOptionsQuery
                 ->get(['employees.id', 'people.name'])->map(static fn ($row): array => [
                     'value' => (string) $row->id, 'label' => $row->name,
                 ])->all(),
+            'tags' => DB::table('tags')->where('account_id', $accountId)->where('module', $direction->counterpartyTable())
+                ->orderBy('name')->get(['id', 'name'])->map(static fn ($row): array => [
+                    'value' => (string) $row->id, 'label' => $row->name,
+                ])->all(),
             'configured' => [
                 'commercial_discount' => $configured($direction->commercialDiscount()),
                 'discount' => $configured($direction->financialDiscount()), 'interest' => $configured($direction->interest()),
