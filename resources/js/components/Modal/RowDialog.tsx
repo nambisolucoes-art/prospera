@@ -16,7 +16,8 @@ export default function RowDialog({ title, size, again = false, saveLabel = 'Sal
 
   function save(next: boolean) {
     if (!onSave(next)) {
-      requestAnimationFrame(() => quietFocus(form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? undefined));
+      requestAnimationFrame(() => quietFocus(form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?? (document.activeElement === document.body ? document.querySelector<HTMLElement>(`[form="${id}"]`) : null) ?? undefined));
       return false;
     }
     if (next) {

@@ -2,6 +2,7 @@ import { useApiPage as usePage } from '@/hooks/useApiPage';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { NotificationToastItem, NotificationToastTone } from '@/components/NotificationToast/NotificationToast';
 import NotificationToastLayer from '@/components/NotificationToast/NotificationToastLayer';
+import { takeWaitingWarning } from '@/utils/toast';
 
 const titles = {
   success: 'Sucesso',
@@ -39,7 +40,11 @@ export default function FlashLayout({ children }: { children: ReactNode }) {
   useEffect(() => show(toast), [show, toast]);
 
   useEffect(() => {
-    const receive = (event: Event) => show((event as CustomEvent<unknown>).detail);
+    const receive = (event: Event) => {
+      event.preventDefault();
+      show((event as CustomEvent<unknown>).detail);
+    };
+    show(takeWaitingWarning());
     window.addEventListener('prospera:toast', receive);
     return () => window.removeEventListener('prospera:toast', receive);
   }, [show]);

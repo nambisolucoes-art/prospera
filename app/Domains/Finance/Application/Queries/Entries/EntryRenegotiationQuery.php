@@ -19,7 +19,7 @@ final readonly class EntryRenegotiationQuery
     public const ORIGINS = ['manual', 'freight', FinancialEntry::RENEGOTIATED];
 
     /** @param iterable<InstallmentLockSource> $locks */
-    public function __construct(#[Tag('finance.installment-lock')] private iterable $locks) {}
+    public function __construct(#[Tag('finance.installment-lock')] private iterable $locks, private InstallmentReductionsQuery $reductions) {}
 
     /**
      * Recusa o que não tem dívida a renegociar. A mesma regra abre a tela e grava.
@@ -113,6 +113,9 @@ final readonly class EntryRenegotiationQuery
             ->get()->keyBy('id');
         $installments = DB::table('financial_installments')->whereIn('entry_id', $titles->keys())->groupBy('entry_id')
             ->selectRaw('entry_id, MIN(id) as first')->pluck('first', 'entry_id');
+        $reductions = $this->reductions->execute(DB::table('financial_installments')
+            ->whereIn('entry_id', $rows->pluck('original_entry_id'))->pluck('id'));
+        $owners = DB::table('financial_installments')->whereIn('id', $reductions->keys())->pluck('entry_id', 'id');
         $title = static fn (int $id): array => [
             'id' => $id, 'number' => $titles->get($id)?->number, 'version' => $titles->get($id)?->version,
             'net' => Money::of($titles->get($id)?->net_amount)->decimal(), 'installment_id' => $installments->get($id),
@@ -121,14 +124,20 @@ final readonly class EntryRenegotiationQuery
         return array_values($rows->map(fn (\stdClass $row): array => [
             'id' => $row->id, 'original' => $title((int) $row->original_entry_id), 'generated' => $title((int) $row->generated_entry_id),
             'on' => substr((string) $row->renegotiated_on, 0, 10), 'reason' => $row->reason, 'user' => $row->user, 'at' => $row->created_at,
-            'settled' => Money::of($row->settled_amount)->decimal(), 'carried' => Money::of($row->carried_amount)->decimal(),
+            // O que já estava quitado no dia do acordo: dinheiro de um lado, desconto e abatimento do outro.
+            'settled' => Money::of($row->settled_amount)->minus($reduced = Money::sum($reductions
+                ->filter(static fn ($parts, $id): bool => (int) $owners->get($id) === (int) $row->original_entry_id)
+                ->map(static fn (Collection $parts): Money => InstallmentReductionsQuery::total($parts, (int) $row->submission_id))->all()))->decimal(),
+            'reduced' => $reduced->decimal(), 'carried' => Money::of($row->carried_amount)->decimal(),
             'correction' => Money::of($row->correction_amount)->decimal(), 'correction_percent' => $row->correction_percent === null ? null : Money::of($row->correction_percent)->decimal(),
             'interest' => Money::of($row->interest_amount)->decimal(), 'fine' => Money::of($row->fine_amount)->decimal(),
             'discount' => Money::of($row->discount_amount)->decimal(), 'discount_percent' => $row->discount_percent === null ? null : Money::of($row->discount_percent)->decimal(),
             'items' => Money::of($row->items_amount)->decimal(), 'total' => Money::of($row->total_amount)->decimal(),
-            'installments' => $parts->get($row->id, collect())->map(static fn (\stdClass $part): array => [
+            'installments' => $parts->get($row->id, collect())->map(fn (\stdClass $part): array => [
                 'id' => $part->id, 'installment_id' => $part->installment_id, 'sequence' => $part->sequence, 'due_on' => substr((string) $part->due_on, 0, 10),
-                'amount' => Money::of($part->amount)->decimal(), 'settled' => Money::of($part->settled_amount)->decimal(), 'carried' => Money::of($part->carried_amount)->decimal(),
+                'amount' => Money::of($part->amount)->decimal(),
+                'settled' => Money::of($part->settled_amount)->minus($less = InstallmentReductionsQuery::total($reductions->get($part->installment_id), (int) $row->submission_id))->decimal(),
+                'reduced' => $less->decimal(), 'carried' => Money::of($part->carried_amount)->decimal(),
             ])->all(),
             'undone' => $row->undone_at === null ? null : [
                 'at' => $row->undone_at, 'by' => $row->undone_by_name, 'reason' => $row->undo_reason,

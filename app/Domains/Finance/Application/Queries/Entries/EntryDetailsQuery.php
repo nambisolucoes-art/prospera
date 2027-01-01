@@ -9,6 +9,7 @@ use App\Domains\Finance\Application\Queries\Cards\CardRefundQuery;
 use App\Domains\Finance\Application\Queries\Cards\CardSaleDetailsQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporatePurchaseDetailsQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporateRefundQuery;
+use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\Competence;
@@ -29,6 +30,8 @@ final readonly class EntryDetailsQuery
         private CorporateRefundQuery $corporateRefunds,
         private ListAttachmentsQuery $attachments,
         private EntryRenegotiationQuery $renegotiation,
+        private FinancialPeriodQuery $period,
+        private InstallmentReductionsQuery $reductions,
     ) {}
 
     /** @return array<string,mixed> */
@@ -46,7 +49,7 @@ final readonly class EntryDetailsQuery
         $settledAny = collect($installments)->contains(static fn (array $row): bool => $row['settled'] !== '0.00');
 
         return [
-            'id' => $entry->id, 'number' => $entry->number, 'version' => $entry->version, 'origin' => $entry->origin,
+            'id' => $entry->id, 'number' => $entry->number, 'version' => $entry->version, 'origin' => $entry->origin, 'direction' => $entry->direction->value,
             'counterparty' => [
                 'value' => (string) $entry->counterpartyId(), 'label' => $person?->name,
                 'document' => SearchCounterpartiesQuery::mask($person?->document), 'active' => (bool) $person?->active,
@@ -69,6 +72,8 @@ final readonly class EntryDetailsQuery
             // Com devolução valendo, nem parcelas nem itens mudam, mesmo que o saldo tenha voltado inteiro.
             'refunded' => $entry->hasStandingRefund(), 'refundable' => $this->refundable->total($entry->id)->decimal(),
             'renegotiated' => $renegotiated,
+            // Emissão em período fechado: só vencimento e observações mudam.
+            'closed_through' => $this->period->lockOver($context, $entry->issued_on)?->toDateString(),
             'counterparty_locked' => $entry->hasSettlementHistory() || $entry->hasRenegotiationHistory(),
             'last_sequence' => $entry->last_sequence, 'numbering_locked' => $entry->sequence_locked_at !== null,
             'items' => $this->items($entry), 'installments' => $installments, 'settlements' => $this->settlements($context, $entry),
@@ -134,8 +139,9 @@ final readonly class EntryDetailsQuery
             ->whereIn('change.installment_id', $rows->pluck('id'))->orderBy('change.sequence')
             ->get(['change.*', 'users.name as user'])->groupBy('installment_id');
         $refundable = $this->refundable->installments($entry->id);
+        $reductions = $this->reductions->execute($rows->pluck('id'));
 
-        return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $refundable): array {
+        return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $refundable, $reductions): array {
             $amount = Money::of($row->amount);
             $settled = Money::of($row->settled_amount);
             $renegotiated = Money::of($row->renegotiated_amount);
@@ -145,6 +151,7 @@ final readonly class EntryDetailsQuery
             return [
                 'id' => $row->id, 'sequence' => $row->sequence, 'due_on' => $due,
                 'original_due_on' => substr((string) $row->original_due_on, 0, 10), 'amount' => $amount->decimal(),
+                'reduced' => InstallmentReductionsQuery::total($reductions->get($row->id))->decimal(),
                 'settled' => $settled->decimal(), 'renegotiated' => $renegotiated->decimal(),
                 'balance' => $amount->minus($settled)->minus($renegotiated)->decimal(),
                 'description' => $row->description, 'document_number' => $row->document_number,

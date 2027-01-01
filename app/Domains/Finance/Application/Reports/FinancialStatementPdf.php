@@ -6,9 +6,10 @@ namespace App\Domains\Finance\Application\Reports;
 
 use App\Domains\Finance\Application\Data\Statements\StatementFilterData;
 use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
-use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
 use App\Support\Pdf\PdfDocument;
+use App\Support\Pdf\ReportHeader;
+use App\Support\Pdf\ReportIdentity;
 use Carbon\CarbonImmutable;
 
 /** Extrato em A4, com os mesmos filtros, totais e avisos da tela. */
@@ -26,7 +27,7 @@ final readonly class FinancialStatementPdf
      * @param  array<string,array<string,string>>  $days
      */
     public function render(
-        FinanceContext $context,
+        ReportIdentity $identity,
         string $accountName,
         StatementFilterData $filters,
         array $summary,
@@ -41,9 +42,7 @@ final readonly class FinancialStatementPdf
             ? Money::of($value)->negated() : Money::of($value))->formatted();
         $pdf = new PdfDocument('Extrato');
         $pdf->addPage();
-        $pdf->png(resource_path('reports/prospera.png'), self::LEFT, 20, 89, 60);
-        $this->text($pdf, 120, 30, $context->companyName, 10, true);
-        $this->text($pdf, 120, 42, (string) $context->companyDocument, 9);
+        ReportHeader::draw($pdf, $identity);
         $this->text($pdf, self::LEFT, 96, 'Extrato de '.$accountName, 11, true);
         $options = '[ Período: '.$filters->from->format('d/m/Y').' a '.$filters->to->format('d/m/Y').' ]  [ Estornos: '
             .($filters->showReversals ? 'exibidos' : 'ocultos').' ]'

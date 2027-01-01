@@ -5,6 +5,10 @@ import { trackSummernoteDocumentEvents } from './SummernoteEditor.events';
 import { completeSummernoteLocale } from './SummernoteEditor.locale';
 import type { SummernoteCollection, SummernoteEditorProps, SummernoteRuntime } from './SummernoteEditor.types';
 
+function leaveWithTab(event: KeyboardEvent): void {
+  if (event.key === 'Tab' && (event.target as HTMLElement).closest('.note-editable')) event.stopPropagation();
+}
+
 export function useSummernote(host: RefObject<HTMLDivElement | null>, { defaultValue = '', mode = 'standard', basicFormatting = false, height = 350, label = 'Editor de texto', onChange }: SummernoteEditorProps): void {
   const initialValue = useRef(defaultValue);
   const callback = useRef(onChange);
@@ -34,6 +38,8 @@ export function useSummernote(host: RefObject<HTMLDivElement | null>, { defaultV
       document.body.append(overlay);
       const oldAirNodes = new Set(Array.from(document.querySelectorAll('body > .note-air-layout')));
       editor = runtime(holder);
+      // Tab sai do editor, como nos outros campos. Sem isto, ele insere espaços e prende quem usa só o teclado.
+      root.addEventListener('keydown', leaveWithTab, true);
       cleanupDocumentEvents = trackSummernoteDocumentEvents(runtime, () => editor!.summernote({ lang: 'pt-BR', ...(basicFormatting ? { toolbar: [['style', ['bold', 'italic', 'underline']], ['para', ['ul', 'ol']]], disableDragAndDrop: true } : {}), height: mode === 'standard' ? height : undefined, airMode: mode === 'inline', focus: false, onChange: (html: string): void => callback.current?.(html) }));
       document.querySelectorAll('body > .note-air-layout').forEach(node => { if (!oldAirNodes.has(node)) overlay!.append(node); });
       const containers = [root, overlay];

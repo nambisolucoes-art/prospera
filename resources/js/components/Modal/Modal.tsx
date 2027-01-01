@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { useFormChanges } from '@/components/UnsavedChanges/useFormChanges';
 import { getCustomboxCloseDelay, getCustomboxPagePlaneName, isCustomboxPagePlaneEffect } from './Modal.runtime';
 import './Modal.css';
 
@@ -88,6 +89,8 @@ export default function Modal({ open, title, children, footer, size = 'default',
   const ignoreBackdropClickRef = useRef<boolean>(false);
   const editedRef = useRef(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  // Voltar, menu e fechamento da página perguntam antes de perder o que foi digitado na janela.
+  const { watch } = useFormChanges();
 
   useEffect(() => {
     if (!open || !manageFocus) return;
@@ -104,7 +107,8 @@ export default function Modal({ open, title, children, footer, size = 'default',
         const waited = performance.now() - start;
         const again = target.isConnected ? target : findByName(nearby.slice(0, 1)) ?? (waited > 800 ? findByName(nearby.slice(1)) : undefined);
         if (again) again.focus({ preventScroll: true });
-        if (document.activeElement === document.body && waited < 2500) requestAnimationFrame(restore);
+        // Aberta sozinha, sem nenhum controle em foco, não há a quem devolver.
+        if (document.activeElement === document.body && target !== document.body && waited < 2500) requestAnimationFrame(restore);
         // Sem nenhum controle próximo, o teclado continua do começo do conteúdo, e não do menu.
         else if (document.activeElement === document.body) document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
       });
@@ -124,7 +128,7 @@ export default function Modal({ open, title, children, footer, size = 'default',
       const empty = fields.find((element) => element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
         ? element.type !== 'checkbox' && !element.value : element.textContent?.startsWith('Selecione'));
       quietFocus(fields.find((element) => element.closest('[data-initial-focus]')) ?? empty ?? fields[0]
-        ?? (form ? elements().find((element) => element.closest('.modalLayer__body')) : undefined) ?? elements()[0]);
+        ?? (form ? elements().find((element) => element.closest('.modalLayer__body')) : undefined) ?? elements().find((element) => element.closest('[data-initial-focus]')) ?? elements()[0]);
     }
 
     // Ao enviar, o botão é desabilitado e o foco cai na página. Com a resposta, ele volta ao campo recusado ou ao botão.
@@ -418,6 +422,7 @@ export default function Modal({ open, title, children, footer, size = 'default',
       <div
         className={`modalLayer__dialog modalLayer__dialog--${size} ${className ?? ''}`}
         ref={dialogRef}
+        {...watch}
         style={customWidth ? { width: customWidth } : undefined}
         role="dialog"
         aria-modal="true"

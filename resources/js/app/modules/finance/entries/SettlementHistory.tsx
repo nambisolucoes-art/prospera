@@ -122,7 +122,7 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
     {touched && canReverse && entry.settlements.length > 0 && <p className="formField__hint">Salve as alterações para corrigir ou estornar.</p>}
     {depositOpened && <DepositDialog operation={depositOpened} onClose={() => setDepositOpened(undefined)} onSaved={onSaved} />}
     {billOpened && <BillDialog id={billOpened} accounts={options.accounts} today={options.today} onClose={() => setBillOpened(undefined)} onSaved={onSaved} />}
-    {dialog?.mode === 'correct' && <SettlementDialog entryId={entry.id} details={entry} replaces={dialog.row}
+    {dialog?.mode === 'correct' && <SettlementDialog details={entry} replaces={dialog.row}
       onClose={() => setDialog(undefined)} onSaved={onSaved} />}
     {onRefund && <div className="entry-links"><CompactButton icon="fa-reply" aria-haspopup="dialog" onClick={onRefund}>Registrar devolução</CompactButton></div>}
     {dialog?.mode === 'reverse' && <ReverseDialog title={`Estornar ${dialog.row.purpose === 'refund' ? 'devolução' : text.settlement} ${dialog.row.number}`} version={current.entry.version}

@@ -5,6 +5,7 @@ import '@/components/SelectControl/SelectControl.css';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { ContextEstablishment, OrganizationContextProps, SessionProps } from '@/types/Session.types';
 import { apiRequest } from '@/utils/apiRequest';
+import { askToLeave } from '@/utils/leaveGuard';
 import {
   contextualUrl,
   pageWorkspace,
@@ -67,6 +68,12 @@ export default function OrganizationSwitcher({ context }: { context: Organizatio
     const unchanged = codes.length === current.length
       && current.every((code) => codes.includes(code));
     if (unchanged && destination !== 'workspace') {
+      setOpen(false);
+      return;
+    }
+
+    // A troca recarrega a tela com contexto: pergunta antes de guardar a seleção.
+    if ((destination === 'workspace' || (destination === 'auto' && context.consolidated)) && askToLeave(() => void commitSelection(destination))) {
       setOpen(false);
       return;
     }

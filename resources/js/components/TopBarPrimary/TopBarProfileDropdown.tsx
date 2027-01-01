@@ -2,6 +2,7 @@ import { useApiForm } from '@/hooks/useApiForm';
 import { useApiPage as usePage } from '@/hooks/useApiPage';
 import { forwardRef } from 'react';
 import type { SessionProps } from '@/types/Session.types';
+import { askToLeave } from '@/utils/leaveGuard';
 import { joinClassNames } from '@/utils/joinClassNames';
 import ProfileAvatar from '@/components/ProfileAvatar/ProfileAvatar';
 
@@ -55,7 +56,7 @@ const TopBarProfileDropdown = forwardRef<HTMLLIElement, TopBarProfileDropdownPro
         ))}
         {auth.user && (
           <li>
-            <button type="button" onClick={() => logout.post('/logout')} disabled={logout.processing} className="topbarDropdown__profileLink">
+            <button type="button" onClick={() => { if (!askToLeave(() => logout.post('/logout'))) logout.post('/logout'); }} disabled={logout.processing} className="topbarDropdown__profileLink">
               <i className="ti-power-off topbarDropdown__profileIcon m-r-5" aria-hidden="true" />
               Sair
             </button>

@@ -42,6 +42,7 @@ Os arquivos `*.screen.tsx` são entradas de tela. O editor, os campos, os estilo
 | Endpoint de atualização | Valida e grava alterações no registro | `PATCH /contas/{conta}/itens/{id}` |
 | Registro de telas React | Associa nomes de rotas Laravel a módulos de interface | `account.items.index` seleciona `modules/items/catalog/items` |
 | Estado das abas | Decide qual painel está visível dentro da página | `RecordTabs` alterna Listagem e Cadastro na mesma URL |
+| Alterações não salvas | Pergunta uma vez, antes de sair por menu, link, aba, seletor de estabelecimentos, Voltar do navegador ou fechamento da página | `MainForm` já faz: compara os campos com o início e libera depois de gravar. Ficha com estado próprio usa `useUnsavedChanges`. `Modal` protege os próprios campos. `<form>` de página fora do `MainForm` usa `useFormChanges`. Seleção de linhas e paginação não contam. Ação que descarta a ficha sem navegar chama `askToLeave` |
 
 O Laravel é a fonte de verdade de métodos HTTP, caminhos públicos, formatos de resposta, autorização e escopo. Um mesmo `GET` pode entregar HTML ou JSON pela negociação de conteúdo. Os endpoints JSON têm contrato próprio e podem ser usados por futuros clientes com autenticação adequada. Consulte as [rotas da conta](../../routes/account.php) e o [ApiPage](../../app/Support/ApiPage.php).
 

@@ -18,6 +18,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -69,6 +70,10 @@ return Application::configure(basePath: dirname(__DIR__))
             503,
             ['Retry-After' => '1'],
         ) : null);
+
+        // Endereço com filtro inválido: voltar para ele mesmo nunca terminaria. A aplicação repete o pedido sem o filtro recusado.
+        $exceptions->render(fn (ValidationException $exception, Request $request): ?Response => $request->isMethodSafe() && ! $request->expectsJson()
+            ? response()->view('app', [], 422, ['Cache-Control' => 'no-store, private']) : null);
 
         // Limite de requisições: mensagem em português, mantendo o 429 e os cabeçalhos de espera.
         // A abertura direta recebe a aplicação, que repete o pedido em JSON e mostra a mensagem no layout.

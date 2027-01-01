@@ -88,7 +88,7 @@ function Bills({ page, actions, round }: { page: Extract<Page, { view: 'bills' }
       { id: 'due', label: 'Vencimento', width: 110, fixed: true, render: (row) => formatDate(row.due_on) },
       { id: 'card', label: 'Cartão', width: 220, compact: true, compactWidth: 96, render: (row) => <><CardName name={row.card} note={row.description} />
         <small className="compact-note">{narrow && <>{amount(row)}, </>}{row.reference && `${row.reference}, `}vence {formatDate(row.due_on)} <BillLabel row={row} /></small></> },
-      { id: 'reference', label: 'Referência', width: 112, hideBelow: 700, render: (row) => row.reference ?? '' },
+      { id: 'reference', label: 'Referência', width: 126, hideBelow: 700, render: (row) => row.reference ?? '' },
       { id: 'closed', label: 'Fechamento', width: 118, hideBelow: 900, fixed: true, render: (row) => formatDate(row.closed_on) },
       { id: 'items', label: 'Parcelas', width: 92, optional: true, fixed: true, render: (row) => row.items },
       { id: 'total', label: 'Total', width: 115, hideBelow: 760, fixed: true, render: (row) => formatMoney(row.total) },

@@ -36,7 +36,7 @@ final readonly class RunFinancialSubmissionAction
                 ->lockForUpdate()->first();
 
             if ($submission === null || ($inserted === 0 && $submission->request_hash !== $hash)) {
-                throw new ConflictHttpException('Este envio já foi usado com outros dados. Recarregue a página.');
+                throw new ConflictHttpException('O envio anterior já foi registrado. Atualize e confira antes de enviar de novo.');
             }
             if ($inserted === 0) {
                 return (array) json_decode((string) $submission->result, true);

@@ -91,6 +91,8 @@ export type EntryItemDetails = {
 };
 export type InstallmentDetails = {
   id: number; sequence: number; due_on: string; original_due_on: string; amount: string; settled: string; renegotiated: string; balance: string;
+  // Parte do quitado que foi desconto ou abatimento, e não dinheiro.
+  reduced: string;
   description: string | null; document_number: string | null; payment_method_id: string | null; method: string | null;
   status: Status; has_history: boolean; overdue: boolean; refundable: string;
   changes: {
@@ -117,9 +119,10 @@ export type Attachment = { id: number; name: string; bytes: number; user: string
 type RenegotiatedTitle = { id: number; number: number; version: number; net: string; installment_id: number };
 export type Renegotiation = {
   id: number; original: RenegotiatedTitle; generated: RenegotiatedTitle; on: string; reason: string; user: string; at: string;
-  settled: string; carried: string; correction: string; correction_percent: string | null; interest: string; fine: string;
+  // Dinheiro já recebido ou pago no dia do acordo, sem o que foi abatido ou descontado.
+  settled: string; reduced: string; carried: string; correction: string; correction_percent: string | null; interest: string; fine: string;
   discount: string; discount_percent: string | null; items: string; total: string;
-  installments: { id: number; installment_id: number; sequence: number; due_on: string; amount: string; settled: string; carried: string }[];
+  installments: { id: number; installment_id: number; sequence: number; due_on: string; amount: string; settled: string; reduced: string; carried: string }[];
   undone: { at: string; by: string | null; reason: string } | null;
   // O que precisa ser desfeito no título gerado antes do estorno.
   impediment: string | null;
@@ -129,6 +132,16 @@ export type RenegotiationPage = {
   installment_ids: number[];
   entry: EntryDetails; not_before: string;
   carried: { description: string; amount: string; plan: string | null; centers: { name: string | null; amount: string }[] }[];
+};
+
+// Parcela marcada na listagem, lida de novo no servidor.
+export type BatchInstallment = {
+  id: number; entry_id: number; number: number; sequence: number; count: number; title: string; counterparty: string; document: string | null;
+  due_on: string; overdue: boolean; amount: string; settled: string; balance: string;
+};
+export type BatchSettlement = {
+  operation_id: number; number: number; entry_id: number; entry_number: number; title: string; counterparty: string; effective_on: string; methods: string; total: string;
+  sequences: number[]; others: number[]; count: number; block: string | null;
 };
 
 export type EntryDetails = {
@@ -147,6 +160,8 @@ export type EntryDetails = {
   // A cadeia inteira da dívida, da primeira renegociação à última, com as estornadas.
   // Alguma parcela está em uma renegociação vigente.
   renegotiated: boolean;
+  // Último dia do período fechado, quando a emissão cai nele.
+  closed_through: string | null;
   renegotiations: Renegotiation[];
   attachments: Attachment[];
   related: {
@@ -181,13 +196,13 @@ export const undoneBy = (entry: EntryDetails) => entry.settlements.find((row) =>
 // Textos dos dois lados. A tela é uma só.
 export const wording = {
   receivable: {
-    title: 'Contas a receber', path: '@/financeiro/contas-a-receber', entry: 'conta a receber', settle: 'Receber',
+    title: 'Contas a receber', path: '@/financeiro/contas-a-receber', entry: 'conta a receber', settle: 'Receber', clear: 'Quitar receita', copy: 'Duplicar receita', proof: 'Imprimir recibo',
     settlement: 'recebimento', settledOn: 'Data do recebimento', history: 'Recebimentos registrados', now: 'Registrar recebimento agora',
     add: 'Adicionar recebimento', total: 'Total a receber', informed: 'Total recebido', paid: 'Recebido',
     counterparty: 'cliente', createPermission: 'account.customers.create',
   },
   payable: {
-    title: 'Contas a pagar', path: '@/financeiro/contas-a-pagar', entry: 'conta a pagar', settle: 'Pagar',
+    title: 'Contas a pagar', path: '@/financeiro/contas-a-pagar', entry: 'conta a pagar', settle: 'Pagar', clear: 'Pagar despesa', copy: 'Duplicar despesa', proof: 'Imprimir comprovante',
     settlement: 'pagamento', settledOn: 'Data do pagamento', history: 'Pagamentos registrados', now: 'Registrar pagamento agora',
     add: 'Adicionar pagamento', total: 'Total a pagar', informed: 'Total pago', paid: 'Pago',
     counterparty: 'fornecedor', createPermission: 'account.suppliers.create',
@@ -206,6 +221,8 @@ type EntryScope = {
   focus?: number;
   // Atualiza a listagem por trás da ficha.
   reload: () => Promise<unknown>;
+  // Abre a aba Quitação com um lançamento.
+  settle: (control: HTMLElement, entry: { id: number; number: number }, installment?: number) => void;
 };
 export const EntryContext = createContext<EntryScope | null>(null);
 

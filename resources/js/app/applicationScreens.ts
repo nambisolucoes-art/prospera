@@ -11,6 +11,7 @@ export const screensByRoute: Readonly<Record<string, string>> = {
   'saas.accounts.index': 'platform/accounts/accounts',
   'account.dashboard': 'modules/home/home',
   'account.organization': 'modules/organization/organization',
+  'account.document-settings.show': 'modules/organization/documents/document-settings',
   'account.accounting.show': 'modules/accounting/accounting-requirements',
   'account.companies.index': 'modules/organization/companies/companies',
   'account.companies.create': 'modules/organization/companies/company-form',

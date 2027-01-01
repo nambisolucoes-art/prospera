@@ -3,6 +3,7 @@ import InputGroup from '@/components/InputGroup/InputGroup';
 import TextInput from '@/components/TextInput/TextInput';
 import { loadExternalScript } from '@/utils/loadExternalScript';
 import { loadExternalStylesheet } from '@/utils/loadExternalStylesheet';
+import { announceEdit } from '@/utils/leaveGuard';
 import {
   dateCaret, previewDate, displayDate, displayMonth, isoDate, isoMonth, isValidDatePrefix, maskDate, maskMonth,
 } from './DatePicker.utils';
@@ -46,11 +47,13 @@ async function loadRuntime(): Promise<DatePickerRuntime> {
  */
 export default function DatePicker({
   id, label, value, onChange, name, min, max, month = false, placeholder = month ? 'MM/AAAA' : 'DD/MM/AAAA',
-  required = false, disabled = false, invalid = false, describedBy,
+  required = false, disabled = false, invalid = false, describedBy, onImpossible,
 }: {
   id: string; label: string; value: string; onChange: (value: string) => void; name?: string;
   min?: string; max?: string; placeholder?: string; required?: boolean; disabled?: boolean;
   invalid?: boolean; describedBy?: string;
+  // Avisa quando o que foi digitado não é uma data, para quem usa não repetir a mensagem.
+  onImpossible?: (impossible: boolean) => void;
   // Escolhe só mês e ano, com valor `AAAA-MM`. Não muda depois de montado.
   month?: boolean;
 }) {
@@ -65,6 +68,7 @@ export default function DatePicker({
   const [loadFailed, setLoadFailed] = useState(false);
   const callback = useRef(onChange);
   callback.current = onChange;
+  useEffect(() => { onImpossible?.(invalidEntry); }, [invalidEntry]);
   const emitted = useRef(value);
   const syncing = useRef(false);
   const pendingCaret = useRef<number | null>(null);
@@ -200,6 +204,7 @@ export default function DatePicker({
         setDisplay(selected);
         setInvalidEntry(false);
         emit(read(selected));
+        announceEdit(input.current);
       });
       instance.current = picker;
     }).catch(() => {

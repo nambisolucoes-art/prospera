@@ -25,9 +25,7 @@ final readonly class SearchCounterpartiesQuery
         $search = trim($search);
         $digits = preg_replace('/[^0-9A-Za-z]/', '', $search) ?? '';
         $table = $direction->counterpartyTable();
-        $role = $direction === EntryDirection::Receivable ? CommercialRole::Customer : CommercialRole::Supplier;
-        $user = Auth::user();
-        $complete = $user !== null && $role->allows($this->permissions, $user, 'view', $context->companyId);
+        $complete = $this->complete($context, $direction);
 
         $rows = DB::table($table)->join('people', 'people.id', '=', $table.'.person_id')
             ->where($table.'.company_id', $context->companyId)
@@ -54,6 +52,21 @@ final readonly class SearchCounterpartiesQuery
             ])->all()),
             'more' => $rows->count() > self::LIMIT,
         ];
+    }
+
+    /** O documento como este usuário pode ver. */
+    public function document(FinanceContext $context, EntryDirection $direction, ?string $document): ?string
+    {
+        return $this->complete($context, $direction) ? self::format($document) : self::mask($document);
+    }
+
+    /** Documento inteiro, telefone e endereço só para quem consulta o cadastro. */
+    public function complete(FinanceContext $context, EntryDirection $direction): bool
+    {
+        $role = $direction === EntryDirection::Receivable ? CommercialRole::Customer : CommercialRole::Supplier;
+        $user = Auth::user();
+
+        return $user !== null && $role->allows($this->permissions, $user, 'view', $context->companyId);
     }
 
     /** Mostra só o miolo do CPF ou a raiz do CNPJ, o bastante para distinguir homônimos. */

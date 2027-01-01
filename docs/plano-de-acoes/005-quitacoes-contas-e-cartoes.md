@@ -270,6 +270,7 @@ Ordem global de travas. Ninguém trava para trás:
 **Bloqueio financeiro por data [D].** Mecanismo mínimo, pronto antes de qualquer uso com dados reais. `financial_period_locks`, por empresa e imutável: `locked_through`, motivo, autor e momento. Vale a linha mais recente; reabrir é uma linha nova com data anterior ou vazia.
 
 - `AssertFinancialPeriodOpenAction` é a única porta. O motor a chama com a data efetiva de cada operação, inclusive a data original no estorno. Criar, editar e cancelar lançamento a chamam com a emissão.
+- **Vencimento em período fechado [D].** Título emitido em período fechado aceita mudar o vencimento de parcela em aberto ou parcial, e as observações. Emissão, competência, valores, baixas e movimentos ficam como estavam. A mudança guarda data anterior, nova, responsável e momento. Se o período fechar com a ficha aberta, o envio completo é recusado, para nada do que foi digitado sumir em silêncio.
 - Operação com data até `locked_through` é recusada no campo da data, com a data do bloqueio na mensagem.
 - Para corrigir erro em período bloqueado, reabre-se o período com motivo. Corrigir com data atual é a alternativa contábil em aberto [C4].
 - Fica em Configurações > Financeiro. Permissões `account.financial-periods.view`, `close` e `reopen`.
@@ -618,6 +619,35 @@ Exemplo do terceiro caso: bruto 300,00, taxa 6,00, devolução 100,00. Entram 19
 - **Fiscal fora [D]:** IBS, CBS e demais tributos pertencem ao futuro módulo fiscal. Nenhum campo é criado.
 
 Exemplo: itens de 600,00 e 400,00, desconto geral 100,00, frete 50,00 somado. Desconto 60,00 e 40,00. Frete 30,00 e 20,00. Líquidos 570,00 e 380,00. Total 950,00.
+
+### 6.12 Aba Quitação e operações em lote
+
+**Uma aba, um motor [D].** Receber ou pagar abre a aba **Quitação**, ao lado de Cadastro e Renegociação. Como a de Renegociação, ela fica visível e desabilitada fora do fluxo. Substitui a janela de baixa. **Corrigir** continua em janela, e a baixa junto com o cadastro continua na ficha, com os mesmos componentes.
+
+A aba mostra contraparte, título, parcelas escolhidas com vencimento, valor, já quitado e saldo, baixar agora, desconto, juros e multa, as formas com data, conta ou cartão, observações, total da operação e saldo restante.
+
+**Menu Ações [D]:** Quitar receita ou Pagar despesa, Estornar, Renegociar, Estornar renegociação, Duplicar, Imprimir recibo ou comprovante, Demonstrativo em uma e em duas vias. Cada opção aparece por permissão e nunca fica bloqueada: seleção que não serve mostra um aviso.
+
+**Escolha da quitação [D].** Com mais de uma parcela marcada, uma janela pergunta entre rápida e manual. Vale só o que foi marcado: nenhuma outra parcela do título entra sozinha.
+
+| | Rápida | Manual |
+| --- | --- | --- |
+| Para quê | Quitar o saldo inteiro de todas | Tratar cada título |
+| Dados | Data, forma, conta e observação comuns | Todos os da aba, um título por vez |
+| Formas | Só as de entrada ou saída direta. Cartão pede dados de cada título e fica na manual | Todas |
+| Registro | Uma baixa própria por parcela, com valor, contraparte e vínculo | Uma ou mais baixas por título |
+| Falha | Tudo ou nada, com o impedimento na linha | O que foi salvo fica. **Pular** passa ao próximo sem registrar nada no título. **Cancelar** encerra a sequência, sem desfazer |
+| Fim | Volta à listagem com os filtros | Resumo com a contagem de quitados integralmente, parcialmente, pulados e pendentes, e o valor e o saldo de cada um |
+
+- Até 100 parcelas por vez [R]. A tela envia o saldo que mostrou: se outro operador mudou o título, o lote inteiro é recusado e a linha explica. A chave de envio impede repetição.
+- Parcelas do mesmo título ficam juntas em um passo da sequência manual, com o progresso "Título 2 de 4". Integral ou parcial é em relação ao saldo do título, e não só às parcelas marcadas [R].
+
+**Estorno em lote [D].** Mostra cada baixa em vigor das parcelas marcadas, com data original, formas, valor e impedimento. O estorno fica na data original e respeita o período fechado. Motivo obrigatório, tudo ou nada.
+
+- A baixa que também cobre uma parcela não marcada vem desmarcada, com o aviso de qual parcela seria estornada junto.
+- Repasse compensado, fatura paga, devolução e renegociação impedem, com a orientação do que desfazer antes.
+
+**Duplicar [D].** Abre o Cadastro preenchido com contraparte, descrição, itens, classificações, rateios, descontos, outros valores, observações, parcelas e vencimentos. Não leva número, baixas, movimentos, recebíveis, faturas, estornos, acordos, anexos nem documentos. Um aviso lembra que as datas são as do original. Nada é gravado até salvar. Título gerado por renegociação, devolução e taxa de cartão não são duplicados [R].
 
 ## 7. Bancos e contas financeiras
 
@@ -1018,7 +1048,7 @@ Caixa **"Registrar recebimento agora"** (ou pagamento), no mesmo padrão da seç
 ```text
 Financeiro: Contas a receber · Contas a pagar · Contas financeiras · Movimentações entre contas · Cartões a receber · Cartões a pagar · Extrato
 Cadastros financeiros: Formas de pagamento · Bancos · Tipos de conta · Maquinetas · Cartões da empresa · Bandeiras
-Configurações: Contábil · Financeiro (parâmetros)
+Configurações: Contábil · Financeiro (parâmetros) · Recibos e documentos
 ```
 
 O operador diário usa só o primeiro grupo. Cada item aparece por permissão, e grupo vazio some. O auxiliar atual só reconhece `list` ou `create`; passará a aceitar uma lista de permissões por item.
@@ -1078,6 +1108,27 @@ O operador diário usa só o primeiro grupo. Cada item aparece por permissão, e
 **Sem a permissão de saldo, o extrato não abre** (7.4).
 
 **PDF [D]:** traz os mesmos filtros, totais e avisos da tela, inclusive **quantas linhas estão ocultas, o total das visíveis e a frase de que o saldo é o real da conta**. Usa a mesma consulta da tela, o gerador que já existe em `app/Support/Pdf` e traz empresa, conta, período, filtros, saldos, agrupamento diário e data de emissão. Respeita filtros e permissões. Limite inicial de 5.000 linhas, cerca de 95 páginas, a confirmar por medição. Acima disso recusa e pede período menor, sem cortar. A exportação é registrada na auditoria.
+
+### 11.1 Recibos e demonstrativos
+
+Emitidos pelo menu Ações, para um ou vários títulos, em um só PDF na ordem da seleção. Exigem a permissão de ver o lançamento e deixam registro na auditoria. O documento da contraparte segue a máscara da tela (seção 14).
+
+| Documento | O que declara | Folha |
+| --- | --- | --- |
+| **Recibo** (contas a receber) | Só o dinheiro das baixas em vigor nas parcelas marcadas, com principal, acréscimo, desconto, datas, formas e valor por extenso | A4 em pé, um título por página |
+| **Comprovante de pagamento** (contas a pagar) | O mesmo, com texto próprio: é a empresa registrando o que pagou, e não um recibo do fornecedor | Igual |
+| **Demonstrativo, uma via** | O título inteiro, mesmo em aberto: partes, itens, parcelas quando há mais de uma, acréscimos, descontos, valor total e, conforme o caso, recebido, renegociado, devolvido, a devolver, cancelado e saldo. Recebido é tudo o que entrou, antes da devolução. Data da quitação em branco enquanto não houver. Diz que a quitação se dá por comprovante de pagamento | A4 em pé, um título por página, totais e assinatura no fim da folha |
+| **Demonstrativo, duas vias** | O mesmo, com 1ª e 2ª via | Na mesma folha, uma em cada metade, com linha de corte. Sem espaço, cada via ganha as próprias páginas, sem reduzir a letra |
+
+- Parcela sem recebimento em vigor não tem recibo. Baixa estornada, abatimento e renegociação não são dinheiro recebido. Desconto aparece à parte. Devolução vigente é informada.
+- Quando a baixa cobriu outra parcela, entra só a parte das marcadas, dividida entre as formas pelo maior resto.
+- A numeração de página recomeça em cada título, e a continuação repete o número dele.
+
+**Configurações > Recibos e documentos [D].** `document_settings`, uma linha por conta; campo nulo usa o padrão. Permissões `account.document-settings.view` e `update`.
+
+- **Cabeçalho de todos os PDFs**, centralizado em `ReportHeader` e `ReportIdentityQuery`: logo e até cinco linhas. Padrão: logo do Prospera e dados da empresa principal. Vale também para relatórios, extrato, plano de contas e centros de custos.
+- **Logo:** PNG ou JPG de até 2 MB, redesenhado em PNG sobre branco, em disco privado.
+- **Texto do recibo:** padrão copiado da referência, com campos entre chaves. Nome da contraparte e valor são obrigatórios, campo inexistente é recusado, e o padrão pode ser restaurado.
 
 ## 12. Relatórios: contrato revisto
 
@@ -1140,6 +1191,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `account.receivables` e `account.payables`: **`reschedule`** | Renegociar o título e estornar a renegociação |
 | `account.payment-methods`, `account.financial-account-types`, `account.banks`: `list`, `create`, `update`, `activate`, `deactivate`, `delete` | |
 | `account.financial-settings`: `view`, `update` | Parâmetros |
+| `account.document-settings`: `view`, `update` | Cabeçalho dos PDFs e texto do recibo (11.1) |
 | `account.financial-accounts`: `list`, `create`, `update`, `activate`, `deactivate`, `delete` | Excluir só sem movimento |
 | `account.financial-periods`: `view`, `close`, `reopen` | Bloqueio financeiro por data (4.7) |
 | **`account.financial-balances.view`** | Ver saldo. Independe de usar a conta (7.4) |
@@ -1219,7 +1271,7 @@ Valem as regras do 004, mais:
 
 ## 16. Cenários
 
-Os 39 do 004 continuam, com estas adaptações: o 9 passa a valer também na tela de quitação; o 11 usa `offset`; o 20 usa quitação real; o 24 deixa de ser ensaio; o 23 passa a testar IDs de outro tenant e de outra empresa; o 35 altera o vencimento pelo Reparcelar; o 38, de dois fusos no consolidado, vai para a F18, e em seu lugar vale o 131.
+Os 39 do 004 continuam, com estas adaptações: o 9 passa a valer também na tela de quitação; o 11 usa `offset`; o 20 usa quitação real; o 24 deixa de ser ensaio; o 23 passa a testar IDs de outro tenant e de outra empresa; o 35 altera o vencimento na ficha (6.4); o 38, de dois fusos no consolidado, vai para a F18, e em seu lugar vale o 131.
 
 Nenhum cenário foi eliminado. Os que dependiam de unidade foram reescritos para o novo contexto ou marcados **F18**, mantendo o número.
 
@@ -1343,7 +1395,7 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 151 | Devolução nunca descontada | Cancelar com motivo libera o limite de devolução; ou quitar por Pix, com saída no banco | F, N | F13 |
 | 152 | Venda cancelada com saldo | 60, recebidos 50: devolver 50 e abater 10 deixa o título Quitado, caixa 0, resultado 0; estornar volta a Parcial com saldo 10 | F, N | F10B |
 | 153 | Dívida mantida em várias parcelas | 380 + 380 quitadas, devolvidos 100 na segunda: só ela reabre, com saldo 100 | F, N | F10B |
-| 154 | Corrigir vencimento | Parcela sem baixa: data passada aceita, com motivo e sem indicador; parcela com baixa: recusado | F, N | F10A |
+| 154 | Corrigir vencimento | Substituído pelo 212 | F, N | F10A |
 | 155 | Troca da empresa principal | Só com Fundo Fixo sem movimento: aceita, e ele muda junto; com um lançamento: recusada; tenant sem empresa ativa: financeiro orienta a ativar | F | F7 |
 | 156 | Cartão parcialmente compensado | Restam 94 depois de cobrar os 6 previstos: a tela sugere taxa 0 e depósito 94, e a previsão de caixa usa 94 | U, F | F13 |
 | 157 | Devolução a descontar com abatimento, cancelada | 60, recebidos 50 no cartão, abatidos 10: cancelar a devolução volta o título a Parcial com saldo 10 | F | F13 |
@@ -1420,6 +1472,31 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 228 | Só as parcelas escolhidas | Quatro de 100, renegociar a segunda: ela fica Renegociada, as outras seguem recebendo, mudando de vencimento e sendo renegociadas; cada acordo é estornado por si | F, N | F10A |
 | 229 | Rateio depois do acordo | Em cada linha do original, baixado mais transferido mais em aberto é igual ao valor dela. Estornar uma devolução fora de ordem pode deslocar 1 centavo entre linhas, sem mudar o total do título | F | F10A |
 | 230 | Avisos do menu Ações | Sem seleção, com títulos diferentes, sem saldo ou já renegociada: a opção fica liberada e um aviso diz o que falta | N | F10A |
+| 231 | Vencimento em período fechado | Emissão em mês fechado: só vencimento e observações mudam, com histórico; valores e emissão ficam | F, N | Lote |
+| 232 | Vencimento com devolução | Título com devolução e saldo: o vencimento muda | F, N | Lote |
+| 233 | Quitação pela aba | Botão da linha e da ficha abrem a aba; fora do fluxo ela fica desabilitada | F, N | Lote |
+| 234 | Quitação rápida | 100 + 250 + 50, de pessoas diferentes: três baixas próprias, soma 400 | F, N | Lote |
+| 235 | Rápida com impedimento | Uma parcela já quitada por outro operador: nada é gravado e a linha explica | F, N | Lote |
+| 236 | Quitação manual | Pix, dinheiro e cartão em títulos seguidos, com parcial; progresso e resumo corretos | F, N | Lote |
+| 237 | Interromper a sequência | Parar no terceiro de quatro: dois ficam quitados, dois sem baixa, filtros mantidos | F, N | Lote |
+| 238 | Estorno em lote | Várias baixas, cada uma na data original, com um motivo | F, N | Lote |
+| 239 | Estorno que cobre outra parcela | Vem desmarcado, com o aviso da parcela não selecionada | F, N | Lote |
+| 240 | Estorno impedido | Repasse compensado, fatura paga, devolução ou período fechado: linha desabilitada com o motivo | F, N | Lote |
+| 241 | Duplicar | Título quitado vira cadastro novo sem baixas, editável e com número próprio | F, N | Lote |
+| 242 | Recibo | Parcial declara só o recebido; estornada fica fora; juros, multa e desconto separados | F, N | Lote |
+| 243 | Recibo de baixa compartilhada | Baixa de duas parcelas, recibo de uma: formas somam o valor da marcada | F, N | Lote |
+| 244 | Comprovante de pagamento | Texto próprio, sem parecer recibo do fornecedor | F, N | Lote |
+| 245 | Demonstrativo | Uma e duas vias, individual e em lote; muitos itens quebram página com legibilidade | F, N | Lote |
+| 246 | Cabeçalho e logo | Padrão, personalizado e restaurado, em todos os PDFs | F, N | Lote |
+| 247 | Texto do recibo | Alterado, recusado com campo inexistente e restaurado | F, N | Lote |
+| 248 | Isolamento dos documentos | Outra conta não vê nem muda; sem permissão, 403; documento mascarado | F, N | Lote |
+| 249 | Pular na sequência | Nada gravado no título; com algo digitado, pergunta antes; no último, encerra com o resumo | N | Lote |
+| 250 | Resumo da sequência | Conta quitados integralmente, parcialmente, pulados e pendentes, nos dois lados | N | Lote |
+| 251 | Conexão cai antes do envio chegar | Mensagem clara, dados mantidos, nada gravado | N | Lote |
+| 252 | Conexão cai depois de gravar | Salvar de novo devolve o mesmo resultado, sem segunda baixa, na rápida e na manual | N | Lote |
+| 253 | Sair de um cadastro com alterações | Pergunta por menu, aba, seletor, Voltar e fechamento. Sem alterações, desfeitas ou gravadas, não pergunta | N | Lote |
+| 254 | Estorno em lote em período fechado ou sem permissão | Impedimento na linha e recusa no envio; 403 sem a permissão | F | Lote |
+| 255 | Volta e reaplicação da `000020` e `000021` | Índices e tabela saem e voltam, esquema idêntico, usuário sem superpoderes | P | Lote |
 
 **Exercitados no protótipo, por teste automático de tela:** 41, 44, 45, 66, 70, 73, 74, 106, 112, 113, 115, 117, 118, 120, 121, 122, 126, 129, 132, 135, 139 a 146, 148 e 152. Na frente de contas a pagar e cartões: 76, 77, 158, 159, 163, 164, 165, 168, 170 a 175, 178, 180, 185, 186, 189 a 193, 196, 199 e 202 a 204. Os valores do exemplo podem diferir dos da tabela.
 

@@ -11,6 +11,7 @@ use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Application\Queries\Statements\FinancialStatementQuery;
 use App\Domains\Finance\Application\Reports\FinancialStatementPdf;
 use App\Domains\Finance\Domain\Models\FinancialAccount;
+use App\Domains\Organization\Application\Queries\Documents\ReportIdentityQuery;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -23,6 +24,7 @@ final readonly class ExportFinancialStatementAction
         private FindFinanceContextQuery $findContext,
         private FinancialStatementQuery $statement,
         private FinancialStatementPdf $report,
+        private ReportIdentityQuery $identity,
     ) {}
 
     /** @param array<string,mixed> $input */
@@ -43,7 +45,7 @@ final readonly class ExportFinancialStatementAction
 
         $statement = $this->statement->all($account->id, $filters, self::LIMIT);
         $pdf = $this->report->render(
-            $context,
+            $this->identity->execute($node->accountId),
             $account->name,
             $filters,
             $summary,

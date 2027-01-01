@@ -104,6 +104,7 @@ export default function SelectControl<Option extends SelectOption>({
   const [active, setActive] = useState(-1);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const activeOption = useRef<HTMLLIElement>(null);
   const listId = `${id}-options`;
@@ -154,6 +155,8 @@ export default function SelectControl<Option extends SelectOption>({
   function choose(option: SelectOption) {
     setInternalValue(option.value);
     onChange?.(option.value);
+    // O formulário sabe da escolha como sabe de um campo digitado, e tira o aviso de erro.
+    field.current?.dispatchEvent(new Event('input', { bubbles: true }));
     close(true);
   }
 
@@ -217,7 +220,7 @@ export default function SelectControl<Option extends SelectOption>({
           close();
       }}
     >
-      {name && <input type="hidden" name={name} value={current} />}
+      {name && <input ref={field} type="hidden" name={name} value={current} />}
       <SelectTrigger
         ref={trigger}
         disabled={disabled || loading}

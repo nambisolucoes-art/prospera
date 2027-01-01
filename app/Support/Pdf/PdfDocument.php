@@ -33,6 +33,9 @@ final class PdfDocument
     /** @var array<string,int> */
     private array $pageImages = [];
 
+    /** @var list<int> Primeira página de cada documento, quando o arquivo reúne vários. */
+    private array $sections = [];
+
     private bool $open = false;
 
     private string $bands = '';
@@ -61,6 +64,13 @@ final class PdfDocument
         $encoded = mb_convert_encoding($text, 'Windows-1252', 'UTF-8');
 
         return (string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $encoded);
+    }
+
+    /** Abre um documento em página própria, com numeração recomeçada. */
+    public function startDocument(): void
+    {
+        $this->addPage();
+        $this->sections[] = count($this->pages);
     }
 
     public function addPage(): void
@@ -170,11 +180,16 @@ final class PdfDocument
         $shared = $this->addStream($this->footerText(20, $baseline, $footer, false));
         $total = count($this->pages);
         $kids = [];
+        $starts = [...($this->sections === [] ? [0] : $this->sections), $total];
+        $section = 0;
         foreach ($this->pages as $index => $page) {
+            while ($index >= $starts[$section + 1]) {
+                $section++;
+            }
             $number = $this->addStream($this->footerText(
                 $this->width - 20,
                 $baseline,
-                self::encode('Página '.($index + 1).' de '.$total),
+                self::encode('Página '.($index - $starts[$section] + 1).' de '.($starts[$section + 1] - $starts[$section])),
                 true,
             ));
             $images = '';

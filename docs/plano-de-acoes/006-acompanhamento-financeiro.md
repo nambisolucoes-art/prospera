@@ -7,10 +7,10 @@ Fonte persistente de contexto para a execução dos planos [004](004-modulo-fina
 | Campo | Valor |
 | --- | --- |
 | F0 | Encerrada em 01/01/2027 |
-| Em desenvolvimento | Nenhum. Renegociação (F10A refeita) encerrada em 01/01/2027 |
+| Em desenvolvimento | Cartões a receber e Extrato de contas: revisão visual e de uso |
 | Próxima | Conferência com a pessoa do financeiro e questões contábeis, antes de dados reais |
-| Último lote aprovado | L8 e entrega integrada, em 01/01/2027 |
-| Ramo | `feat/renegociacao-de-titulo`, com envio e merge autorizados pelo responsável em 01/01/2027 |
+| Último lote aprovado | Operações em lote e ajustes finais, em 01/01/2027, para dados de teste |
+| Ramo | `feat/operacoes-financeiras-em-lote`, a partir da `main` em `2a9fc99` (PR nº 6). Sem deploy |
 | Banco de homologação | `prospera`, no PostgreSQL local. Cópia anterior ao financeiro em arquivo temporário da sessão |
 
 ## Responsabilidades
@@ -43,7 +43,7 @@ Nenhuma etapa do plano foi retirada. Os lotes só mudam a ordem.
 
 ## Requisitos por lote
 
-Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o roteiro de homologação. A coluna Etapa do 005 diz a que lote cada um pertence. O registro por cenário entra aqui ao fim de cada lote, com uma das situações: **homologado pela interface**, **parcial**, **pendente de validação técnica** ou **pendente**.
+Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o roteiro de homologação. A coluna Etapa do 005 diz a que lote cada um pertence. O registro por cenário entra aqui ao fim de cada lote, com uma das situações: **homologado pela interface**, **parcial**, **pendente de validação técnica** ou **pendente**.
 
 ## Decisões técnicas
 
@@ -134,7 +134,19 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | T84 | Cada acordo guarda quanto saiu de cada linha do original, em `financial_renegotiation_apportionments` | Sem isso, as baixas seguintes do original seriam distribuídas também sobre o que já saiu |
 | T85 | As opções do menu Ações ficam sempre liberadas, sem texto de apoio. Seleção que não serve mostra um aviso no canto da tela. Renegociado e Gerado por renegociação usam o mesmo ícone | Pedido do responsável |
 | T86 | Correção, juros e multa transportados viram um item por tipo e plano | Sem juntar, cada acordo sucessivo multiplicava os itens |
-| T25 | Reparcelar não consulta o bloqueio por data | O 005, 4.7, limita o bloqueio a data efetiva e emissão |
+| T25 | Substituída pela T87 | |
+| T87 | Título emitido em período fechado aceita mudar vencimento de parcela em aberto ou parcial, e observações. O servidor recebe o pedido como restrito e ignora o resto | Decisão do responsável |
+| T88 | Busca por texto com `pg_trgm` e índices GIN, migration `000020` | Problema 89 |
+| T89 | Quitar e estornar em lote chamam as mesmas ações da baixa e do estorno individuais, dentro de uma transação e de uma chave de envio | Sem segundo motor |
+| T90 | A tela envia o saldo que mostrou. Diferença recusa o lote inteiro, com o motivo na linha | Não quitar valor que a pessoa não viu |
+| T91 | Recibo declara só baixas em vigor das parcelas marcadas. Em contas a pagar o texto é fixo e próprio, porque a empresa não emite recibo em nome do fornecedor | 005, seção 11.1 |
+| T92 | Telefone e endereço da contraparte só saem no demonstrativo para quem pode consultar o cadastro | Mesma regra da tela |
+| T93 | Cabeçalho e logo de todos os PDFs vêm de um só lugar, `ReportIdentityQuery`. Logo enviado é redesenhado em PNG | Padronização e segurança |
+| T94 | O roteador pergunta antes de trocar de página (`leaveGuard`), e uma só janela, `UnsavedChanges`, atende todas as saídas. `MainForm` protege todos os cadastros sem código na tela | O aviso do navegador chega depois da saída, e cada ficha com a própria pergunta duplicava código |
+| T95 | A proteção compara o conteúdo dos campos com o do início, em vez de marcar qualquer toque | Desfeita a alteração, não há o que perguntar |
+| T96 | Navegação que substitui a própria página, como recarregar a lista ou seguir depois de gravar, não pergunta | O formulário continua montado, ou já foi gravado |
+| T97 | A última linha da tabela de formas acompanha a assinatura do recibo | Assinatura nunca fica sozinha na folha |
+| T98 | Toda `Modal` com campos entra na proteção de alterações não salvas, sem nada a configurar | Uma regra só, em vez de um aviso em cada janela. X e Cancelar continuam fechando direto |
 
 ## Problemas e correções
 
@@ -221,6 +233,38 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | 79 | Renegociação | Auditor | Mudar vencimento depois do acordo trocava o número das parcelas; contraparte podia mudar depois de acordo estornado | Numeração congelada no acordo e contraparte travada | Sim, pelo desenvolvedor |
 | 80 | Renegociação | Homologador | Número da parcela oculto em 768 e 1024 px, barra quebrada, link do original na parcela errada, acordo estornado sem destaque | Corrigidos | Sim, pelo desenvolvedor |
 | 81 | Cartões | Responsável | Erro continuava no campo já corrigido das janelas de pagamento, item e parcela; quantidade de parcelas no cartão em lista | O erro sai ao corrigir. A quantidade é digitada, de 1 a 24 no cartão da empresa e de 2 ao limite da maquineta | Sim, pelo desenvolvedor |
+| 82 | Complementar | Auditor | Importante. Título com devolução vigente não deixa mudar o vencimento, mesmo com saldo, e o envio direto responde sucesso sem gravar. Contraria o 005, 6.4 (`UpdateEntryAction`, `EntryForm`) | Vencimento muda com devolução e saldo | Sim, pelo desenvolvedor |
+| 83 | Complementar | Homologador | Importante. Abatimento de devolução aparece como recebido nas informações da renegociação: 180,00 em vez de 150,00 no título 397. Saldo, caixa e novo título estão certos | O abatimento sai do recebido | Sim, pelo desenvolvedor |
+| 84 | Complementar | Usabilidade | Importante. Janela de pagamento com cartão da empresa fecha com a soma das faturas errada; o erro só volta ao salvar. O servidor recusa (`PaymentLines`) | A janela confere a soma antes de fechar | Sim, pelo desenvolvedor |
+| 85 | Complementar | Usabilidade | Importante. Erro continua no campo corrigido: motivo e competência da renegociação, contraparte do cadastro | O erro sai ao corrigir, também nos formulários comuns (`JsonForm`) | Sim, pelo desenvolvedor |
+| 86 | Complementar | Usabilidade | Importante. Voltar do navegador descarta a ficha preenchida sem aviso (`RecordTabs`, compartilhado) | A primeira correção não funcionava e foi reprovada pela usabilidade. Refeita no roteador, T94 | Sim, pelo desenvolvedor |
+| 87 | Complementar | Usabilidade | Importante. Foco do teclado invisível no botão Renegociar e na caixa de confirmação (`Button.css`, `ChoiceControl.css`, compartilhados) | Foco visível nos componentes compartilhados | Sim, pelo desenvolvedor |
+| 88 | Complementar | Usabilidade | Importante. Em 320 e 390 px, valores a partir de 10.000,00 quebram no meio do número nas tabelas da renegociação | O número fica inteiro | Sim, pelo desenvolvedor |
+| 89 | Complementar | Desenvolvedor | Importante. Busca por texto em Contas a receber leva de 3,4 a 4,0 s com 520 mil parcelas | T88. De 0,27 a 0,34 s. Nome presente em metade dos títulos ainda leva de 2,7 a 2,9 s | Sim, pelo desenvolvedor |
+| 90 | Complementar | Todos | Acabamento. Filtro inválido no endereço entra em redirecionamento sem fim; recusa do estorno repetida na janela; janela de informações longa com dezenas de acordos; data cortada em Ajustar repasses em 320 px; "Renegociado" quebrado na ficha em 390 px e Referência cortada em 1280 px; ajuste de datas e valores perdido sem aviso ao mudar a quantidade; foco inicial das janelas e foco após recusa; duas mensagens para data impossível; Concluir ajuste com a soma errada; auditoria do acordo sem a data negociada | Corrigidos, com a data dos repasses em 320 px refeita na segunda rodada | Sim, pelo desenvolvedor |
+| 91 | Lote | Auditor | Importante. Demonstrativo mostrava telefone e endereço a quem não pode consultar o cadastro | T92, com teste | Sim, pelo desenvolvedor |
+| 92 | Lote | Auditor | Importante. Coluna Valor recebido do recibo incluía o desconto | Colunas Principal, Acréscimo, Desconto e Recebido | Sim, pelo desenvolvedor |
+| 93 | Lote | Usabilidade | Importante. Estorno em lote espremido de 320 a 1024 px | O rodapé conta só as colunas visíveis | Sim, pelo desenvolvedor |
+| 94 | Lote | Usabilidade | Importante. Erro da quitação fora da tela e foco perdido | `useErrorFocus` leva a tela e o foco ao erro | Sim, pelo desenvolvedor |
+| 95 | Lote | Usabilidade | Importante. Valores a partir de um milhão cortados na listagem | Colunas maiores e dica com o valor inteiro | Sim, pelo desenvolvedor |
+| 96 | Lote | Todos | Acabamento. Recusa do recibo em aba nova sem o motivo; devolução e juros fora do demonstrativo; continuação sem o número do título; sair de Recibos e documentos sem aviso; foco inicial da escolha; títulos de coluna cortados em 1920 px; mensagens diferentes para o mesmo caso | Corrigidos | Sim, pelo desenvolvedor |
+| 97 | Lote | Responsável | Demonstrativo de uma via saía em paisagem. A referência guarda a página deitada com rotação de 90 graus, e abre em pé | Uma e duas vias refeitas em pé, com totais, data da quitação e assinatura no fim | Sim, pelo desenvolvedor, em cinco títulos |
+| 98 | Lote | Auditor | Importante. Aviso de filtro inválido não aparecia ao abrir o endereço direto; Duplicar levava o documento da parcela e do item. Acabamento: devolução ainda não paga aparecia como feita no recibo | O aviso espera a tela; documentos em branco na cópia; Devolvido e A devolver separados | Sim, pelo desenvolvedor |
+| 99 | Lote | Auditor | Importante. Com dívida mantida, o demonstrativo mostrava o recebido já sem a devolução, diferente do recibo. Acabamento: cancelado sem a linha do valor cancelado | Recebido bruto e linha Cancelado | Sim, pelo desenvolvedor |
+| 100 | Lote | Usabilidade | Acabamento. Erro de lista não saía ao escolher e foco perdido após recusa nos formulários comuns e ao abrir o segundo título da sequência | `SelectControl` avisa o formulário, e `JsonForm` usa `useErrorFocus` | Sim, pelo desenvolvedor |
+| 101 | Ajustes | Responsável | Título com saldo não podia ser pulado, e o resumo não separava as situações | Pular e resumo com quatro situações (005, 6.12) | Sim, pelo desenvolvedor |
+| 102 | Ajustes | Responsável | Cadastros comuns perdiam o que foi digitado | T94 a T96 | Sim, pelo desenvolvedor |
+| 103 | Ajustes | Responsável | Baixar agora cortava valores altos em 320 px, botões cobriam o título do `FormTable` e a assinatura do recibo ficava só | Campo na linha inteira, título em linha própria quando não cabe, T97 | Sim, pelo desenvolvedor |
+| 104 | Ajustes | Desenvolvedor | Queda de conexão mostrava a mensagem do navegador, em inglês | Mensagem própria em `apiRequest`, com os dados mantidos | Sim, pelo desenvolvedor |
+| 105 | Ajustes | Desenvolvedor | Resumo da quitação sobrepunha colunas em 320 px | Situação vai para baixo do nome. Correção incompleta, ver 106 | Não |
+| 106 | Ajustes | Todos | Resumo da quitação espremido abaixo de 1100 px: a quantidade fixa de colunas criava duas colunas vazias | Quantidade segue a largura. O saldo do título parcial aparece abaixo do nome | Sim |
+| 107 | Ajustes | Homologador | Voltar e fechar a página perdiam o que foi digitado em janelas, sem perguntar | A própria `Modal` compara os campos dela (T98) | Sim |
+| 108 | Ajustes | Homologador | Marcar a caixa de uma linha contava como alteração | Seleção e paginação de tabela ficam fora da comparação | Sim |
+| 109 | Ajustes | Usabilidade | Sem rede, o próximo título da sequência não podia ser carregado de novo | Botão Tentar novamente | Sim |
+| 110 | Ajustes | Usabilidade e homologador | Acabamento: foco ao continuar editando e ao fechar o resumo; Tab preso no editor de texto; código sugerido que chega tarde contava como alteração; "Atualizar saldo" não resolvia envio já gravado; desconto cortado em 320 px | Foco volta ao último campo usado ou ao conteúdo; Tab sai do editor; só conta o que muda depois de uma ação da pessoa; atualizar o saldo renova a chave do envio; cada valor ocupa a linha no menor celular | Sim |
+| 111 | Ajustes | Auditor e homologador | Data escolhida só com o mouse no calendário e opção criada pelo "+" de um seletor não contavam como alteração | `announceEdit` avisa a ficha; as janelas de unidade e de centro de custos ficam dentro dela | Sim |
+| 112 | Ajustes | Homologador e usabilidade | Acabamento: a quitação rápida pedia para atualizar sem oferecer o botão; o foco se perdia em Tentar novamente | Atualizar lista aparece na recusa e renova a chave do envio, também na devolução; o foco fica no botão ou vai para a ficha | Sim. Foco em Tentar novamente só pelo desenvolvedor |
+| 113 | Ajustes | Auditor | O aviso de recusa continuava na devolução, no cancelamento e no estorno depois de atualizar o saldo; falha ao atualizar a lista da quitação rápida não avisava | O aviso sai com o saldo novo, e a falha aparece na tela | Pelo desenvolvedor, na devolução e na quitação rápida |
 
 ## Evidências
 
@@ -245,6 +289,15 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | Renegociação | Pela interface, pelo homologador: acordo de uma e de várias parcelas, parcial, ajustes, novos itens, acordos sucessivos e estorno, em Contas a receber e a pagar, com valores iguais aos do banco |
 | Renegociação | Pelo auditor: 520 sequências aleatórias em SQLite e 12 em PostgreSQL, com concorrência e repetição, sem centavo perdido no total do título |
 | Renegociação | Técnicas: suíte em SQLite (554 testes), 26 testes de tela, PHPStan, tipos, arquitetura e `finance:check` sem divergência |
+| Complementar | Pelo homologador, no navegador: receita na maquineta em 2x e 3x e despesa no cartão da empresa em 2x e 3x, renegociadas e estornadas, com recebíveis, cobranças e faturas iguais por SELECT; depósito, fatura fechada, paga e desfeita com acordo vigente; devolução integral, parcial e ao cartão (títulos 365 a 415) |
+| Complementar | Pelo homologador: três perfis restritos, pela tela e por envio direto (403); período fechado até 31/12/2026, recusas e reabertura; três níveis de acordo, com estorno fora de ordem impedido e volta ao valor inicial |
+| Complementar | Pelo auditor: linhas inteiras comparadas antes, durante e depois do acordo (373, 381, 387); 59 sequências aleatórias em SQLite; totais recalculados iguais à tela e ao CSV em quatro filtros de cada lado |
+| Complementar | Pela usabilidade: sete larguras sem rolagem lateral, renegociação inteira pelo teclado (369 para 394) |
+| Complementar | `finance:check` sem divergência ao fim de tudo |
+| Lote | Pelo homologador, no navegador: rápida com três fornecedores (100, 250 e 50) e recusa inteira com uma já paga em outra aba; manual com Pix, dinheiro, maquineta em 3x e cartão da empresa em 2x; parada no terceiro de quatro; estorno em lote com baixa que cobre outra parcela e quatro tipos de impedimento; duplicação com frete, desconto e rateio; clique duplo sem repetir |
+| Lote | Pelo homologador: recibo, comprovante e demonstrativos individuais e em lote, com 30 itens; logo PNG e JPG, cabeçalho e texto próprios, devolvidos ao padrão; vencimento mudado com o período fechado, nos dois lados |
+| Lote | Pelo auditor: envios simultâneos com uma só gravação, 404 e 422 para ids de outra conta, outro lado, conta inativa e saldo mudado, sem efeito parcial; SVG, PHP e imagens gigantes recusados no logo; permissões e máscara por teste; migrations `000020` e `000021` de ida e volta em SQLite |
+| Lote | Pelo desenvolvedor, depois das correções: Voltar com e sem alterações, erros, estorno e quitação rápida em 1920, 1440, 768, 390 e 320 px, sem rolagem lateral nem erro no console |
 
 ## Medições
 
@@ -291,11 +344,45 @@ Evolução durante o lote. Os valores de "antes" são de momentos diferentes do 
 
 Metas propostas: 200 ms na abertura de contas e extrato, 1 s nas listagens e nas gravações comuns. Ficam fora: busca por documento em 500 mil parcelas e lotes com centenas de depósitos separados.
 
+### Renegociação com volume
+
+Pelo navegador, em 01/01/2027, numa cópia isolada do banco com 270 mil títulos, 520 mil parcelas e 20 mil acordos gravados direto. PostgreSQL 18 e FrankenPHP com 2 workers, quatro aberturas por tela, na mesma máquina do navegador. Sem movimentos de caixa, medidos no L8, e sem usuários simultâneos.
+
+| Medição | Tempo até a tela pronta |
+| --- | --- |
+| Contas a receber, todas | 1,3 a 1,4 s |
+| Situação Renegociadas | 1,0 a 1,1 s |
+| Por data de renegociação, um mês | 1,0 a 1,2 s |
+| Busca por texto | 3,4 a 4,0 s. Depois da `000020`, 0,27 a 0,34 s |
+| Última página | 1,6 a 2,1 s |
+| Abrir a renegociação | 0,3 a 0,5 s |
+| Gravar, 1 parcela e 30 parcelas | 0,2 e 0,4 s |
+| Ficha com 120 parcelas e 61 acordos | 0,4 s |
+| Informações de uma cadeia de 40 acordos | 0,3 s |
+| CSV com 82 mil parcelas | 8,0 s |
+| PDF com 10 mil parcelas | 1,0 a 1,3 s |
+
+### Conexão e repetição
+
+Pelo navegador, em 01/01/2027, na quitação rápida (a pagar) e na manual (a receber e a pagar).
+
+| Situação | Resultado |
+| --- | --- |
+| Conexão cai antes de o envio chegar | Mensagem, dados mantidos, nenhuma operação |
+| O servidor grava e a resposta se perde | Mensagem igual, e a tela não sabe que gravou |
+| Salvar de novo | Mesmo resultado. Rápida com 2 parcelas: 2 operações, 2 movimentos e 1 envio. Cada manual: 1, 1 e 1 |
+
+Mudar os dados antes de repetir é recusado, com a orientação de atualizar e conferir antes de enviar de novo. O recibo foi gerado com 232 combinações de itens, formas e devolução, e a assinatura nunca ficou sozinha.
+
 ## Migrations executadas no banco local
 
 `2027_01_02_000001_prepare_financial_foundations`, `2027_01_02_000002_create_financial_catalogs`, `2027_01_02_000003_create_financial_engine` e as três do L4, numeradas `000004`, `000005` e `000006`. Do L5, `2027_01_02_000007_create_financial_installment_reschedules`. Do L6A, `2027_01_02_000008_create_card_terminals_and_receivables` e `2027_01_02_000009_add_card_kind_to_payment_methods`. Do L6B, `2027_01_02_000010_create_card_clearings`. Do L7, `2027_01_02_000011_create_corporate_cards` e `2027_01_02_000012_widen_corporate_card_names`. Do L8, `2027_01_02_000013_create_financial_entry_attachments`, `000014_index_financial_movements_by_operation`, `000015_index_financial_links` e `000016_create_financial_daily_totals`.
 
-Da renegociação, `2027_01_02_000018_create_financial_renegotiations` e `2027_01_02_000019_renegotiate_chosen_installments`. O congelamento da numeração foi acrescentado à `000019` depois de aplicada, e o mesmo comando rodou direto no banco local, em 10 títulos.
+A `000017` também foi executada. Da renegociação, `2027_01_02_000018_create_financial_renegotiations` e `2027_01_02_000019_renegotiate_chosen_installments`. O congelamento da numeração foi acrescentado à `000019` depois de aplicada, e o mesmo comando rodou direto no banco local, em 10 títulos.
+
+Das operações em lote, `2027_01_02_000020`, com a extensão `pg_trgm` e os índices da busca, e `2027_01_02_000021_create_document_settings`. O `permissions:sync` criou `account.document-settings.view` e `update`, não removeu nenhuma, e a chave `reschedule` manteve as concessões com o nome Renegociar. O requisito da extensão está no [README](../../README.md#rodar-com-docker).
+
+A volta e a reaplicação da `000020` e da `000021` foram feitas num PostgreSQL 18 descartável, com usuário sem superpoderes: em banco vazio, com o esquema idêntico antes e depois, e sobre uma cópia dos dados locais (523 títulos, 1.209 movimentos), com `finance:check` sem divergência. A volta da `000021` apaga cabeçalho, texto e logo personalizados, que não são recuperados. A extensão permanece.
 
 ## Vereditos
 
@@ -312,6 +399,9 @@ Da renegociação, `2027_01_02_000018_create_financial_renegotiations` e `2027_0
 | Integração | Aprovado | Aprovado. Reprovado na primeira rodada pelos problemas 71 e 73 | Aprovado para dados de teste |
 | L6B | Reprovado na primeira rodada pelos problemas 54, 56 e 57, aprovado na segunda | Reprovado na primeira rodada pelo problema 54, aprovado na segunda | Reprovado na primeira rodada pelo problema 50, aprovado na segunda |
 | Renegociação | Aprovado na parte funcional | Aprovado junto com o homologador | Aprovado, com o problema 79 corrigido depois |
+| Complementar, `2a9fc99` | Aprovado com ressalva, problema 83 | Aprovado com ressalvas, problemas 84 a 88 | Aprovado com ressalvas para dados de teste, problema 82 |
+| Lote, sem commit | Aprovado, com acabamentos | Reprovado na primeira rodada pelos problemas 86 e 93 a 95, aprovado na segunda | Aprovado com ressalvas na primeira e na segunda rodada, aprovado na terceira. Problemas 91, 92, 98 e 99 corrigidos |
+| Ajustes finais do lote | Reprovado na primeira rodada pelos problemas 106 a 108, aprovado na segunda | Reprovado na primeira rodada pelos problemas 106 e 109, aprovado na segunda | Reprovado na primeira rodada pelo problema 106, aprovado na terceira. Problema 113 corrigido depois |
 
 ## Registro por cenário
 
@@ -324,6 +414,23 @@ Consolidado pelo auditor no L8, com uma situação por número. Substitui os reg
 | Parcial (5) | | 104, 127, 152, 181, 182 |
 | Substituído por cenário do 005 | 9, 24, 38 | |
 | Fora do escopo, F18 | | 98, 102 |
+
+Cenários da renegociação, 212 a 230, depois da homologação complementar:
+
+| Situação | 005 |
+| --- | --- |
+| Homologado pela interface | 212, 214, 217, 219 a 223, 226, 228, 230 |
+| Provado só no servidor | 213, 215, 216, 224, 229 |
+| Parcial | 218, recusas da tela operadas em parte; 225, sem frete no original; 227, Voltar do navegador não pede confirmação |
+
+Cenários das operações em lote, 231 a 255:
+
+| Situação | 005 |
+| --- | --- |
+| Homologado pela interface | 236 a 238, 240, 249 a 253 |
+| Parcial | 254: período fechado pela interface, falta de permissão só no servidor |
+| Provado em PostgreSQL descartável, pelo desenvolvedor | 255 |
+| Coberto pelo veredito da etapa Lote, sem situação por número | 231 a 235, 239, 241 a 248 |
 
 Ressalvas: parte do 53 foi por requisição, e maquineta, cartão, item e fornecedor não têm exclusão no produto. No 92, a aceitação depois do estorno só foi provada no servidor. O 20 e o 137 usam fonte de bloqueio simulada, porque boleto não existe nesta entrega.
 
@@ -339,12 +446,18 @@ A conta `hom- Integração` foi criada na homologação integrada, com administr
 
 Da renegociação ficaram os lançamentos `HG`, `H2`, `US teclado`, `Acordo homologado` e `Parcela avulsa 28780`.
 
+Da homologação complementar ficaram os lançamentos `hc-`, `uc-` e `ac-`, o cartão `hc- Cartão`, o cargo `hc- Consulta` e um usuário de teste suspenso. A fatura 02/2027 do cartão de teste final 5151 foi paga com 60,00, incluindo 10,00 de uma compra anterior.
+
+Das operações em lote ficaram os lançamentos `hl-`, `h3-`, `u3-`, `a3-`, `h4-`, `u4-` e `a4-`, alguns com baixa, estorno, devolução ou acordo. O `u3- F enorme` foi cancelado para não inflar os totais. Bloqueio por data e configurações de documentos voltaram ao padrão.
+
 ## Pendências reais
 
+- Integração com sistemas de contabilidade: só planejada, no [plano 007](007-integracao-contabil.md).
+- Se a resposta de uma baixa se perde e a pessoa cancela em vez de repetir, a listagem só mostra a baixa depois de atualizar, e o resumo a conta como pendente.
+- Janelas de edição continuam fechando no X e em Cancelar sem perguntar. Clicar fora ou Esc não descarta o que foi digitado.
 - Renegociação: a conversão de acordos do modelo antigo pode errar 1 centavo em caso raro. Eles só existem no banco local, já conferido.
-- Renegociação, não comprovado: acordo com cartão, devolução integral antes do acordo, usuário sem permissão, período fechado, leitor de tela e volume.
-- Seguir um link nas informações da renegociação perde o filtro da listagem, e Home e End não funcionam no menu Ações.
-- Itens em 320 px: os botões da tabela cobrem o começo do título Centros de custos. Acabamento do `FormTable`.
+- Renegociação, não comprovado: devolução a descontar pela operadora e crédito no cartão combinados com acordo, estorno de devolução com acordo vigente em despesa, leitor de tela e gravações simultâneas com volume.
+- Busca por nome presente em metade dos títulos, com 520 mil parcelas, leva de 2,7 a 2,9 s.
 - Exigência de plano de contas para contas financeiras e contrapartida dos ajustes: dependem das questões contábeis C7 e C9.
 - Componentes da F2 ainda sem consumidor: criados no lote que os usar primeiro.
 - Ordem de travas no cadastro com baixa difere da 005, seção 4.5: contas antes da contraparte. O auditor não encontrou ciclo.
@@ -356,4 +469,4 @@ Da renegociação ficaram os lançamentos `HG`, `H2`, `US teclado`, `Acordo homo
 - Ativar cliente na lista ainda perde o foco do teclado, porque o botão muda de nome.
 - Uma gravação sem conteúdo na resposta, como cadastrar cliente, ainda guarda o aviso na sessão. Com outra aba no mesmo instante, ele pode se perder.
 - Maquineta com taxa pede antes fornecedor, plano de contas e item de despesa. A tela orienta só sobre o item.
-- Questões contábeis C1 a C14 (005, seção 18): nenhuma validada. Condicionam o uso com dados reais.
+- Questões contábeis C1 a C18 (005, seção 18): nenhuma validada. Condicionam o uso com dados reais.

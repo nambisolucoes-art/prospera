@@ -1,7 +1,7 @@
 import Head from '@/components/PageTitle/PageTitle';
 import { useApiPage as usePage } from '@/hooks/useApiPage';
 import { useContext, type ReactNode } from 'react';
-import RecordTabs, { RecordTabTitle } from '@/components/PageTabs/RecordTabs';
+import RecordTabs, { RecordTabTitle, type RecordProcess } from '@/components/PageTabs/RecordTabs';
 import { RecordFormContext, type RecordRegistration } from '@/components/PageTabs/RecordTabsContext';
 import AppShell from '@/app/AppShell';
 import type { PageBreadcrumbItem } from '@/components/PageBreadcrumb/PageBreadcrumb';
@@ -31,7 +31,7 @@ export default function ModuleLayout({
   records,
   registration,
   recordDetails,
-  recordProcess,
+  recordProcesses,
   onCloseRecord,
 }: {
   title: string;
@@ -44,7 +44,7 @@ export default function ModuleLayout({
   records?: boolean;
   registration?: RecordRegistration;
   recordDetails?: ReactNode;
-  recordProcess?: { label: string; active: boolean };
+  recordProcesses?: RecordProcess[];
   onCloseRecord?: (restorePosition?: boolean) => void;
 }) {
   const embedded = useContext(RecordFormContext);
@@ -96,7 +96,7 @@ export default function ModuleLayout({
             label={title}
             registration={registration}
             details={recordDetails}
-            process={recordProcess}
+            processes={recordProcesses}
             onCloseDetails={onCloseRecord}
           >
             {children}

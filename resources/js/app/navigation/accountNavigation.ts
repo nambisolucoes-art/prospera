@@ -192,7 +192,8 @@ export function accountNavigation(
   const organizationHref = organizationEntryHref(permissions);
   const accounting = permissions.includes('account.accounting.view');
   const financialSettings = permissions.includes('account.financial-settings.view');
-  const settings: SidebarEntry[] = organizationHref || accounting || financialSettings
+  const documentSettings = permissions.includes('account.document-settings.view');
+  const settings: SidebarEntry[] = organizationHref || accounting || financialSettings || documentSettings
     ? [
         {
           key: 'settings',
@@ -218,6 +219,12 @@ export function accountNavigation(
               label: 'Financeiro',
               href: '@/configuracoes/financeiro',
               iconClass: 'ti-money',
+            }] : []),
+            ...(documentSettings ? [{
+              key: 'document-settings',
+              label: 'Recibos e documentos',
+              href: '@/configuracoes/documentos',
+              iconClass: 'ti-receipt',
             }] : []),
           ],
         },

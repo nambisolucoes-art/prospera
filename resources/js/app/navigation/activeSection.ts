@@ -4,6 +4,7 @@ const sections: Array<[string, string]> = [
   ['/conta/etiquetas', 'tags'],
   ['/conta/configuracoes/organizacao', 'organization'],
   ['/conta/configuracoes/contabil', 'accounting'],
+  ['/conta/configuracoes/documentos', 'document-settings'],
   ['/conta/configuracoes/financeiro', 'financial-settings'],
   ['/conta/financeiro/contas-a-receber', 'receivables'],
   ['/conta/financeiro/contas-a-pagar', 'payables'],

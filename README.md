@@ -17,6 +17,8 @@ make up
 
 Abra [http://localhost:8000](http://localhost:8000). O Laravel aguarda o PostgreSQL 18 ficar pronto e executa as migrações na inicialização. Os dados e as sessões ficam no volume `postgres-data`.
 
+**Requisito do banco:** a extensão `pg_trgm`, usada pela busca de Contas a receber e a pagar. Ela já vem na imagem `postgres:18` e a migração a cria sozinha quando o usuário é dono do banco. Em outro servidor, instale o pacote `contrib` do PostgreSQL. Se o usuário da aplicação não puder criar extensões, peça ao administrador, antes de migrar: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`. Desfazer a migração remove os índices e mantém a extensão.
+
 Ao alternar entre os modos Docker, mantenha a mesma `APP_KEY` no `.env` da raiz. Em uma instalação existente, use a chave do ambiente que já está em uso. Se os modos usavam chaves diferentes, mantenha a antiga em `APP_PREVIOUS_KEYS` para permitir a leitura de cookies e dados criptografados com ela. Quando `make up` roda sem uma chave configurada, a aplicação usa a chave persistida no volume `app-data`. Use a mesma origem no navegador, por exemplo `http://localhost:8000`, para manter os cookies e a área de trabalho de cada aba.
 
 ### Desenvolvimento com Vite

@@ -5,6 +5,7 @@ import { useContext, type ComponentProps, type ReactNode } from 'react';
 import Button, { type ButtonTone } from '@/components/Button/Button';
 import { navigateAfterWave } from '@/utils/initWaves';
 import { RecordFormContext } from '@/components/PageTabs/RecordTabsContext';
+import { useFormChanges } from '@/components/UnsavedChanges/useFormChanges';
 import './MainForm.css';
 
 export default function MainForm({
@@ -14,14 +15,25 @@ export default function MainForm({
   ...props
 }: ComponentProps<typeof Form> & { keepRecordOpen?: boolean }) {
   const record = useContext(RecordFormContext);
+  const changes = useFormChanges();
 
   const afterSave = keepRecordOpen ? record?.refresh ?? record?.saved : record?.saved;
 
   return (
     <Form
       data-tour="business-form"
+      data-guarded
+      {...changes.watch}
       {...props}
-      options={afterSave ? { ...options, afterSave: options?.afterSave ?? afterSave } : options}
+      options={{
+        ...options,
+        // Gravado: daqui em diante sair não pergunta mais.
+        beforeNavigate: async () => {
+          changes.saved();
+          await options?.beforeNavigate?.();
+        },
+        ...(afterSave ? { afterSave: options?.afterSave ?? afterSave } : {}),
+      }}
       noValidate
       className={className ? `business-form ${className}` : 'business-form'}
     />

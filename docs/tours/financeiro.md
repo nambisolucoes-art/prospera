@@ -7,7 +7,7 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Contas a receber e a pagar | Lista padrão | Busque por descrição, contraparte ou documento. A lista traz todas as situações: no filtro, marque só as que quer ver. |
 | Contas a receber e a pagar | `business-more-filters` | Abra a faixa para filtrar por contraparte, formas, caixa ou banco, valor, competência, item e classificação. |
 | Contas a receber e a pagar | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir. |
-| Contas a receber e a pagar | `entry-title-actions` | Marque uma ou mais parcelas do mesmo lançamento para renegociar o saldo delas ou estornar uma renegociação. |
+| Contas a receber e a pagar | `entry-title-actions` | Marque as parcelas e escolha: quitar, estornar, renegociar, duplicar ou imprimir recibo e demonstrativo. |
 | Contas a receber e a pagar | `entry-export` | O botão de PDF abre o menu com Retrato, Paisagem e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela. |
 | Contas a receber e a pagar | `entry-data` | A descrição é o nome do título na listagem. Em branco, vale o nome do item. Clique na contraparte para abrir a lista e busque por nome, CPF ou CNPJ. A competência acompanha a emissão até você escolher outra. |
 | Contas a receber e a pagar | `entry-items` | Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui. |
@@ -33,3 +33,5 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Tipos de conta | Lista padrão | Confira os tipos usados no cadastro das contas financeiras. |
 | Configurações do financeiro | `financial-settings` | Escolha o plano de contas de cada valor que não vem dos itens. Salve tudo de uma vez. |
 | Configurações do financeiro | `financial-period-lock` | Impeça mudanças em períodos já conferidos. A mudança pede motivo. |
+| Recibos e documentos | `document-header` | Logo e cabeçalho de todos os PDFs da conta. Sem personalizar, valem o logo do Prospera e os dados da empresa principal. |
+| Recibos e documentos | `document-receipt` | Texto do recibo. Os botões inserem os campos, e o padrão pode ser restaurado. |

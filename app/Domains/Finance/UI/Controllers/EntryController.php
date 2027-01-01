@@ -11,13 +11,16 @@ use App\Domains\Finance\Application\Actions\Entries\CancelEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateCounterpartyAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\ExportEntriesAction;
+use App\Domains\Finance\Application\Actions\Entries\PrintEntryDocumentAction;
 use App\Domains\Finance\Application\Actions\Entries\RenegotiateEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\UndoRenegotiationAction;
 use App\Domains\Finance\Application\Actions\Entries\UpdateEntryAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateRefundAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateSettlementAction;
+use App\Domains\Finance\Application\Actions\Settlements\ReverseBatchAction;
 use App\Domains\Finance\Application\Actions\Settlements\ReverseRefundAction;
 use App\Domains\Finance\Application\Actions\Settlements\ReverseSettlementAction;
+use App\Domains\Finance\Application\Actions\Settlements\SettleBatchAction;
 use App\Domains\Finance\Application\Data\Entries\CancelEntryData;
 use App\Domains\Finance\Application\Data\Entries\CreateEntryData;
 use App\Domains\Finance\Application\Data\Entries\ListEntriesData;
@@ -26,8 +29,11 @@ use App\Domains\Finance\Application\Data\Entries\UndoRenegotiationData;
 use App\Domains\Finance\Application\Data\Entries\UpdateEntryData;
 use App\Domains\Finance\Application\Data\Settlements\CreateRefundData;
 use App\Domains\Finance\Application\Data\Settlements\CreateSettlementData;
+use App\Domains\Finance\Application\Data\Settlements\ReverseBatchData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseSettlementData;
+use App\Domains\Finance\Application\Data\Settlements\SettleBatchData;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListPayableBillsQuery;
+use App\Domains\Finance\Application\Queries\Entries\BatchSelectionQuery;
 use App\Domains\Finance\Application\Queries\Entries\CarriedBalanceQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryDetailsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryFilterLabelsQuery;
@@ -113,6 +119,24 @@ final readonly class EntryController
             : response()->stream(static function () use ($content): void {
                 fpassthru($content);
             }, headers: $headers);
+    }
+
+    /** Recibo, comprovante ou demonstrativo das parcelas marcadas. Abre no leitor do navegador. */
+    public function print(Request $request, OrganizationContext $context, PrintEntryDocumentAction $print, string $document, string $direction): Response
+    {
+        $side = EntryDirection::from($direction);
+        $content = $print->execute(
+            AccessNode::tenant($context->accountId()),
+            $side,
+            $document,
+            BatchSelectionQuery::ids($request->string('parcelas')->toString()),
+        );
+        $name = $document === 'recibo' && $side === EntryDirection::Payable ? 'comprovante-de-pagamento' : $document;
+
+        return response($content, headers: [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$name.'.pdf"',
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /** Buscas dos filtros: para quem lista, e com os cadastros inativos, que continuam nas parcelas antigas. */
@@ -344,6 +368,55 @@ final readonly class EntryController
             $operation,
         );
         ApiPage::toast($side === EntryDirection::Receivable ? 'Recebimento estornado.' : 'Pagamento estornado.');
+
+        return response()->json($result);
+    }
+
+    /** Parcelas marcadas para a quitação rápida, com o saldo de agora. */
+    public function batch(Request $request, OrganizationContext $context, BatchSelectionQuery $selection, string $direction): JsonResponse
+    {
+        $side = EntryDirection::from($direction);
+        $node = AccessNode::tenant($context->accountId());
+        $this->authorize->execute($side, 'view', $node);
+        $this->authorize->execute($side, 'settle', $node);
+
+        return response()->json(['rows' => $selection->installments(
+            $this->findContext->require($node->accountId),
+            $side,
+            BatchSelectionQuery::ids($request->string('parcelas')->toString()),
+        )]);
+    }
+
+    public function settleBatch(Request $request, OrganizationContext $context, SettleBatchAction $settle, string $direction): JsonResponse
+    {
+        $side = EntryDirection::from($direction);
+        $result = $settle->execute(SettleBatchData::fromInput($request->all()), AccessNode::tenant($context->accountId()), $side, $request->all());
+        ApiPage::toast($result['count'].($side === EntryDirection::Receivable
+            ? ($result['count'] === 1 ? ' recebimento registrado' : ' recebimentos registrados')
+            : ($result['count'] === 1 ? ' pagamento registrado' : ' pagamentos registrados')).', '.Money::of($result['total'])->formatted().'.');
+
+        return response()->json($result);
+    }
+
+    /** Baixas em vigor das parcelas marcadas, para conferir antes de estornar. */
+    public function batchSettlements(Request $request, OrganizationContext $context, BatchSelectionQuery $selection, string $direction): JsonResponse
+    {
+        $side = EntryDirection::from($direction);
+        $node = AccessNode::tenant($context->accountId());
+        $this->authorize->execute($side, 'view', $node);
+        $this->authorize->execute($side, 'reverse', $node);
+
+        return response()->json(['rows' => $selection->settlements(
+            $this->findContext->require($node->accountId),
+            $side,
+            BatchSelectionQuery::ids($request->string('parcelas')->toString()),
+        )]);
+    }
+
+    public function reverseBatch(Request $request, OrganizationContext $context, ReverseBatchAction $reverse, string $direction): JsonResponse
+    {
+        $result = $reverse->execute(ReverseBatchData::fromInput($request->all()), AccessNode::tenant($context->accountId()), EntryDirection::from($direction));
+        ApiPage::toast($result['count'] === 1 ? '1 baixa estornada.' : $result['count'].' baixas estornadas.');
 
         return response()->json($result);
     }

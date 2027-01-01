@@ -10,8 +10,10 @@ import ErrorScreen, { errorCodeFromStatus } from '@/components/ErrorScreen/Error
 import type { ErrorAction, ErrorCode, ErrorDescription } from '@/components/ErrorState/ErrorState.types';
 import { applicationScreenFor } from './applicationScreens';
 import FlashLayout from '@/app/FlashLayout';
+import UnsavedChanges from '@/components/UnsavedChanges/UnsavedChanges';
 import SettingsLayout from '@/app/settings/SettingsLayout';
 import { ApiPageContext, type NavigationOptions } from '@/hooks/useApiPage';
+import { askToLeave } from '@/utils/leaveGuard';
 import type { SessionProps } from '@/types/Session.types';
 import { ApiError, apiRequest } from '@/utils/apiRequest';
 import {
@@ -20,6 +22,7 @@ import {
   startAppPageTransition,
 } from '@/utils/appPageTransition';
 import { accountBase, contextBase, contextualUrl } from '@/utils/organizationContext';
+import { warn } from '@/utils/toast';
 import {
   clearPageAssetRetry,
   isPageAssetError,
@@ -67,6 +70,9 @@ export default function ApiApplication(): JSX.Element {
         return false;
       }
 
+      // Atualizar a própria tela ou seguir depois de gravar não pergunta. Sair para outro lugar, sim.
+      if (!options.replace && !options.preserveScroll && askToLeave(() => void navigate(address, options))) return false;
+
       request.current?.abort();
       const pending = new AbortController();
       request.current = pending;
@@ -82,6 +88,7 @@ export default function ApiApplication(): JSX.Element {
 
       try {
         let target = new URL(url, location.origin);
+        let refusal: ApiError | undefined;
         for (let redirects = 0; redirects < 8; redirects++) {
           let props: PageData;
           try {
@@ -103,6 +110,16 @@ export default function ApiApplication(): JSX.Element {
               failure.message === 'Your email address is not verified.'
             ) {
               target = new URL('/email/verify', location.origin);
+              continue;
+            }
+            // Filtro inválido no endereço: abre sem ele, com os demais.
+            if (failure instanceof ApiError && failure.status === 422 && target.search && !refusal) {
+              refusal = failure;
+              const refused = Object.keys(failure.errors).map((key) => key.split('.')[0]).filter((key) => target.searchParams.has(key));
+              const clean = new URL(target);
+              if (refused.length) refused.forEach((key) => clean.searchParams.delete(key));
+              else clean.search = '';
+              target = clean;
               continue;
             }
             failedStatus = failure instanceof ApiError ? failure.status : undefined;
@@ -133,8 +150,10 @@ export default function ApiApplication(): JSX.Element {
                   : 'A seleção contém um estabelecimento indisponível. Abra uma área de trabalho autorizada.',
               );
             }
-            throw failure;
+            // Sem os filtros também não abre: o motivo é o da primeira recusa.
+            throw refusal ?? failure;
           }
+          if (refusal) warn('Um filtro do endereço não é válido e foi ignorado.');
           failedStatus = undefined;
           if (props.redirect) {
             target = new URL(props.redirect, location.origin);
@@ -207,8 +226,14 @@ export default function ApiApplication(): JSX.Element {
   }, [page]);
 
   useEffect(() => {
-    const restore = () =>
+    const restore = () => {
+      // O navegador já saiu do endereço quando avisa: com alterações não salvas, ele volta e a ficha pergunta.
+      if (currentPageUrl.current && askToLeave(() => history.back())) {
+        history.pushState(null, '', currentPageUrl.current);
+        return;
+      }
       void navigate(location.href, { replace: true, preserveScroll: true });
+    };
     restore();
     window.addEventListener('popstate', restore);
     return () => {
@@ -219,7 +244,7 @@ export default function ApiApplication(): JSX.Element {
 
   if (error) {
     const backToPanel: ErrorAction = { label: 'Voltar ao painel', href: '/dashboard' };
-    const code: ErrorCode = errorStatus ? errorCodeFromStatus(errorStatus) : '500';
+    const code: ErrorCode = errorStatus === 422 ? '400' : errorStatus ? errorCodeFromStatus(errorStatus) : '500';
     let description: ErrorDescription | undefined;
     let actions: ErrorAction[] = [backToPanel];
 
@@ -238,6 +263,8 @@ export default function ApiApplication(): JSX.Element {
         backToPanel,
       ];
     }
+
+    if (!description && errorStatus === 422) description = { title: 'Não foi possível abrir', paragraphs: [error] };
 
     return <ErrorScreen code={code} description={description} actions={actions} />;
   }
@@ -261,6 +288,7 @@ export default function ApiApplication(): JSX.Element {
         ) : (
           content
         )}
+        <UnsavedChanges />
       </FlashLayout>
     </ApiPageContext.Provider>
   );

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useApiPage, type NavigationOptions } from '@/hooks/useApiPage';
 import { ApiError, apiRequest, type ApiErrors } from '@/utils/apiRequest';
+import { discardUnsavedChanges } from '@/utils/leaveGuard';
 import { contextualUrl } from '@/utils/organizationContext';
 
 type Values = Record<string, string | number | boolean | File | null>;
@@ -82,6 +83,8 @@ export function useApiForm<T extends Values>(initial: T) {
         } else {
           const destination = result.redirect ?? options.successHref ?? pageUrl;
           const samePage = new URL(destination, location.origin).href === new URL(pageUrl, location.origin).href;
+          // Gravado e de saída para outra tela: não há o que perguntar.
+          if (!samePage) discardUnsavedChanges();
           if (!await navigate(destination, { replace: samePage, preserveScroll: samePage, ...options })) return;
         }
       }

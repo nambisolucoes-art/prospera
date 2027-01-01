@@ -12,11 +12,12 @@ import { RecordFormContext } from '@/components/PageTabs/RecordTabsContext';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import TextArea from '@/components/TextArea/TextArea';
 import ToggleSection from '@/components/ToggleSection/ToggleSection';
+import { useUnsavedChanges } from '@/components/UnsavedChanges/useUnsavedChanges';
 import { useApiForm } from '@/hooks/useApiForm';
 import { useApiPage } from '@/hooks/useApiPage';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
-import { formatTimestamp } from '@/utils/businessDates';
+import { formatDate, formatTimestamp } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import DepositDialog from '@/app/modules/finance/cards/DepositDialog';
 import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
@@ -31,12 +32,11 @@ import EntryCharges, { type FreightState } from './EntryCharges';
 import EntryInstallments from './EntryInstallments';
 import EntryItems from './EntryItems';
 import { RenegotiationDialog, dealsOf } from './RenegotiationDetails';
-import SettlementDialog from './SettlementDialog';
 import SettlementEditor from './SettlementEditor';
 import SettlementHistory from './SettlementHistory';
 import { undoneBy, statusLabels, useEntryScope, wording, type CardCharge, type CounterpartyOption, type EntryDetails } from './Entry.types';
 import {
-  composeEntry, emptyInstallment, itemPayload, type ChargeKey, type InstallmentState, type ItemState, type Totals,
+  composeEntry, emptyInstallment, itemPayload, newKey, type ChargeKey, type InstallmentState, type ItemState, type Totals,
 } from './entryMath';
 import { newPayment, paymentChoices, settlementPayload, startSettlement, type Payable, type SettlementState } from './settlementMath';
 import './Entries.css';
@@ -60,27 +60,36 @@ function totalsOf(entry?: EntryDetails): Totals {
 }
 
 // Ficha única de contas a receber e a pagar: cadastro, edição, consulta e baixas.
-export default function EntryForm({ entry, charge }: { entry?: EntryDetails; charge?: CardCharge }) {
+// Cópia de outro lançamento: o que foi vendido ou comprado, sem nada do que aconteceu depois.
+const copiedItems = (source: EntryDetails) => itemsOf(source).map((row) => ({ ...row, key: newKey(), id: undefined, removable: true, document_number: '' }));
+
+export default function EntryForm({ entry, charge, copy }: {
+  entry?: EntryDetails; charge?: CardCharge;
+  // Lançamento de onde vêm os dados de um cadastro novo.
+  copy?: EntryDetails;
+}) {
   const id = useId();
-  const { direction, options, abilities, writable, text, focus, reload } = useEntryScope();
+  const { direction, options, abilities, writable, text, focus, reload, settle } = useEntryScope();
+  const source = entry ?? copy;
   const record = useContext(RecordFormContext);
+  const setDirty = useUnsavedChanges();
   const resolve = useContextUrl();
   const submission = useSubmissionKey();
   const form = useApiForm({});
   const { errors, processing } = form;
   const element = useRef<HTMLFormElement>(null);
-  const [counterparty, setCounterparty] = useState<CounterpartyOption | null>(entry?.counterparty ?? charge?.counterparty ?? null);
-  const [issued, setIssued] = useState(entry?.issued_on ?? charge?.bill?.on ?? options.today);
-  const [chosenCompetence, setCompetence] = useState(entry?.competence);
-  const [description, setDescription] = useState(entry?.description ?? '');
+  const [counterparty, setCounterparty] = useState<CounterpartyOption | null>(source?.counterparty ?? charge?.counterparty ?? null);
+  const [issued, setIssued] = useState(source?.issued_on ?? charge?.bill?.on ?? options.today);
+  const [chosenCompetence, setCompetence] = useState(source?.competence);
+  const [description, setDescription] = useState(source?.description ?? '');
   const [document, setDocument] = useState(entry?.document_number ?? '');
-  const [notes, setNotes] = useState(entry?.notes ?? '');
-  const [items, setItems] = useState<ItemState[]>(() => entry ? itemsOf(entry) : []);
-  const [totals, setTotals] = useState(() => totalsOf(entry));
-  const [perItem, setPerItem] = useState(entry !== undefined && entry.modes?.freight === 'item'
-    && toCents(entry.charges) > 0);
+  const [notes, setNotes] = useState(source?.notes ?? '');
+  const [items, setItems] = useState<ItemState[]>(() => entry ? itemsOf(entry) : copy ? copiedItems(copy) : []);
+  const [totals, setTotals] = useState(() => totalsOf(source));
+  const [perItem, setPerItem] = useState(source !== undefined && source.modes?.freight === 'item'
+    && toCents(source.charges) > 0);
   const [freight, setFreight] = useState<FreightState>({
-    mode: entry?.freight_mode ?? 'none', treatment: entry?.freight_treatment ?? '', included: entry?.freight_included ?? '0.00',
+    mode: source?.freight_mode ?? 'none', treatment: source?.freight_treatment ?? '', included: source?.freight_included ?? '0.00',
     supplier: null, item: null, due_on: '', amount: '0.00', action: '',
     detached: entry?.freight_treatment === 'separate' && !entry.related.some((row) => row.relation === 'freight' && !row.canceled),
   });
@@ -88,13 +97,16 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
     key: `p${row.id}`, id: row.id, due_on: row.due_on, amount: row.amount, description: row.description ?? '',
     document_number: row.document_number ?? '', payment_method_id: row.payment_method_id ?? '',
     follows: entry.installments.length === 1 && row.amount === entry.net,
+  })) : copy ? copy.installments.map((row) => ({
+    ...emptyInstallment(row.due_on, row.amount), description: row.description ?? '',
+    payment_method_id: row.payment_method_id ?? '', follows: copy.installments.length === 1 && row.amount === copy.net,
   })) : charge ? [{ ...emptyInstallment(charge.bill?.on ?? options.today), follows: true }] : []);
   const [settling, setSettling] = useState(Boolean(charge));
   const [settlement, setSettlement] = useState<SettlementState | undefined>(() => charge && {
     ...startSettlement(charge.bill?.on ?? options.today, [], [], options, direction),
     payments: [{ ...newPayment(options.methods.find(({ behavior }) => behavior === 'corporate_card')?.value), purchase: { corporate_card_id: charge.card_id, first_on: charge.bill?.cycle } }],
   });
-  const [dialog, setDialog] = useState<'settle' | 'cancel' | 'refund' | 'renegotiation'>();
+  const [dialog, setDialog] = useState<'cancel' | 'refund' | 'renegotiation'>();
   const [duplicates, setDuplicates] = useState<number[]>([]);
   const [touched, setTouched] = useState(false);
   // Parcela criada ao marcar a baixa no cadastro. Desmarcar tira.
@@ -111,9 +123,10 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
   const canceled = entry?.status === 'canceled';
   const readOnly = canceled || !writable || (entry ? !abilities.update : !abilities.create);
   const superseded = entry?.status === 'renegotiated';
-  // Devolução valendo, título renegociado ou lançamento nascido de outra operação: só as observações mudam.
-  const held = readOnly || superseded || Boolean(entry?.refunded) || entry?.origin === 'refund' || entry?.origin === 'card_fee';
-  const frozen = readOnly || Boolean(entry?.locked);
+  const closed = Boolean(entry?.closed_through);
+  // Período fechado, devolução valendo, título renegociado ou lançamento nascido de outra operação: só vencimento e observações mudam.
+  const held = readOnly || superseded || closed || Boolean(entry?.refunded) || entry?.origin === 'refund' || entry?.origin === 'card_fee';
+  const frozen = readOnly || closed || Boolean(entry?.locked);
   const net = entry?.locked ? toCents(entry.net) : composition.net;
   // A parcela única lançada pelo total acompanha o líquido.
   const installments = rows.map((row) => ({
@@ -162,7 +175,7 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
 
   function change() {
     setTouched(true);
-    record?.setDirty?.(true);
+    setDirty(true);
   }
 
   // Documento já lançado para a mesma contraparte: só avisa.
@@ -216,7 +229,7 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
         id: row.id, key: row.key, due_on: row.due_on, amount: row.amount, description: row.description || null,
         document_number: row.document_number || null, payment_method_id: row.payment_method_id || null,
       })),
-      ...(entry ? { version: entry.version } : {
+      ...(entry ? { version: entry.version, restricted: held } : {
         submission_key: submission, acknowledged: confirmation.acknowledged === '1',
         settlement: settling && settleNow ? settlementPayload(settleNow, receivable, 'key', paymentChoices(options, direction)) : null,
       }),
@@ -228,7 +241,7 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
     if (event.target !== event.currentTarget) return;
     void form.submit(entry ? 'patch' : 'post', entry ? `${text.path}/${entry.id}` : text.path, { afterSave: async () => {
       if (charge?.bill) {
-        record?.setDirty?.(false);
+        setDirty(false);
         await navigate(charge.bill.back);
       } else await record?.saved();
     } }, payload(Object.fromEntries(new FormData(event.currentTarget))));
@@ -238,7 +251,7 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
     <RecordTabTitle>{title}</RecordTabTitle>
     <CardBox>
       <form ref={element} className="business-form" data-tour="entry-form" noValidate onSubmit={submit}
-        onInput={(event) => { if (event.currentTarget.contains(event.target as Node)) change(); }}
+        onInput={(event) => { if (event.currentTarget.contains(event.target as Node) && !(event.target as Element).closest('.form-table__selection')) change(); }}
         onClick={(event) => { if (!touched && event.currentTarget.contains(event.target as Node) && (event.target as HTMLElement).closest('[role="option"]')) change(); }}>
         {entry && <div className="entry-status">
           <TableLabel tone={statusLabels[entry.status].tone}>{statusLabels[entry.status].label}</TableLabel>
@@ -246,6 +259,7 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
           {entry.related.map((row) => <span key={row.id}>{relationLabels[row.relation]}: <Link
             href={resolve(`${wording[row.direction].path}?status=all&parcela=${row.installment_id}`)}>{row.number}</Link>, {row.counterparty}, {formatMoney(row.net)}
             {row.canceled && ' (cancelado)'}</span>)}
+          {entry.closed_through && !readOnly && <span>Emissão em período fechado até {formatDate(entry.closed_through)}: só o vencimento e as observações mudam.</span>}
           {entry.origin === 'renegotiated' && <strong>Gerado por renegociação</strong>}
           {dealsOf(entry).length > 0 && <CompactButton icon="fa-exchange" aria-haspopup="dialog" disabled={touched} title={touched ? 'Salve as alterações antes.' : undefined}
             onClick={() => setDialog('renegotiation')}>Informações da renegociação</CompactButton>}
@@ -262,17 +276,18 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
               title={touched ? 'Salve as alterações antes.' : undefined} onClick={() => setDialog('cancel')}>Cancelar lançamento</Button>
           </span>}
         </div>}
+        {copy && <p className="entry-dialog__subject" role="status">Cópia do lançamento {copy.number}. Revise a emissão, a competência e os vencimentos: as datas são as do original.</p>}
         {failures > 1 && <p role="alert" className="formField__error entry-failures">Confira os {failures} campos indicados.</p>}
         <MainFormSection title="Dados gerais" tourTarget="entry-data">
           <Field label="Descrição" maxLength={180} value={description} readOnly={held} error={errors.description}
-            placeholder={items[0]?.description || items[0]?.item?.label || 'Em branco, vale o nome do item'} onChange={(event) => setDescription(event.target.value)} />
+            placeholder={items[0]?.description || items[0]?.item?.label || 'Em branco, vale o nome do item'} onChange={(event) => { setDescription(event.target.value); corrected('description'); }} />
           <CounterpartyField value={counterparty} disabled={frozen || entry?.counterparty_locked} error={errors.counterparty_id}
-            onChange={(option) => { setCounterparty(option); change(); }} />
-          <DateField label="Emissão" required value={issued} disabled={frozen} onChange={(value) => { setIssued(value); change(); }} error={errors.issued_on} />
+            onChange={(option) => { setCounterparty(option); corrected('counterparty_id'); }} />
+          <DateField label="Emissão" required value={issued} disabled={frozen} onChange={(value) => { setIssued(value); corrected('issued_on'); }} error={errors.issued_on} />
           <DateField label="Competência" month required value={competence} disabled={frozen} error={errors.competence}
-            onChange={(value) => { setCompetence(value); change(); }} />
+            onChange={(value) => { setCompetence(value); corrected('competence'); }} />
           <Field label="Documento" maxLength={60} value={document} readOnly={held} error={errors.document_number}
-            onChange={(event) => setDocument(event.target.value)} />
+            onChange={(event) => { setDocument(event.target.value); corrected('document_number'); }} />
           {duplicates.length > 0 && <p role="status" className="formField__error business-form__control-start entry-hint">
             Este documento já está {duplicates.length === 1 ? 'no lançamento' : 'nos lançamentos'} {duplicates.join(', ')} desta contraparte.</p>}
         </MainFormSection>
@@ -283,14 +298,14 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
             generalDiscount={generalDiscount} suggestedPrice={charge?.bill?.amount} onChange={(next) => { setItems(next); corrected('items'); }} />}
           {payable && !frozen && <EntryCharges totals={totals} freight={freight} perItem={itemCharges} several={items.length > 1}
             excessive={composition.gross > 0 && toCents(totals.discount) > composition.gross} linked={linked}
-            errors={errors} onTotals={(next) => { setTotals({ ...totals, ...next }); }}
-            onFreight={(next) => { setFreight({ ...freight, ...next }); change(); }} onPerItem={setPerItem} />}
+            errors={errors} onTotals={(next) => { setTotals({ ...totals, ...next }); corrected('totals'); }}
+            onFreight={(next) => { setFreight({ ...freight, ...next }); corrected('freight'); }} onPerItem={setPerItem} />}
         </section>
 
         <section className="business-form__section entry-table" aria-label="Parcelas" data-tour="entry-installments">
           <EntryInstallments installments={installments} net={net} issued={issued} details={entry?.installments ?? []}
             lastSequence={entry?.numbering_locked ? entry.last_sequence : undefined} focus={focus} errors={errors}
-            canceled={held} onChange={(next) => { setRows(next); corrected('installments'); }} />
+            canceled={readOnly || superseded || entry?.origin === 'card_fee'} datesOnly={held} onChange={(next) => { setRows(next); corrected('installments'); }} />
           {entry && <InstallmentChanges entry={entry} />}
           <TotalCards totals={[
             ...((entry?.locked ? toCents(entry.discount) + toCents(entry.charges) : composition.discount + composition.charges) > 0 ? [
@@ -315,7 +330,7 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
 
         <div>
           <FormField id={id + 'notes'} label="Observações" layout="horizontal" error={errors.notes}>
-            <TextArea id={id + 'notes'} rows={3} maxLength={2000} value={notes} readOnly={readOnly} onChange={(event) => setNotes(event.target.value)} />
+            <TextArea id={id + 'notes'} rows={3} maxLength={2000} value={notes} readOnly={readOnly} onChange={(event) => { setNotes(event.target.value); corrected('notes'); }} />
           </FormField>
         </div>
         {!entry && <AcknowledgeField errors={errors} />}
@@ -324,14 +339,12 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
           <span className="formField__hint">O que você digitou será descartado.</span></p>}
         {readOnly ? <MainFormFooter>
           <Button tone="white" onClick={record?.cancel}>Voltar</Button>
-          {entry && writable && !canceled && open && abilities.settle && <Button tone="primary" aria-haspopup="dialog" onClick={() => setDialog('settle')}>{text.settle}</Button>}
+          {entry && writable && !canceled && open && abilities.settle && <Button tone="primary" onClick={(event) => settle(event.currentTarget, entry, focus)}>{text.settle}</Button>}
         </MainFormFooter> : <MainFormActions processing={processing}>
-          {entry && open && abilities.settle && <Button tone="primary" aria-haspopup="dialog" disabled={touched}
-            title={touched ? 'Salve as alterações antes.' : undefined} onClick={() => setDialog('settle')}>{text.settle}</Button>}
+          {entry && open && abilities.settle && <Button tone="primary" disabled={touched}
+            title={touched ? 'Salve as alterações antes.' : undefined} onClick={(event) => settle(event.currentTarget, entry, focus)}>{text.settle}</Button>}
         </MainFormActions>}
       </form>
-      {entry && dialog === 'settle' && <SettlementDialog entryId={entry.id} details={entry} onSaved={refresh} onClose={() => setDialog(undefined)}
-        installment={entry.installments.find((row) => row.id === focus && toCents(row.balance) > 0)?.id} />}
       {depositOpened && feeDeposit && <DepositDialog operation={feeDeposit.operation_id} onSaved={refresh} onClose={() => setDepositOpened(false)} />}
       {entry && dialog === 'renegotiation' && <RenegotiationDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
       {entry && dialog === 'refund' && <RefundDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
@@ -343,4 +356,9 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
 // A ficha recomeça com os dados gravados a cada baixa, estorno ou cancelamento.
 export function EntryRecord(entry: EntryDetails) {
   return <EntryForm key={entry.version} entry={entry} />;
+}
+
+// Cadastro novo já preenchido com os dados de outro lançamento. Só existe depois de salvar.
+export function DuplicateRecord(source: EntryDetails) {
+  return <EntryForm copy={source} />;
 }

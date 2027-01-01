@@ -48,7 +48,8 @@ export function useDropdownMenu(): DropdownBehavior {
     if (
       event.key !== "ArrowDown" &&
       event.key !== "ArrowUp" &&
-      event.key !== " "
+      event.key !== " " &&
+      !(open && (event.key === "Home" || event.key === "End"))
     )
       return;
     event.preventDefault();
@@ -60,7 +61,11 @@ export function useDropdownMenu(): DropdownBehavior {
     const items = links();
     const current = items.indexOf(document.activeElement as HTMLAnchorElement);
     const next =
-      event.key === "ArrowDown"
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? items.length - 1
+          : event.key === "ArrowDown"
         ? Math.min(current + 1, items.length - 1)
         : event.key === "ArrowUp"
           ? Math.max(current - 1, 0)

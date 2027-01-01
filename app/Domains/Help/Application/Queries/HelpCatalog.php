@@ -92,6 +92,7 @@ final class HelpCatalog
                 && ($can('account.financial-accounts') || $can('account.financial-transfers')),
             'extrato-financeiro' => ! $user->is_saas_admin && $user->can('account.financial-statements.view')
                 && $user->can('account.financial-balances.view'),
+            'recibos-e-documentos' => ! $user->is_saas_admin && $user->can('account.document-settings.view'),
             'configuracao-financeira' => ! $user->is_saas_admin && $user->can('account.financial-settings.view'),
             'unidades-de-medida' => ! $user->is_saas_admin && $can('account.item-units'),
             'itens' => ! $user->is_saas_admin && $can('account.items'),

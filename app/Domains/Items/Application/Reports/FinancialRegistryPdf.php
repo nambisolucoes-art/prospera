@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Domains\Items\Application\Reports;
 
 use App\Domains\Items\Domain\Enums\FinancialReferenceKind;
-use App\Domains\Platform\Domain\Models\Client;
 use App\Support\Pdf\PdfDocument;
 use App\Support\Pdf\ReportHeader;
+use App\Support\Pdf\ReportIdentity;
 
 /** Plano de contas ou centros de custos em A4: uma caixa por raiz e os descendentes em linhas alternadas. */
 final readonly class FinancialRegistryPdf
@@ -26,7 +26,7 @@ final readonly class FinancialRegistryPdf
     public function render(
         FinancialReferenceKind $kind,
         array $rows,
-        Client $account,
+        ReportIdentity $identity,
         string $userName,
         string $search,
     ): string {
@@ -34,7 +34,7 @@ final readonly class FinancialRegistryPdf
         $title = $plan ? 'Plano de Contas' : 'Centros de Custos';
         $pdf = new PdfDocument($title);
         $pdf->addPage();
-        $top = $this->header($pdf, $plan, $title, count($rows), $account, $search);
+        $top = $this->header($pdf, $plan, $title, count($rows), $identity, $search);
 
         $root = null;
         $descendants = 0;
@@ -91,10 +91,10 @@ final readonly class FinancialRegistryPdf
         bool $plan,
         string $title,
         int $count,
-        Client $account,
+        ReportIdentity $identity,
         string $search,
     ): float {
-        $baseline = ReportHeader::draw($pdf, $this->identification($account));
+        $baseline = ReportHeader::draw($pdf, $identity);
         $pdf->text(self::LEFT, $baseline, PdfDocument::encode($title), 10, true);
         $baseline += 13.82;
         $filters = '[ Busca: '.($search === '' ? 'Todos' : $search).' ]  [ Registros: '.$count.' ]';
@@ -175,18 +175,5 @@ final readonly class FinancialRegistryPdf
         );
 
         return $top + 16;
-    }
-
-    /** @return list<string> */
-    private function identification(Client $account): array
-    {
-        $details = $account->details ?? [];
-
-        return ReportHeader::identification(
-            (string) $account->getAttribute('name'),
-            (string) $account->getAttribute('document'),
-            is_array($details['address'] ?? null) ? $details['address'] : [],
-            is_array($details['contacts'] ?? null) ? $details['contacts'] : [],
-        );
     }
 }

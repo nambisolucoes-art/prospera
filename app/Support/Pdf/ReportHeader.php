@@ -43,21 +43,20 @@ final readonly class ReportHeader
     /**
      * Desenha o logotipo e a identificação.
      *
-     * @param  list<string>  $identification
      * @return float Linha de base seguinte.
      */
-    public static function draw(PdfDocument $pdf, array $identification): float
+    public static function draw(PdfDocument $pdf, ReportIdentity $identity, float $top = 0): float
     {
-        $pdf->png(resource_path('reports/prospera.png'), 20, 20, 89, 60);
-        $baseline = 29.28;
-        foreach ($identification as $text) {
+        $pdf->png($identity->logo ?? resource_path('reports/prospera.png'), 20, $top + 20, 89, 60);
+        $baseline = $top + 29.28;
+        foreach ($identity->lines as $text) {
             foreach (PdfDocument::wrap(PdfDocument::encode($text), $pdf->width - 140, 10) as $line) {
                 $pdf->text(120, $baseline, $line, 10);
                 $baseline += 11.64;
             }
         }
 
-        return max(95.46, $baseline + 8);
+        return max($top + 95.46, $baseline + 8);
     }
 
     /** Texto em Windows-1252, pronto para output(). */

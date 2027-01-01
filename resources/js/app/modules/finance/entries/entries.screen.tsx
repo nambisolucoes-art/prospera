@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Button from '@/components/Button/Button';
 import ActionMenu from '@/components/ActionMenu/ActionMenu';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
@@ -7,6 +7,7 @@ import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters'
 import Overview, { percentOf } from '@/components/Overview/Overview';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import { useApiPage } from '@/hooks/useApiPage';
+import { useContextUrl } from '@/hooks/useContextUrl';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { formatDate, formatMonth } from '@/utils/businessDates';
 import { formatMoney, toCents } from '@/utils/money';
@@ -21,9 +22,12 @@ import { billsPath, type BillRow } from '@/app/modules/finance/corporate/Corpora
 import EntryFilters, { EntryMoreFilters } from './EntryFilters';
 import EntryExport from './EntryExport';
 import EntryEvents, { EntryEventDialog, moved, type EntryEvent } from './EntryEvents';
-import EntryForm, { EntryRecord } from './EntryForm';
+import EntryForm, { DuplicateRecord, EntryRecord } from './EntryForm';
 import { RenegotiationRecord } from './RenegotiationForm';
-import SettlementDialog from './SettlementDialog';
+import QuickSettlementForm from './QuickSettlementForm';
+import ReverseBatchDialog from './ReverseBatchDialog';
+import SettlementChoice from './SettlementChoice';
+import SettlementRecord, { SettlementSummary, type SettlementOutcome, type SettlementStep } from './SettlementRecord';
 import { EntryContext, statusLabels, wording, type EntriesPage, type EntryRow } from './Entry.types';
 import './Entries.css';
 
@@ -45,14 +49,22 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const record = useRecordDetails();
   const list = useMainTableFilters(text.path, page.filters.search);
   const [focus, setFocus] = useState(page.focus?.installment_id);
-  const [settling, setSettling] = useState<EntryRow>();
   const [bill, setBill] = useState<{ id: number; paying: boolean }>();
   const [event, setEvent] = useState<{ row: EntryRow; event: EntryEvent; undoing?: boolean }>();
   // Cada parcela é marcada por si, e as ações valem só para as marcadas.
   const [selected, setSelected] = useState<number[]>([]);
-  const [renegotiating, setRenegotiating] = useState(false);
+  // Aba do fluxo em andamento, aberta por uma ação da listagem.
+  const [process, setProcess] = useState<'settlement' | 'renegotiation'>();
+  const [choosing, setChoosing] = useState<HTMLElement>();
+  const [reversing, setReversing] = useState<number[]>();
+  const sequence = useRef<{ steps: SettlementStep[]; done: SettlementOutcome[] }>(undefined);
+  const [summary, setSummary] = useState<{ steps: SettlementStep[]; done: SettlementOutcome[] }>();
+  const resolve = useContextUrl();
   const canRenegotiate = writable && abilities.view && abilities.reschedule;
-  const chosen = rows.data.filter(({ id }) => selected.includes(id));
+  const canSettle = writable && abilities.view && abilities.settle;
+  const canReverse = writable && abilities.view && abilities.reverse;
+  // Na ordem em que foram marcadas: é a ordem da sequência e das páginas impressas.
+  const chosen = selected.flatMap((id) => rows.data.find((row) => row.id === id) ?? []);
   // No menor celular o saldo vai para baixo da descrição, e a coluna dele sai.
   const tiny = useMediaQuery('(max-width: 360px)');
   const canOpen = abilities.view;
@@ -60,12 +72,75 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const canEdit = writable && abilities.update;
   const scope = useMemo(() => ({
     direction, options, abilities, writable, focus, reload: () => navigate(url, { replace: true, preserveScroll: true }),
+    settle: (control: HTMLElement, { id: entry, number }: { id: number; number: number }, installment?: number) => settle(control, [{ entry, number, counterparty: '', installments: installment ? [installment] : [] }]),
   }), [direction, options, abilities, writable, focus, navigate, url]);
 
   function open(control: HTMLElement, entry: number, installment: number) {
     setFocus(installment);
-    setRenegotiating(false);
+    setProcess(undefined);
     record.remote(control, EntryRecord, `${text.path}/${entry}`);
+  }
+
+  function settle(control: HTMLElement, steps: SettlementStep[]) {
+    sequence.current = { steps, done: [] };
+    setProcess('settlement');
+    record.open(control, () => <SettlementRecord key={steps.map(({ entry }) => entry).join()} steps={steps}
+      onProgress={(done) => { sequence.current = { steps, done }; }} />);
+  }
+
+  const without = (row: EntryRow) => `A parcela ${row.sequence} do lançamento ${row.number}`;
+
+  function clear(control: HTMLElement) {
+    if (!chosen.length) return warn(direction === 'receivable' ? 'Selecione as parcelas que deseja quitar.' : 'Selecione as parcelas que deseja pagar.');
+    const refused = chosen.find(({ balance }) => toCents(balance) <= 0);
+    if (refused) return warn(`${without(refused)} ${refused.status === 'canceled' ? 'está cancelada' : moved(refused) ? 'foi renegociada' : 'já está quitada'}.`);
+    if (chosen.length > 1) return setChoosing(control);
+    manual(control);
+  }
+
+  // Parcelas do mesmo lançamento ficam juntas em um passo.
+  function manual(control: HTMLElement) {
+    const steps: SettlementStep[] = [];
+    for (const row of chosen) {
+      const step = steps.find(({ entry }) => entry === row.entry_id);
+      if (step) step.installments.push(row.id);
+      else steps.push({ entry: row.entry_id, number: row.number, counterparty: row.counterparty, installments: [row.id] });
+    }
+    setSelected([]);
+    settle(control, steps);
+  }
+
+  function quick(control: HTMLElement) {
+    sequence.current = undefined;
+    setProcess('settlement');
+    record.remote(control, QuickSettlementForm, `${text.path}/lote/quitacao?parcelas=${chosen.map(({ id }) => id).join(',')}`);
+    setSelected([]);
+  }
+
+  function reverse() {
+    if (!chosen.length) return warn('Selecione as parcelas com a baixa que deseja estornar.');
+    const refused = chosen.find(({ settlements }) => !settlements);
+    if (refused) return warn(`${without(refused)} não tem baixa a estornar.`);
+    if (chosen.some(({ origin }) => origin === 'refund')) return warn('A devolução é estornada na ficha do lançamento de origem.');
+    setReversing(chosen.map(({ id }) => id));
+  }
+
+  function duplicate(control: HTMLElement) {
+    if (!chosen.length) return warn('Selecione o lançamento que deseja duplicar.');
+    if (chosen.some(({ entry_id: id }) => id !== chosen[0].entry_id)) return warn('Selecione um só lançamento para duplicar.');
+    if (chosen[0].origin === 'renegotiated') return warn('Este título nasceu de uma renegociação. Duplique o lançamento original.');
+    if (!['manual', 'freight'].includes(chosen[0].origin)) return warn('Devolução e taxa de cartão não são duplicadas.');
+    setProcess(undefined);
+    setSelected([]);
+    record.remote(control, DuplicateRecord, `${text.path}/${chosen[0].entry_id}`);
+  }
+
+  function print(document: string) {
+    if (!chosen.length) return warn('Selecione o que deseja imprimir.');
+    const refused = document === 'recibo' && chosen.find(({ settlements }) => !settlements);
+    if (refused) return warn(`${without(refused)} não tem ${text.settlement} registrado.`);
+    if (document === 'recibo' && chosen.some(({ origin }) => origin === 'refund')) return warn('A devolução não tem recibo.');
+    window.open(resolve(`${text.path}/imprimir/${document}?parcelas=${chosen.map(({ id }) => id).join(',')}`), '_blank', 'noopener');
   }
 
   function renegotiate(control: HTMLElement) {
@@ -75,7 +150,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (refused) return warn(moved(refused) ? `A parcela ${refused.sequence} já foi renegociada.`
       : refused.status === 'canceled' ? 'Este lançamento está cancelado.' : toCents(refused.balance) > 0 ? 'Devolução e taxa de cartão não são renegociadas.'
         : `A parcela ${refused.sequence} não tem saldo a renegociar.`);
-    setRenegotiating(true);
+    setProcess('renegotiation');
     setSelected([]);
     record.remote(control, RenegotiationRecord, `${text.path}/${chosen[0].entry_id}/renegociacao?parcelas=${chosen.map(({ id }) => id).join(',')}`);
   }
@@ -119,8 +194,15 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
 
   return <EntryContext.Provider value={scope}>
     <ModuleLayout tenant title={text.title} records recordDetails={record.details}
-      recordProcess={canRenegotiate ? { label: 'Renegociação', active: renegotiating } : undefined} onCloseRecord={(restore?: boolean) => {
+      recordProcesses={[...(canSettle ? [{ label: 'Quitação', active: process === 'settlement' }] : []), ...(canRenegotiate ? [{ label: 'Renegociação', active: process === 'renegotiation' }] : [])]} onCloseRecord={(restore?: boolean) => {
       record.close(restore);
+      const { steps, done } = sequence.current ?? { steps: [], done: [] };
+      sequence.current = undefined;
+      if (steps.length > 1 && done.length) {
+        setSummary({ steps, done });
+        // Ao parar no meio, a listagem ainda não sabe das baixas já salvas.
+        if (done.length < steps.length) void scope.reload();
+      }
       if (charge?.bill && restore !== false) void navigate(charge.bill.back);
     }}
       registration={writable && abilities.create ? { render: () => <EntryForm /> } : undefined}>
@@ -146,13 +228,17 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
           ...(bills?.total && bills.pending > 0 ? [{ label: `Faturas a pagar (${bills.pending}), à parte`, value: formatMoney(bills.total) }] : []),
         ]} />}
         toolbarActions={abilities.export && rows.total > 0 && <EntryExport page={page} />}
-        rowActions={canRenegotiate && <ActionMenu tourTarget="entry-title-actions" actions={[
-          { label: 'Renegociar', onSelect: renegotiate }, { label: 'Estornar renegociação', onSelect: undoRenegotiation },
+        rowActions={canOpen && <ActionMenu tourTarget="entry-title-actions" actions={[
+          ...(canSettle ? [{ label: text.clear, onSelect: clear }] : []), ...(canReverse ? [{ label: 'Estornar', onSelect: reverse }] : []),
+          ...(canRenegotiate ? [{ label: 'Renegociar', onSelect: renegotiate }, { label: 'Estornar renegociação', onSelect: undoRenegotiation }] : []),
+          ...(writable && abilities.create ? [{ label: text.copy, onSelect: duplicate }] : []),
+          { label: text.proof, onSelect: () => print('recibo') }, { label: 'Demonstrativo, uma via', onSelect: () => print('demonstrativo') },
+          { label: 'Demonstrativo, duas vias', onSelect: () => print('demonstrativo-duas-vias') },
         ]} />}
         filters={<EntryFilters page={page} list={list} />}
         moreFilters={<EntryMoreFilters page={page} list={list} />}
         columns={[
-          ...(canRenegotiate ? [{ id: 'select', label: 'Selecionar', width: 44, compactWidth: 34, locked: true, heading: <ChoiceControl type="checkbox" tone="primary" single id="entries-all" aria-label="Selecionar as parcelas desta página" disabled={!rows.data.length}
+          ...(canOpen ? [{ id: 'select', label: 'Selecionar', width: 44, compactWidth: 34, locked: true, heading: <ChoiceControl type="checkbox" tone="primary" single id="entries-all" aria-label="Selecionar as parcelas desta página" disabled={!rows.data.length}
               checked={rows.data.length > 0 && chosen.length === rows.data.length} onChange={(on) => setSelected(on ? rows.data.map(({ id }) => id) : [])} />,
             render: (row: Line) => !isBill(row) && <ChoiceControl type="checkbox" tone="primary" single id={`entry-${row.id}`} checked={selected.includes(row.id)}
               aria-label={`Selecionar o lançamento ${row.number}, parcela ${row.sequence} de ${row.counterparty}`} onChange={(on) => setSelected((current) => on ? [...current, row.id] : current.filter((id) => id !== row.id))} /> }] : []),
@@ -167,19 +253,19 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
           { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 1040, render: (row) => isBill(row) ? row.id === null && `Fecha em ${formatDate(row.closed_on)}`
             : <span title={row.counterparty}>{row.counterparty}</span> },
           { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 820, render: (row) => isBill(row) ? row.reference : `${row.sequence}/${row.count}` },
-          { id: 'document', label: 'Documento', width: 115, hideBelow: 1180, render: entryCell((row) => row.document ?? '') },
+          { id: 'document', label: 'Documento', width: 115, fixed: true, hideBelow: 1180, render: entryCell((row) => row.document ?? '') },
           { id: 'issued', label: 'Emissão', width: 104, fixed: true, hideBelow: 1400, render: entryCell((row) => formatDate(row.issued_on)) },
           { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 740, render: (row) => formatDate(row.due_on) },
-          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1300, render: entryCell((row) => formatMonth(row.competence)) },
+          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1700, render: entryCell((row) => formatMonth(row.competence)) },
           { id: 'last', label: 'Última baixa', width: 122, fixed: true, hideBelow: 1400, render: entryCell((row) => row.last_on
             && `${formatDate(row.last_on)}${row.settlements > 1 ? ` (${row.settlements})` : ''}`) },
-          { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1500, render: entryCell((row) => row.method ?? '') },
+          { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1800, render: entryCell((row) => row.method ?? '') },
           { id: 'accounts', label: 'Contas utilizadas', width: 150, optional: true, render: entryCell((row) => row.accounts) },
-          { id: 'amount', label: 'Valor', width: 115, hideBelow: 935, fixed: true, render: (row) => formatMoney(isBill(row) ? row.total : row.amount) },
+          { id: 'amount', label: 'Valor', width: 128, hideBelow: 935, fixed: true, render: (row) => fullMoney(isBill(row) ? row.total : row.amount) },
           { id: 'charges', label: 'Acréscimos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.charges)) },
           { id: 'discount', label: 'Descontos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.discount)) },
           { id: 'paid', label: text.paid, width: 110, fixed: true, optional: true, render: (row) => formatMoney(row.paid) },
-          { id: 'balance', label: 'Saldo', width: 115, compact: !tiny, compactWidth: 92, fixed: true, render: (row) => formatMoney(isBill(row) ? row.id === null ? row.total : row.open : row.balance) },
+          { id: 'balance', label: 'Saldo', width: 128, compact: !tiny, compactWidth: 104, fixed: true, render: (row) => fullMoney(isBill(row) ? row.id === null ? row.total : row.open : row.balance) },
           { id: 'status', label: 'Situação', width: 112, fixed: true, render: (row) => isBill(row) ? <BillLabel row={row} /> : <RowStatus row={row} /> },
           { id: 'events', label: 'Ocorrências', width: 116, fixed: true, hideBelow: 615, render: entryCell((row) => <EntryEvents row={row} onOpen={showEvent} />) },
           { id: 'actions', label: 'Ações', width: 96, compactWidth: 82, locked: true, render: (row) => {
@@ -194,8 +280,8 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
             </div>;
             const subject = `parcela ${row.sequence} de ${row.counterparty}`;
             return <div className="business-list__actions" data-tour="entry-actions">
-              {writable && abilities.settle && abilities.view && toCents(row.balance) > 0 && <Button tone="success" iconOnly leftIconClass="fa fa-money" title={text.settle}
-                aria-label={`${text.settle} ${subject}`} aria-haspopup="dialog" onClick={() => setSettling(row)} />}
+              {canSettle && toCents(row.balance) > 0 && <Button tone="success" iconOnly leftIconClass="fa fa-money" title={text.settle}
+                aria-label={`${text.settle} ${subject}`} onClick={(event) => settle(event.currentTarget, [{ entry: row.entry_id, number: row.number, counterparty: row.counterparty, installments: [row.id] }])} />}
               {canOpen && <Button tone="primary" iconOnly rowEdit leftIconClass={canEdit && row.status !== 'canceled' ? 'fa fa-pencil' : 'fa fa-info'}
                 title={canEdit && row.status !== 'canceled' ? 'Editar' : 'Visualizar'} aria-label={`Abrir ${subject}`}
                 onClick={(event) => open(event.currentTarget, row.entry_id, row.id)} />}
@@ -204,10 +290,16 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
         ]} />
       {bill && <BillDialog {...bill} accounts={options.accounts} today={options.today} onClose={() => setBill(undefined)} onSaved={scope.reload} />}
       {event && <EntryEventDialog {...event} onSaved={async () => { setSelected([]); await scope.reload(); }} onClose={() => setEvent(undefined)} />}
-      {settling && <SettlementDialog entryId={settling.entry_id} installment={settling.id} onSaved={scope.reload} onClose={() => setSettling(undefined)} />}
+      {choosing && <SettlementChoice count={chosen.length} onClose={() => setChoosing(undefined)}
+        onQuick={() => { setChoosing(undefined); quick(choosing); }} onManual={() => { setChoosing(undefined); manual(choosing); }} />}
+      {reversing && <ReverseBatchDialog installments={reversing} onClose={() => setReversing(undefined)} onSaved={async () => { setSelected([]); await scope.reload(); }} />}
+      {summary && <SettlementSummary {...summary} direction={direction} onClose={() => setSummary(undefined)} />}
     </ModuleLayout>
   </EntryContext.Provider>;
 }
+
+// A dica mostra o valor inteiro quando a coluna não comporta.
+const fullMoney = (value: string) => <span title={formatMoney(value)}>{formatMoney(value)}</span>;
 
 export default function EntriesScreen(props: EntriesPage) {
   return props.pending ? <FinancePending title={wording[props.direction].title} /> : <Entries key={props.direction} {...props} />;

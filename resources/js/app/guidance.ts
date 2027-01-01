@@ -98,7 +98,7 @@ export function tourFor(
     help = 'contas-a-receber-e-a-pagar';
     steps = [
       ...businessListTourSteps({ filters: 'Busque por descrição, contraparte ou documento. A lista traz todas as situações: no filtro, marque só as que quer ver.', moreFilters: 'Abra a faixa para filtrar por contraparte, formas, caixa ou banco, valor, competência, item e classificação.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' }),
-      at('entry-title-actions', 'Ações', 'Marque uma ou mais parcelas do mesmo lançamento para renegociar o saldo delas ou estornar uma renegociação.'),
+      at('entry-title-actions', 'Ações', 'Marque as parcelas e escolha: quitar, estornar, renegociar, duplicar ou imprimir recibo e demonstrativo.'),
       at('entry-export', 'Exportar', 'O botão de PDF abre o menu com Retrato, Paisagem e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela.'),
       at('entry-data', 'Dados gerais', 'A descrição é o nome do título na listagem. Em branco, vale o nome do item. Clique na contraparte para abrir a lista e busque por nome, CPF ou CNPJ. A competência acompanha a emissão até você escolher outra.'),
       at('entry-items', 'Itens', 'Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui.'),
@@ -167,6 +167,13 @@ export function tourFor(
     steps = [
       at('financial-settings', 'Parâmetros', 'Escolha o plano de contas de cada valor que não vem dos itens. Salve tudo de uma vez.'),
       at('financial-period-lock', 'Bloqueio por data', 'Impeça mudanças em períodos já conferidos. A mudança pede motivo.'),
+    ];
+  } else if (path === '/conta/configuracoes/documentos') {
+    title = 'Recibos e documentos';
+    help = 'recibos-e-documentos';
+    steps = [
+      at('document-header', 'Cabeçalho dos PDFs', 'O logo e as linhas que abrem todos os PDFs da conta. Sem personalizar, valem os dados da empresa principal.'),
+      at('document-receipt', 'Texto do recibo', 'Os campos entre chaves são trocados pelos dados do recebimento. Confira o exemplo antes de salvar.'),
     ];
   } else if (path === '/conta/unidades-de-medida') {
     title = 'Unidades de medida';

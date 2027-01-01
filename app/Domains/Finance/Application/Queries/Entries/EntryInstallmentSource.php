@@ -109,8 +109,6 @@ final readonly class EntryInstallmentSource
     private function matching(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): Builder
     {
         $balance = self::BALANCE;
-        $needle = '%'.addcslashes($filters->search, '%_\\').'%';
-        $digits = preg_replace('/\D/', '', $filters->search) ?? '';
         $dateColumn = ['due' => 'installment.due_on', 'issued' => 'entry.issued_on', 'settled' => 'settled.last_on'][$filters->dateType] ?? null;
         $valueColumn = ['amount' => 'installment.amount', 'balance' => $balance, 'paid' => 'settled.paid'][$filters->valueType];
         $relation = $direction->counterpartyTable();
@@ -119,14 +117,7 @@ final readonly class EntryInstallmentSource
 
         return $this->source()
             ->where('installment.company_id', $context->companyId)->where('installment.direction', $direction->value)
-            ->when($filters->search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
-                ->whereLike('person.name', $needle)->orWhereLike('entry.document_number', $needle)
-                ->orWhereLike('installment.document_number', $needle)
-                ->orWhere(fn (Builder $title) => $this->titled($title, $context, $needle))
-                ->when(strlen($digits) >= 3, fn (Builder $document) => $document
-                    ->orWhereLike('person.document', $digits.'%'))
-                ->when(ctype_digit($filters->search), fn (Builder $number) => $number
-                    ->orWhere('entry.number', (int) $filters->search))))
+            ->when($filters->search !== '', fn (Builder $query) => $query->whereIn('installment.id', $this->found($context, $direction, $filters->search)))
             ->when($filters->statuses !== [], fn (Builder $query) => $query->where(function (Builder $match) use ($filters, $context, $balance): void {
                 foreach ($filters->statuses as $status) {
                     $match->orWhere(fn (Builder $one) => $this->situation($one, $status, $balance, $context->today->toDateString()));
@@ -196,6 +187,37 @@ final readonly class EntryInstallmentSource
         return $query->whereRaw($balance.' > 0')
             ->where('installment.settled_amount', str_starts_with($status, 'partial') ? '>' : '=', 0)
             ->where('installment.due_on', str_ends_with($status, 'overdue') ? '<' : '>=', $today);
+    }
+
+    /**
+     * Parcelas que a busca da listagem encontra. Cada lugar é consultado por si, para cada um usar o próprio índice:
+     * juntos em um só "ou", obrigavam a ler todas as parcelas da empresa.
+     */
+    private function found(FinanceContext $context, EntryDirection $direction, string $search): Builder
+    {
+        $needle = '%'.addcslashes($search, '%_\\').'%';
+        $digits = preg_replace('/\D/', '', $search) ?? '';
+        $scope = static fn (string $table): Builder => DB::table($table)->where($table.'.company_id', $context->companyId)->where($table.'.direction', $direction->value);
+        $entries = static fn (): Builder => $scope('financial_entries')->select('financial_entries.id');
+        $installments = static fn (): Builder => $scope('financial_installments')->select('financial_installments.id');
+        // A devolução é do lado oposto e guarda a contraparte do título de origem.
+        $people = static fn (string $table): Builder => DB::table($table)->select($table.'.id')->where($table.'.company_id', $context->companyId)
+            ->whereIn($table.'.person_id', DB::table('people')->select('id')->where('account_id', $context->accountId)
+                ->where(static fn (Builder $person) => $person->whereLike('name', $needle)
+                    ->when(strlen($digits) >= 3, static fn (Builder $document) => $document->orWhereLike('document', $digits.'%'))));
+        $found = $entries()->whereIn('customer_id', $people('customers'))
+            ->union($entries()->whereIn('supplier_id', $people('suppliers')))
+            ->union($entries()->whereLike('document_number', $needle))
+            ->union($entries()->whereLike('description', $needle))
+            ->union($entries()->whereIn('id', DB::table('financial_entry_items')->select('entry_id')
+                ->where('account_id', $context->accountId)->whereLike('description', $needle)));
+        if (ctype_digit($search)) {
+            $found->union($entries()->where('number', (int) $search));
+        }
+
+        return $installments()->whereIn('entry_id', $found)
+            ->union($installments()->whereLike('document_number', $needle))
+            ->union($installments()->whereLike('description', $needle));
     }
 
     /** Texto na descrição do lançamento, da parcela ou de algum item. */
