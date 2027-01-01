@@ -26,12 +26,15 @@ export function useApiForm<T extends Values>(initial: T) {
   const [errors, setErrors] = useState<ApiErrors>({});
   const [processing, setProcessing] = useState(false);
   const [recentlySuccessful, setRecentlySuccessful] = useState(false);
+  // O registro mudou no servidor depois de aberto: salvar de novo não resolve, só recarregar.
+  const [conflict, setConflict] = useState(false);
 
   function setData<K extends keyof T>(key: K, value: T[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
 
   function clearErrors(...keys: string[]) {
+    if (!keys.length) setConflict(false);
     setErrors((current) => keys.length
       ? Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))) : {});
   }
@@ -42,17 +45,19 @@ export function useApiForm<T extends Values>(initial: T) {
     setRecentlySuccessful(false);
   }
 
-  async function submit(method: Method, address: string, options: SubmitOptions = {}, submitted?: FormData) {
+  async function submit(method: Method, address: string, options: SubmitOptions = {}, submitted?: FormData | Record<string, unknown>) {
     if (busy.current) return;
     busy.current = true;
     setProcessing(true);
     setRecentlySuccessful(false);
     setErrors({});
+    setConflict(false);
 
     try {
+      const json = submitted && !(submitted instanceof FormData) ? JSON.stringify(submitted) : undefined;
       // O destino é fixado pela página que montou o formulário, nunca pela unidade aberta em outra aba.
       const endpoint = contextualUrl(address, pageUrl);
-      const body = submitted ?? new FormData();
+      const body = submitted instanceof FormData ? submitted : new FormData();
       if (!submitted) Object.entries(data).forEach(([key, value]) => {
         if (value !== null) body.append(key, value instanceof File ? value : String(value));
       });
@@ -62,8 +67,9 @@ export function useApiForm<T extends Values>(initial: T) {
         if (!await navigate(url.href, options)) return;
       } else {
         // Laravel reads multipart data on POST, including method overrides for update and delete forms.
-        if (method !== 'post') body.set('_method', method.toUpperCase());
-        const result = await apiRequest<{ redirect?: string }>(endpoint, { method: 'POST', body });
+        if (method !== 'post' && !json) body.set('_method', method.toUpperCase());
+        const result = await apiRequest<{ redirect?: string }>(endpoint, json
+          ? { method: method.toUpperCase(), body: json, headers: { 'Content-Type': 'application/json' } } : { method: 'POST', body });
         if (!mounted.current) return;
         await options.beforeNavigate?.();
         if (options.afterSave) {
@@ -85,6 +91,7 @@ export function useApiForm<T extends Values>(initial: T) {
       const fields = error instanceof ApiError && Object.keys(error.errors).length
         ? error.errors : { _form: error instanceof Error ? error.message : 'Não foi possível concluir a operação.' };
       setErrors(fields);
+      setConflict(error instanceof ApiError && error.status === 409);
       options.onError?.(fields);
     } finally {
       busy.current = false;
@@ -93,7 +100,7 @@ export function useApiForm<T extends Values>(initial: T) {
   }
 
   return {
-    data, errors, processing, recentlySuccessful, setData, clearErrors, resetAndClearErrors, submit,
+    data, errors, conflict, processing, recentlySuccessful, setData, clearErrors, resetAndClearErrors, submit,
     post: (url: string, options?: SubmitOptions) => void submit('post', url, options),
     delete: (url: string, options?: SubmitOptions) => void submit('delete', url, options),
   };

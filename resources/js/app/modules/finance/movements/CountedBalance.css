@@ -1,0 +1,1 @@
+.counted-balance { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; }

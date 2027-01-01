@@ -34,9 +34,42 @@ interface ModalProps {
   bootstrap?: boolean;
   closeOnBackdrop?: boolean;
   manageFocus?: boolean;
+  // Janela de preenchimento: começa no primeiro campo vazio, e clicar fora ou Esc não descartam o digitado.
+  form?: boolean;
 }
 
-export default function Modal({ open, title, children, footer, size = 'default', customWidth, effect, onClose, className, layerClassName, contentClassName, bodyClassName, bootstrap = false, closeOnBackdrop = true, manageFocus = false }: ModalProps): JSX.Element | null {
+function accessibleName(element: HTMLElement): string {
+  return element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '';
+}
+
+// O próprio controle, os da mesma linha, os seguintes e, por fim, os anteriores da mesma seção.
+function namesAround(target: HTMLElement): string[] {
+  const within = (area: Element | null) => Array.from(area?.querySelectorAll<HTMLElement>('button, a[href]') ?? []);
+  const section = within(target.closest('section, .business-list'));
+  const position = section.indexOf(target);
+  return [target, ...within(target.closest('tr')), ...section.slice(position + 1), ...section.slice(0, Math.max(0, position)).reverse()]
+    .map(accessibleName).filter((name, index, names) => name !== '' && names.indexOf(name) === index);
+}
+
+function findByName(names: string[]): HTMLElement | undefined {
+  if (!names.length) return undefined;
+  const controls = Array.from(document.querySelectorAll<HTMLElement>('main :is(button:not(:disabled), a[href])'));
+  for (const name of names) {
+    const found = controls.find((control) => accessibleName(control) === name && control.getClientRects().length > 0);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// O calendário abre com o foco. Aqui o foco é nosso, e ele cobriria a janela ou a mensagem de erro.
+function quietFocus(element?: HTMLElement) {
+  if (!element) return;
+  element.dataset.quietFocus = '1';
+  element.focus({ preventScroll: true });
+  delete element.dataset.quietFocus;
+}
+
+export default function Modal({ open, title, children, footer, size = 'default', customWidth, effect, onClose, className, layerClassName, contentClassName, bodyClassName, bootstrap = false, closeOnBackdrop = true, manageFocus = false, form = false }: ModalProps): JSX.Element | null {
   const isCustombox = !bootstrap && effect !== undefined;
   const customboxPagePlaneName = getCustomboxPagePlaneName(effect);
   const closeDelay = isCustombox ? getCustomboxCloseDelay(effect) : 300;
@@ -53,6 +86,30 @@ export default function Modal({ open, title, children, footer, size = 'default',
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const dialogMouseDownRef = useRef<boolean>(false);
   const ignoreBackdropClickRef = useRef<boolean>(false);
+  const editedRef = useRef(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open || !manageFocus) return;
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    editedRef.current = false;
+    const nearby = returnFocusRef.current ? namesAround(returnFocusRef.current) : [];
+    return () => {
+      const target = returnFocusRef.current;
+      if (!target) return;
+      const start = performance.now();
+      // Depois de gravar, a tela é refeita: espera pelo botão de mesmo nome e, se ele deixou de existir, vai ao mais próximo.
+      requestAnimationFrame(function restore() {
+        if (document.activeElement !== document.body) return;
+        const waited = performance.now() - start;
+        const again = target.isConnected ? target : findByName(nearby.slice(0, 1)) ?? (waited > 800 ? findByName(nearby.slice(1)) : undefined);
+        if (again) again.focus({ preventScroll: true });
+        if (document.activeElement === document.body && waited < 2500) requestAnimationFrame(restore);
+        // Sem nenhum controle próximo, o teclado continua do começo do conteúdo, e não do menu.
+        else if (document.activeElement === document.body) document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+      });
+    };
+  }, [open, manageFocus]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -61,7 +118,24 @@ export default function Modal({ open, title, children, footer, size = 'default',
     const elements = () => Array.from(dialog.querySelectorAll<HTMLElement>(
       'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
     )).filter((element) => element.getClientRects().length > 0);
-    if (!document.querySelector('.guided-tour')) elements()[0]?.focus({ preventScroll: true });
+    if (!document.querySelector('.guided-tour')) {
+      const fields = form ? elements().filter((element) => element.closest('.modalLayer__body')
+        && element.matches('input, textarea, .selectControl__trigger')) : [];
+      const empty = fields.find((element) => element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+        ? element.type !== 'checkbox' && !element.value : element.textContent?.startsWith('Selecione'));
+      quietFocus(fields.find((element) => element.closest('[data-initial-focus]')) ?? empty ?? fields[0]
+        ?? (form ? elements().find((element) => element.closest('.modalLayer__body')) : undefined) ?? elements()[0]);
+    }
+
+    // Ao enviar, o botão é desabilitado e o foco cai na página. Com a resposta, ele volta ao campo recusado ou ao botão.
+    const restore = new MutationObserver(() => {
+      const layers = document.querySelectorAll('.modalLayer');
+      const submit = dialog.querySelector<HTMLElement>('button[type="submit"]');
+      if (document.activeElement !== document.body || !submit || submit.matches(':disabled')
+        || layers[layers.length - 1] !== dialog.parentElement) return;
+      quietFocus(dialog.querySelector<HTMLElement>('[aria-invalid="true"]') ?? submit);
+    });
+    restore.observe(dialog, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
 
     function trapTab(event: KeyboardEvent) {
       if (document.querySelector('.guided-tour') || event.key !== 'Tab') return;
@@ -79,8 +153,11 @@ export default function Modal({ open, title, children, footer, size = 'default',
     }
 
     dialog.addEventListener('keydown', trapTab);
-    return () => dialog.removeEventListener('keydown', trapTab);
-  }, [isDialogVisible, manageFocus]);
+    return () => {
+      restore.disconnect();
+      dialog.removeEventListener('keydown', trapTab);
+    };
+  }, [isDialogVisible, manageFocus, form]);
 
   const clearTimers = (): void => {
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
@@ -201,14 +278,16 @@ export default function Modal({ open, title, children, footer, size = 'default',
     if (!isMounted || isClosing) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !document.querySelector('.guided-tour')) requestClose();
+      const layers = document.querySelectorAll('.modalLayer');
+      const inner = layers.length > 1 && layers[layers.length - 1] !== dialogRef.current?.parentElement;
+      if (event.key === 'Escape' && !inner && !document.querySelector('.guided-tour') && !(form && editedRef.current)) requestClose();
     };
     document.addEventListener('keydown', handleKeyDown);
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isMounted, isClosing]);
+  }, [isMounted, isClosing, form]);
 
   useLayoutEffect(() => {
     if (!isMounted || bootstrap || !effect || !isCustomboxPagePlaneEffect(effect) || customboxPagePlaneName === null) return undefined;
@@ -317,7 +396,7 @@ export default function Modal({ open, title, children, footer, size = 'default',
   const handleLayerClick = (event: MouseEvent<HTMLDivElement>): void => {
     const isOutsideTarget = event.target === event.currentTarget || event.target === backdropRef.current;
 
-    if (!isOutsideTarget || !closeOnBackdrop) return;
+    if (!isOutsideTarget || !closeOnBackdrop || form) return;
 
     if (ignoreBackdropClickRef.current) {
       ignoreBackdropClickRef.current = false;
@@ -346,7 +425,11 @@ export default function Modal({ open, title, children, footer, size = 'default',
         onMouseDown={() => {
           dialogMouseDownRef.current = true;
         }}
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          if ((event.target as HTMLElement).closest('[role="option"]')) editedRef.current = true;
+        }}
+        onInput={() => { editedRef.current = true; }}
       >
         <div className={`modalLayer__content ${contentClassName ?? ''}`}>
           {title ? <div className="modalLayer__header"><button type="button" className="modalLayer__close" aria-label="Fechar" onClick={requestClose}>×</button><h4 id="modal-title">{title}</h4></div> : null}

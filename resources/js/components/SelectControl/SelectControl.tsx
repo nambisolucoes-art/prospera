@@ -32,6 +32,10 @@ export type SelectControlProps<Option extends SelectOption = SelectOption> = {
   loading?: boolean;
   loadingMenu?: boolean;
   maxVisible?: number;
+  // Busca no servidor: as opções já chegam filtradas, e `current` guarda a escolhida fora da lista.
+  onSearch?: (query: string) => void;
+  current?: Option;
+  emptyText?: string;
   renderOption?: (option: Option) => ReactNode;
   renderValue?: (option: Option) => ReactNode;
   placeholder?: string;
@@ -65,6 +69,9 @@ export default function SelectControl<Option extends SelectOption>({
   renderValue = renderOption,
   placeholder = 'Selecione',
   maxVisible,
+  onSearch,
+  current: currentOption,
+  emptyText = 'Nenhum resultado encontrado.',
 }: SelectControlProps<Option> & {
   id: string;
   label: string;
@@ -83,9 +90,10 @@ export default function SelectControl<Option extends SelectOption>({
   const activeOption = useRef<HTMLLIElement>(null);
   const listId = `${id}-options`;
   const current = value ?? internalValue;
-  const selected = options.find((option) => option.value === current);
+  const selected = options.find((option) => option.value === current)
+    ?? (currentOption?.value === current ? currentOption : undefined);
   const match = searchKey(query.trim());
-  const matches = match
+  const matches = match && !onSearch
     ? options.filter(({ value, label, searchText, group }) =>
         searchKey(`${value} ${label} ${searchText ?? ''} ${group ?? ''}`).includes(match),
       )
@@ -113,6 +121,7 @@ export default function SelectControl<Option extends SelectOption>({
     initial = options.findIndex((option) => option.value === current),
   ) {
     setQuery('');
+    onSearch?.('');
     setActive(
       initial >= 0 && initial < (maxVisible ?? options.length) ? initial : 0,
     );
@@ -227,6 +236,7 @@ export default function SelectControl<Option extends SelectOption>({
               onKeyDown={onKeyDown}
               onChange={(event) => {
                 setQuery(event.target.value);
+                onSearch?.(event.target.value);
                 setActive(0);
               }}
             />
@@ -270,7 +280,7 @@ export default function SelectControl<Option extends SelectOption>({
         )}
         {!loadingMenu && !visible.length && (
           <p role="status" className="selectControl__empty">
-            Nenhum resultado encontrado.
+            {emptyText}
           </p>
         )}
         {!loadingMenu && matches.length > visible.length && (

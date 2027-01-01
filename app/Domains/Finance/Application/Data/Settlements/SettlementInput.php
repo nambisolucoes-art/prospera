@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Finance\Application\Data\Settlements;
+
+use App\Domains\Finance\Application\Data\Entries\EntryInput;
+use App\Domains\Finance\Domain\Enums\CardModality;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+
+/** Bloco `settlement`, igual no cadastro com baixa e na baixa posterior. */
+final readonly class SettlementInput
+{
+    /**
+     * @param  list<array{ref:string,principal:Money,discount:Money,interest:Money,fine:Money}>  $installments
+     * @param  list<array<string,mixed>>  $payments
+     */
+    private function __construct(
+        public CarbonImmutable $effectiveOn,
+        public ?string $notes,
+        public array $installments,
+        public array $payments,
+    ) {}
+
+    /** @param array<string,mixed> $values */
+    public static function from(array $values): self
+    {
+        return new self(
+            CarbonImmutable::parse($values['effective_on']),
+            $values['notes'] ?? null,
+            array_values(array_map(static fn (array $row): array => [
+                'ref' => (string) ($row['id'] ?? $row['key'] ?? ''), 'principal' => Money::of($row['principal']),
+                'discount' => Money::of($row['discount'] ?? '0'), 'interest' => Money::of($row['interest'] ?? '0'),
+                'fine' => Money::of($row['fine'] ?? '0'),
+            ], $values['installments'])),
+            array_values($values['payments']),
+        );
+    }
+
+    public function hasCharges(): bool
+    {
+        foreach ($this->installments as $row) {
+            if (! $row['discount']->isZero() || ! $row['interest']->isZero() || ! $row['fine']->isZero()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<int> Contas financeiras citadas, para travar na ordem. */
+    public function financialAccountIds(): array
+    {
+        $ids = array_map(static fn (array $row): int => (int) ($row['financial_account_id'] ?? 0), $this->payments);
+        $ids = array_values(array_unique(array_filter($ids)));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /** @return list<int> */
+    public function cardTerminalIds(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (array $row): int => (int) ($row['card']['terminal_id'] ?? 0),
+            $this->payments,
+        )));
+    }
+
+    /** @return list<int> */
+    public function corporateCardIds(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (array $row): int => (int) ($row['card']['corporate_card_id'] ?? 0),
+            $this->payments,
+        )));
+    }
+
+    /** @return array<string,list<mixed>> */
+    public static function rules(): array
+    {
+        $money = ['nullable', 'string', EntryInput::MONEY];
+
+        return [
+            'settlement.effective_on' => ['required_with:settlement', 'date_format:Y-m-d'],
+            'settlement.notes' => ['nullable', 'string', 'max:1000'],
+            'settlement.installments' => ['required_with:settlement', 'array', 'min:1', 'max:120'],
+            'settlement.installments.*.id' => ['nullable', 'integer', 'min:1'],
+            'settlement.installments.*.key' => ['nullable', 'string', 'max:40'],
+            'settlement.installments.*.principal' => ['required', 'string', EntryInput::MONEY],
+            'settlement.installments.*.discount' => $money,
+            'settlement.installments.*.interest' => $money,
+            'settlement.installments.*.fine' => $money,
+            'settlement.payments' => ['required_with:settlement', 'array', 'min:1', 'max:50'],
+            'settlement.payments.*.payment_method_id' => ['required', 'integer', 'min:1'],
+            'settlement.payments.*.financial_account_id' => [
+                'nullable', 'required_without:settlement.payments.*.card', 'integer', 'min:1',
+            ],
+            'settlement.payments.*.amount' => ['required', 'string', EntryInput::MONEY],
+            'settlement.payments.*.reference' => ['nullable', 'string', 'max:120'],
+            'settlement.payments.*.card' => ['nullable', 'array'],
+            ...self::cardRules('settlement.payments.*.card'),
+        ];
+    }
+
+    /** @return array<string,string> */
+    public static function messages(): array
+    {
+        return [
+            'settlement.effective_on' => 'Informe a data.',
+            'settlement.notes' => 'Use até 1.000 caracteres.',
+            'settlement.installments' => 'Selecione ao menos uma parcela.',
+            'settlement.installments.*.principal' => 'Informe o valor a baixar.',
+            'settlement.installments.*.discount' => 'Informe um valor válido.',
+            'settlement.installments.*.interest' => 'Informe um valor válido.',
+            'settlement.installments.*.fine' => 'Informe um valor válido.',
+            'settlement.payments' => 'Informe ao menos uma forma.',
+            'settlement.payments.*.payment_method_id' => 'Selecione a forma.',
+            'settlement.payments.*.financial_account_id' => 'Selecione a conta financeira.',
+            'settlement.payments.*.amount' => 'Informe o valor.',
+            'settlement.payments.*.reference' => 'Use até 120 caracteres.',
+            ...self::cardMessages('settlement.payments.*.card'),
+        ];
+    }
+
+    /** @return array<string,list<mixed>> Venda na maquineta ou compra no cartão da empresa, igual na baixa e na simulação */
+    public static function cardRules(string $field): array
+    {
+        return [
+            $field.'.terminal_id' => ['nullable', 'integer', 'min:1'],
+            $field.'.corporate_card_id' => ['nullable', 'integer', 'min:1'],
+            $field.'.same_day' => ['nullable', 'boolean'],
+            $field.'.modality' => ['nullable', 'string', 'max:12'],
+            $field.'.installments' => ['nullable', 'integer', 'between:1,'.CardModality::MAX_INSTALLMENTS],
+            $field.'.first_on' => ['nullable', 'date_format:Y-m-d', 'before:2100-01-01'],
+            $field.'.schedule' => ['nullable', 'array', 'max:'.CardModality::MAX_INSTALLMENTS],
+            $field.'.schedule.*.closing_on' => ['nullable', 'date_format:Y-m-d', 'before:2100-01-01'],
+            $field.'.schedule.*.due_on' => ['required', 'date_format:Y-m-d', 'before:2100-01-01'],
+            $field.'.schedule.*.amount' => ['required', 'string', EntryInput::MONEY],
+        ];
+    }
+
+    /** @return array<string,string> */
+    public static function cardMessages(string $field): array
+    {
+        return [
+            $field.'.terminal_id' => 'Selecione a maquineta.', $field.'.modality' => 'Selecione a modalidade.',
+            $field.'.corporate_card_id' => 'Selecione o cartão da empresa.',
+            $field.'.schedule.*.closing_on' => 'Informe uma data até 31/12/2099.',
+            $field.'.installments' => 'Informe até '.CardModality::MAX_INSTALLMENTS.' parcelas.',
+            $field.'.first_on' => 'Informe uma data até 31/12/2099.', $field.'.schedule.*.due_on' => 'Informe uma data até 31/12/2099.',
+            $field.'.schedule.*.amount' => 'Informe um valor válido.',
+        ];
+    }
+}

@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Finance\UI\Controllers\BankCatalogController;
 use App\Domains\Platform\UI\Controllers\AccountInspectionController;
 use App\Domains\Platform\UI\Controllers\ClientController;
 use App\Domains\Users\UI\Controllers\Settings\ProfilePhotoController;
@@ -26,6 +27,11 @@ Route::middleware(['auth', 'can:access-saas', 'verified'])->group(function () {
         Route::post('/', [UserController::class, 'store'])
             ->name('store')
             ->middleware('can:platform.users.create');
+    });
+
+    Route::prefix('saas/bancos')->name('saas.banks.')->group(function () {
+        Route::get('/', [BankCatalogController::class, 'index'])->name('index')->middleware('can:platform.banks.list');
+        Route::post('/', [BankCatalogController::class, 'sync'])->name('sync')->middleware('can:platform.banks.sync');
     });
 
     Route::prefix('saas/contas')->name('saas.accounts.')->scopeBindings()->group(function () {

@@ -6,16 +6,21 @@ namespace App\Domains\Organization\Application\Actions\Companies;
 
 use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Organization\Application\Data\Companies\UpdateCompanyData;
+use App\Domains\Organization\Domain\Contracts\PrimaryCompanyUsage;
 use App\Domains\Organization\Domain\DTOs\Companies\UpdateCompanyDTO;
 use App\Domains\Organization\Domain\Models\Company;
 use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\Tag;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 final readonly class UpdateCompanyAction
 {
+    /** @param iterable<PrimaryCompanyUsage> $primaryUsages */
+    public function __construct(#[Tag('primary-company.usage')] private iterable $primaryUsages) {}
+
     /**
      * @throws AuthorizationException
      * @throws ValidationException
@@ -56,6 +61,16 @@ final readonly class UpdateCompanyAction
                 }
             }
 
+            if ($lockedCompany->is_primary && ! $lockedCompany->active) {
+                throw ValidationException::withMessages([
+                    'active' => 'Esta é a empresa principal. Defina outra como principal antes de inativá-la.',
+                ]);
+            }
+            if ($lockedCompany->isDirty('active') && $lockedCompany->isOnlyActiveInAccount()) {
+                $lockedCompany->markAsPrimary();
+            }
+
+            $becamePrimary = $lockedCompany->isDirty('is_primary');
             $identityChanged = $lockedCompany->isDirty(['person_type', 'tax_root', 'individual_document']);
 
             if ($identityChanged && $lockedCompany->hasEstablishmentsOutsideLegalEntity()) {
@@ -75,6 +90,12 @@ final readonly class UpdateCompanyAction
                 throw ValidationException::withMessages([
                     'document' => 'Já existe uma empresa com este documento nesta conta.',
                 ]);
+            }
+
+            if ($becamePrimary) {
+                foreach ($this->primaryUsages as $usage) {
+                    $usage->primaryChanged(null, $lockedCompany);
+                }
             }
         });
     }

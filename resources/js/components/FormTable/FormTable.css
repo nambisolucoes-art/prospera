@@ -55,6 +55,10 @@
   overflow-wrap: anywhere;
 }
 
+.form-table .text-nowrap {
+  white-space: nowrap;
+}
+
 .form-table__selection,
 .form-table__edit {
   width: 55px;
@@ -63,38 +67,6 @@
 
 .form-table__selection {
   width: 34px;
-}
-
-.form-table__selection .checkbox-single {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  margin: 0 auto;
-  padding: 0;
-}
-
-.form-table__selection .checkbox-single label {
-  width: 17px;
-  min-height: 17px;
-  padding: 0;
-}
-
-.form-table__selection .checkbox-single label::before,
-.form-table__selection .checkbox-single label::after,
-.form-table__selection .checkbox-single input[type="checkbox"] {
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  margin: 0;
-}
-
-.form-table__selection .checkbox-single input[type="checkbox"] {
-  width: 100%;
-  height: 100%;
-}
-
-.form-table__selection .checkbox-single input:focus-visible + label::before {
-  box-shadow: 0 0 0 2px var(--bold-color-primary);
 }
 
 .form-table__edit .business-list__actions {

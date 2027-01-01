@@ -8,11 +8,13 @@ use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
 use App\Domains\Organization\Application\Queries\Codes\AvailableCompanyCodeQuery;
 use App\Domains\Organization\Application\Queries\Codes\AvailableEstablishmentCodeQuery;
+use App\Domains\Organization\Domain\Contracts\PrimaryCompanyUsage;
 use App\Domains\Organization\Domain\DTOs\Companies\CreateCompanyDTO;
 use App\Domains\Organization\Domain\DTOs\Establishments\CreateEstablishmentDTO;
 use App\Domains\Organization\Domain\Models\Company;
 use App\Domains\Organization\Domain\Models\Establishment;
 use App\Domains\Platform\Domain\Models\Client;
+use Illuminate\Container\Attributes\Tag;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
 
@@ -21,9 +23,11 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CreateCompanyAction
 {
+    /** @param iterable<PrimaryCompanyUsage> $primaryUsages */
     public function __construct(
         private AvailableCompanyCodeQuery $availableCompanyCode,
         private AvailableEstablishmentCodeQuery $availableEstablishmentCode,
+        #[Tag('primary-company.usage')] private iterable $primaryUsages,
     ) {}
 
     /** @throws ValidationException */
@@ -50,6 +54,9 @@ final readonly class CreateCompanyAction
                 ?? $this->availableCompanyCode->execute($accountId, $data->tradeName ?? $data->name);
 
             $company = Company::register($companyDTO, $accountId, $companyCode);
+            if ($company->isOnlyActiveInAccount()) {
+                $company->markAsPrimary();
+            }
 
             try {
                 $company->saveOrFail();
@@ -86,6 +93,12 @@ final readonly class CreateCompanyAction
                 throw ValidationException::withMessages([
                     'document' => 'Já existe um estabelecimento com este CNPJ nesta conta.',
                 ]);
+            }
+
+            if ($company->is_primary) {
+                foreach ($this->primaryUsages as $usage) {
+                    $usage->primaryChanged(null, $company);
+                }
             }
 
             return $company;

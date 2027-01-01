@@ -8,6 +8,7 @@ use App\Domains\Access\Application\Context\AccountContext;
 use App\Domains\Access\Application\Context\EffectivePermissions;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Organization\Application\Actions\Companies\CreateCompanyAction;
+use App\Domains\Organization\Application\Actions\Companies\PromotePrimaryCompanyAction;
 use App\Domains\Organization\Application\Actions\Companies\UpdateCompanyAction;
 use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
 use App\Domains\Organization\Application\Data\Companies\ListCompaniesData;
@@ -120,6 +121,14 @@ final class CompanyController
         return $this->afterSave($request, $company);
     }
 
+    public function promote(PromotePrimaryCompanyAction $promote, int $companyId): RedirectResponse
+    {
+        $promote->execute(app(AccountContext::class)->requireId(), $companyId);
+        ApiPage::toast('Empresa principal definida.');
+
+        return redirect(app(AccountContext::class)->path('empresas'));
+    }
+
     private function afterSave(Request $request, Company $company): RedirectResponse
     {
         if ($request->query('origem') === 'organizacao') {
@@ -145,6 +154,7 @@ final class CompanyController
             'document' => $company->taxDocument()?->value(),
             'document_label' => $company->taxDocument()?->formatted(),
             'active' => $company->active,
+            'is_primary' => $company->is_primary,
         ];
     }
 }

@@ -38,5 +38,8 @@ export async function apiRequest<T>(url: string, init: RequestInit = {}): Promis
     throw new ApiError('Resposta inesperada do servidor.', response.status, {});
   }
 
+  // A confirmação vale em qualquer resposta: uma ficha atualizada sem trocar de página também precisa mostrar.
+  if (payload?.toast) window.dispatchEvent(new CustomEvent('prospera:toast', { detail: payload.toast }));
+
   return (payload ?? {}) as T;
 }

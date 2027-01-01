@@ -33,7 +33,7 @@ export default function ItemAllocationEditor({
     event.stopPropagation();
     const value = percent.trim().replace(',', '.');
     const nextErrors = {
-      center: centers.some(({ id }) => String(id) === center) ? undefined : 'Selecione um centro de custo.',
+      center: centers.some(({ id }) => String(id) === center) ? undefined : 'Selecione um centro de custos.',
       percent: /^\d{1,3}(\.\d{1,2})?$/.test(value) && Number(value) > 0
         ? undefined : 'Informe um percentual maior que zero, com até duas casas decimais.',
     };
@@ -62,7 +62,7 @@ export default function ItemAllocationEditor({
     );
   }
 
-  return <Modal open bootstrap manageFocus title={initial ? 'Editar rateio' : 'Adicionar centro de custo'}
+  return <Modal open bootstrap manageFocus title={initial ? 'Editar rateio' : 'Adicionar centro de custos'}
     onClose={onClose} footer={(close) => <>
       <Button tone="white" onClick={() => void close()}>Cancelar</Button>
       <Button tone="success" type="submit" form={formId}>Salvar</Button>
@@ -71,7 +71,7 @@ export default function ItemAllocationEditor({
       <NotificationToast key={warning} notification={{
         id: warning,
         title: 'Atenção',
-        text: 'A soma dos percentuais dos centros de custo deve ser de até 100%.',
+        text: 'A soma dos percentuais dos centros de custos deve ser de até 100%.',
         tone: 'warning',
         position: 'top-right',
         autoHideDelay: 6000,
@@ -79,9 +79,9 @@ export default function ItemAllocationEditor({
       }} onClose={() => setWarning(0)} />
     </div>}
     <form id={formId} className="business-form" noValidate onSubmit={save}>
-      <Select label="Centro de custo" required searchable value={center} onChange={setCenter}
+      <Select label="Centro de custos" required searchable value={center} onChange={setCenter}
         menuAction={onReferenceCreated ? {
-          label: 'Cadastrar centro de custo', onSelect: () => setCreatingCenter(true),
+          label: 'Cadastrar centro de custos', onSelect: () => setCreatingCenter(true),
         } : undefined}
         error={errors.center} options={[{ value: '', label: 'Selecione' }, ...centers
           .map(({ id, name, code }) => ({ value: String(id), label: code + ' ' + name }))]} />

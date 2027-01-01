@@ -3,7 +3,9 @@ import InputGroup from '@/components/InputGroup/InputGroup';
 import TextInput from '@/components/TextInput/TextInput';
 import { loadExternalScript } from '@/utils/loadExternalScript';
 import { loadExternalStylesheet } from '@/utils/loadExternalStylesheet';
-import { dateCaret, previewDate, displayDate, isoDate, isValidDatePrefix, maskDate } from './DatePicker.utils';
+import {
+  dateCaret, previewDate, displayDate, displayMonth, isoDate, isoMonth, isValidDatePrefix, maskDate, maskMonth,
+} from './DatePicker.utils';
 import './DatePicker.css';
 
 type DatePickerCollection = {
@@ -43,16 +45,22 @@ async function loadRuntime(): Promise<DatePickerRuntime> {
  * Receives and emits `AAAA-MM-DD`; partial typing is kept locally and only complete dates are emitted.
  */
 export default function DatePicker({
-  id, label, value, onChange, name, min, max, placeholder = 'DD/MM/AAAA',
+  id, label, value, onChange, name, min, max, month = false, placeholder = month ? 'MM/AAAA' : 'DD/MM/AAAA',
   required = false, disabled = false, invalid = false, describedBy,
 }: {
   id: string; label: string; value: string; onChange: (value: string) => void; name?: string;
   min?: string; max?: string; placeholder?: string; required?: boolean; disabled?: boolean;
   invalid?: boolean; describedBy?: string;
+  // Escolhe só mês e ano, com valor `AAAA-MM`. Não muda depois de montado.
+  month?: boolean;
 }) {
+  const show = month ? displayMonth : displayDate;
+  const read = month ? isoMonth : isoDate;
+  const mask = month ? maskMonth : maskDate;
+  const complete = month ? 7 : 10;
   const input = useRef<HTMLInputElement>(null);
   const instance = useRef<DatePickerCollection | undefined>(undefined);
-  const [display, setDisplay] = useState(() => displayDate(value));
+  const [display, setDisplay] = useState(() => show(value));
   const [invalidEntry, setInvalidEntry] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const callback = useRef(onChange);
@@ -70,12 +78,12 @@ export default function DatePicker({
   }
 
   function edit(rawValue: string, caret: number) {
-    const formatted = maskDate(rawValue);
+    const formatted = mask(rawValue);
     pendingCaret.current = dateCaret(formatted, rawValue.slice(0, caret).replace(/\D/g, '').length);
     setDisplay(formatted);
-    setInvalidEntry(!isValidDatePrefix(formatted));
+    setInvalidEntry(month ? Number(formatted.slice(0, 2)) > 12 : !isValidDatePrefix(formatted));
     if (!formatted) emit('');
-    else if (formatted.length === 10 && isoDate(formatted)) emit(isoDate(formatted));
+    else if (formatted.length === complete && read(formatted)) emit(read(formatted));
   }
 
   useLayoutEffect(() => {
@@ -87,7 +95,7 @@ export default function DatePicker({
   useEffect(() => {
     if (value === emitted.current) return;
     emitted.current = value;
-    setDisplay(displayDate(value));
+    setDisplay(show(value));
     setInvalidEntry(false);
   }, [value]);
 
@@ -97,6 +105,10 @@ export default function DatePicker({
     const field = input.current;
     if (!field) return;
     const typed = displayRef.current;
+    if (month) {
+      if (read(typed)) instance.current?.datepicker('update');
+      return;
+    }
     const [, typedMonth = '', typedYear = ''] = typed.split('/');
     if (/^(0[1-9]|1[0-2])$/.test(typedMonth)) viewBase.current.setMonth(Number(typedMonth) - 1, 1);
     if (typedYear.length === 4) viewBase.current.setFullYear(Number(typedYear));
@@ -122,13 +134,41 @@ export default function DatePicker({
     const field = input.current;
     const navigation = ['Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Tab', ' '];
     const block = (event: KeyboardEvent) => { if (!navigation.includes(event.key)) event.stopImmediatePropagation(); };
+    // Com texto incompleto ou impossível, Enter no plugin trocaria a data pela de hoje.
+    const keep = (event: KeyboardEvent) => { if (event.key === 'Enter' && field?.value && !read(field.value)) event.stopImmediatePropagation(); };
     field?.addEventListener('keyup', block, true);
-    return () => field?.removeEventListener('keyup', block, true);
+    // Foco vindo de uma validação: o calendário cobriria a mensagem de erro.
+    const quiet = (event: FocusEvent) => { if (field?.dataset.quietFocus) event.stopImmediatePropagation(); };
+    // Esc fecha só o calendário, e clicar no campo já focado abre.
+    const calendar = () => document.querySelector('.datepicker-dropdown') !== null;
+    let shown = false;
+    const before = () => { shown = calendar(); };
+    const contain = (event: KeyboardEvent) => { if (event.key === 'Escape' && shown) event.stopPropagation(); };
+    const reopen = () => { if (field && !field.readOnly && !field.disabled && !calendar()) instance.current?.datepicker('show'); };
+    field?.addEventListener('keydown', before, true);
+    field?.addEventListener('keydown', contain);
+    field?.addEventListener('click', reopen);
+    field?.addEventListener('keydown', keep, true);
+    field?.addEventListener('focus', quiet, true);
+    return () => {
+      field?.removeEventListener('keydown', before, true);
+      field?.removeEventListener('keydown', contain);
+      field?.removeEventListener('click', reopen);
+      field?.removeEventListener('keyup', block, true);
+      field?.removeEventListener('keydown', keep, true);
+      field?.removeEventListener('focus', quiet, true);
+    };
   }, []);
 
   useEffect(() => {
-    instance.current?.datepicker('setStartDate', min ? displayDate(min) : '');
-    instance.current?.datepicker('setEndDate', max ? displayDate(max) : '');
+    // Mudar o limite faz o plugin reler o campo. Se o valor mudou junto, ele ainda leria o anterior e o devolveria.
+    syncing.current = true;
+    try {
+      instance.current?.datepicker('setStartDate', min ? displayDate(min) : '');
+      instance.current?.datepicker('setEndDate', max ? displayDate(max) : '');
+    } finally {
+      syncing.current = false;
+    }
   }, [min, max]);
 
   useEffect(() => {
@@ -143,7 +183,8 @@ export default function DatePicker({
       picker = runtime(input.current);
       picker.datepicker({
         language: 'pt-BR',
-        format: 'dd/mm/yyyy',
+        format: month ? 'mm/yyyy' : 'dd/mm/yyyy',
+        ...(month ? { minViewMode: 1, startView: 1 } : {}),
         autoclose: true,
         todayHighlight: true,
         orientation: 'top auto', // no plugin, "top" abre o calendário abaixo do campo
@@ -158,7 +199,7 @@ export default function DatePicker({
         const selected = input.current?.value ?? '';
         setDisplay(selected);
         setInvalidEntry(false);
-        emit(isoDate(selected));
+        emit(read(selected));
       });
       instance.current = picker;
     }).catch(() => {
@@ -191,7 +232,7 @@ export default function DatePicker({
           onChange={(event) => edit(event.target.value, event.target.selectionStart ?? event.target.value.length)}
           onBlur={() => {
             // Incomplete or impossible dates are not kept as a value.
-            if (display && !isoDate(display)) { setInvalidEntry(true); emit(''); }
+            if (display && !read(display)) { setInvalidEntry(true); emit(''); }
           }}
           onKeyDown={(event) => {
             const control = event.currentTarget;
@@ -209,8 +250,8 @@ export default function DatePicker({
       </InputGroup>
       {/* O campo visível mostra DD/MM/AAAA; o formulário recebe sempre AAAA-MM-DD, só quando a data está completa. */}
       {name && <input type="hidden" name={name} value={value} />}
-      {invalidEntry && <span id={`${id}-date-error`} role="alert" className="datePicker__error">Informe uma data real no formato DD/MM/AAAA.</span>}
-      {loadFailed && <span id={`${id}-picker-error`} role="alert" className="datePicker__error">Não foi possível carregar o calendário. Digite a data no formato DD/MM/AAAA.</span>}
+      {invalidEntry && <span id={`${id}-date-error`} role="alert" className="datePicker__error">{month ? 'Informe o mês e o ano no formato MM/AAAA.' : 'Informe uma data real no formato DD/MM/AAAA.'}</span>}
+      {loadFailed && <span id={`${id}-picker-error`} role="alert" className="datePicker__error">Não foi possível carregar o calendário. Digite no formato {placeholder}.</span>}
     </div>
   );
 }

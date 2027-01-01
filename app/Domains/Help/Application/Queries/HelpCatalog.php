@@ -65,6 +65,7 @@ final class HelpCatalog
         return match ($slug) {
             'acesso-contas' => ! $user->is_saas_admin && $user->can('self.help.view'),
             'central-de-ajuda' => $user->can('self.help.list'),
+            'bancos-da-plataforma' => $user->is_saas_admin && $can('platform.banks'),
             'contas' => $user->is_saas_admin && $can('platform.accounts'),
             'usuarios' => $user->is_saas_admin ? $can('platform.users') : $can('account.users'),
             'inspecao-de-contas' => $user->is_saas_admin && $user->can('platform.inspection.start'),
@@ -80,6 +81,18 @@ final class HelpCatalog
                 && ! app(EffectivePermissions::class)->navigableNodes($user)->isEmpty(),
             'classificacoes-financeiras' => ! $user->is_saas_admin && $can('account.financial-registry'),
             'configuracao-contabil' => ! $user->is_saas_admin && $user->can('account.accounting.view'),
+            'cadastros-financeiros' => ! $user->is_saas_admin && ($can('account.payment-methods')
+                || $can('account.banks') || $can('account.card-terminals')
+                || $can('account.corporate-cards') || $can('account.card-brands') || $can('account.financial-account-types')),
+            'contas-a-receber-e-a-pagar' => ! $user->is_saas_admin
+                && ($can('account.receivables') || $can('account.payables')),
+            'cartoes-a-receber' => ! $user->is_saas_admin && $can('account.card-receivables'),
+            'cartoes-a-pagar' => ! $user->is_saas_admin && $can('account.card-bills'),
+            'contas-financeiras' => ! $user->is_saas_admin
+                && ($can('account.financial-accounts') || $can('account.financial-transfers')),
+            'extrato-financeiro' => ! $user->is_saas_admin && $user->can('account.financial-statements.view')
+                && $user->can('account.financial-balances.view'),
+            'configuracao-financeira' => ! $user->is_saas_admin && $user->can('account.financial-settings.view'),
             'unidades-de-medida' => ! $user->is_saas_admin && $can('account.item-units'),
             'itens' => ! $user->is_saas_admin && $can('account.items'),
             'clientes' => ! $user->is_saas_admin && $can('account.customers'),

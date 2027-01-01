@@ -9,6 +9,22 @@ use App\Domains\Employees\UI\Controllers\DepartmentController;
 use App\Domains\Employees\UI\Controllers\EmployeeAssignmentController;
 use App\Domains\Employees\UI\Controllers\EmployeeController;
 use App\Domains\Employees\UI\Controllers\JobTitleController;
+use App\Domains\Finance\UI\Controllers\BankController;
+use App\Domains\Finance\UI\Controllers\CardBillController;
+use App\Domains\Finance\UI\Controllers\CardBrandController;
+use App\Domains\Finance\UI\Controllers\CardReceivableController;
+use App\Domains\Finance\UI\Controllers\CardSaleController;
+use App\Domains\Finance\UI\Controllers\CardTerminalController;
+use App\Domains\Finance\UI\Controllers\CorporateCardController;
+use App\Domains\Finance\UI\Controllers\CorporatePurchaseController;
+use App\Domains\Finance\UI\Controllers\EntryAttachmentController;
+use App\Domains\Finance\UI\Controllers\EntryController;
+use App\Domains\Finance\UI\Controllers\FinancialAccountController;
+use App\Domains\Finance\UI\Controllers\FinancialAccountTypeController;
+use App\Domains\Finance\UI\Controllers\FinancialMovementController;
+use App\Domains\Finance\UI\Controllers\FinancialSettingsController;
+use App\Domains\Finance\UI\Controllers\FinancialStatementController;
+use App\Domains\Finance\UI\Controllers\PaymentMethodController;
 use App\Domains\Help\UI\Controllers\HelpController;
 use App\Domains\Institutional\UI\Controllers\InstitutionalHoursController;
 use App\Domains\Institutional\UI\Controllers\InstitutionalProfileController;
@@ -108,6 +124,177 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::patch('{id}', [ItemUnitController::class, 'update'])->whereNumber('id')->name('update');
             Route::delete('{id}', [ItemUnitController::class, 'delete'])->whereNumber('id')->name('delete');
         });
+
+        Route::prefix('financeiro')->name('finance.')->middleware('finance')->group(function () {
+            foreach (['contas-a-receber' => 'receivable', 'contas-a-pagar' => 'payable'] as $segment => $direction) {
+                Route::prefix($segment)->name($direction.'s.')->controller(EntryController::class)
+                    ->group(function () use ($direction): void {
+                        Route::get('/', 'index')->name('index')->defaults('direction', $direction);
+                        Route::post('/', 'store')->name('store')->defaults('direction', $direction);
+                        Route::get('contrapartes', 'counterparties')->name('counterparties')
+                            ->middleware('throttle:60,1')->defaults('direction', $direction);
+                        Route::post('contrapartes', 'counterparty')->name('counterparty')->defaults('direction', $direction);
+                        Route::get('itens', 'items')->name('items')->defaults('direction', $direction);
+                        Route::get('documentos', 'duplicates')->name('duplicates')->defaults('direction', $direction);
+                        Route::get('{id}', 'show')->whereNumber('id')->name('show')->defaults('direction', $direction);
+                        Route::patch('{id}', 'update')->whereNumber('id')->name('update')->defaults('direction', $direction);
+                        Route::post('{id}/cancelar', 'cancel')->whereNumber('id')->name('cancel')
+                            ->defaults('direction', $direction);
+                        Route::post('{id}/baixas', 'settle')->whereNumber('id')->name('settle')
+                            ->defaults('direction', $direction);
+                        Route::post('{id}/baixas/{operation}/estornar', 'reverse')->whereNumber(['id', 'operation'])
+                            ->name('reverse')->defaults('direction', $direction);
+                        Route::post('{id}/devolucoes', 'refund')->whereNumber('id')->name('refund')
+                            ->defaults('direction', $direction);
+                        Route::post('{id}/devolucoes/{operation}/estornar', 'reverseRefund')->whereNumber(['id', 'operation'])
+                            ->name('reverse-refund')->defaults('direction', $direction);
+                        Route::post('{id}/parcelas/{installment}/reparcelar', 'reschedule')
+                            ->whereNumber(['id', 'installment'])->name('reschedule')->defaults('direction', $direction);
+                        Route::post('{id}/parcelas/{installment}/desfazer-reparcelamento', 'undoReschedule')
+                            ->whereNumber(['id', 'installment'])->name('undo-reschedule')->defaults('direction', $direction);
+                    });
+                Route::prefix($segment.'/{id}/anexos')->name($direction.'s.attachments.')->whereNumber(['id', 'attachment'])
+                    ->controller(EntryAttachmentController::class)->group(function () use ($direction): void {
+                        Route::post('/', 'store')->name('store')->middleware('throttle:60,1')->defaults('direction', $direction);
+                        Route::get('{attachment}', 'show')->name('show')->defaults('direction', $direction);
+                        Route::delete('{attachment}', 'destroy')->name('destroy')->defaults('direction', $direction);
+                    });
+            }
+
+            Route::prefix('contas')->name('accounts.')->group(function () {
+                Route::get('/', [FinancialAccountController::class, 'index'])->name('index');
+                Route::get('opcoes', [FinancialAccountController::class, 'options'])->name('options');
+                Route::get('{id}/saldo', [FinancialAccountController::class, 'balance'])
+                    ->whereNumber('id')->name('balance');
+                Route::post('/', [FinancialAccountController::class, 'store'])->name('store');
+                Route::patch('{id}', [FinancialAccountController::class, 'update'])->whereNumber('id')->name('update');
+                Route::patch('{id}/ativar', [FinancialAccountController::class, 'activate'])
+                    ->whereNumber('id')->name('activate');
+                Route::patch('{id}/inativar', [FinancialAccountController::class, 'deactivate'])
+                    ->whereNumber('id')->name('deactivate');
+                Route::delete('{id}', [FinancialAccountController::class, 'delete'])->whereNumber('id')->name('delete');
+            });
+
+            Route::prefix('movimentacoes')->name('movements.')->group(function () {
+                Route::get('/', [FinancialMovementController::class, 'index'])->name('index');
+                Route::get('{id}', [FinancialMovementController::class, 'show'])->whereNumber('id')->name('show');
+                Route::post('transferencias', [FinancialMovementController::class, 'transfer'])->name('transfer');
+                Route::post('saldos-iniciais', [FinancialMovementController::class, 'opening'])->name('opening');
+                Route::post('ajustes', [FinancialMovementController::class, 'adjustment'])->name('adjustment');
+                Route::post('{id}/estornar', [FinancialMovementController::class, 'reverse'])
+                    ->whereNumber('id')->name('reverse');
+            });
+
+            Route::get('extrato', [FinancialStatementController::class, 'show'])->name('statement.show');
+            Route::get('extrato/pdf', [FinancialStatementController::class, 'pdf'])->name('statement.pdf');
+
+            Route::prefix('formas-de-pagamento')->name('payment-methods.')->group(function () {
+                Route::get('/', [PaymentMethodController::class, 'index'])->name('index');
+                Route::post('/', [PaymentMethodController::class, 'store'])->name('store');
+                Route::post('sugestoes', [PaymentMethodController::class, 'suggest'])->name('suggest');
+                Route::patch('{id}', [PaymentMethodController::class, 'update'])->whereNumber('id')->name('update');
+                Route::patch('{id}/ativar', [PaymentMethodController::class, 'activate'])->whereNumber('id')->name('activate');
+                Route::patch('{id}/inativar', [PaymentMethodController::class, 'deactivate'])->whereNumber('id')->name('deactivate');
+                Route::delete('{id}', [PaymentMethodController::class, 'delete'])->whereNumber('id')->name('delete');
+            });
+
+            Route::prefix('maquinetas')->name('card-terminals.')->controller(CardTerminalController::class)
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('operadoras', 'suppliers')->name('suppliers')->middleware('throttle:60,1');
+                    Route::get('itens', 'items')->name('items');
+                    Route::post('/', 'store')->name('store');
+                    Route::patch('{id}', 'update')->whereNumber('id')->name('update');
+                    Route::patch('{id}/ativar', 'activate')->whereNumber('id')->name('activate');
+                    Route::patch('{id}/inativar', 'deactivate')->whereNumber('id')->name('deactivate');
+                });
+
+            Route::prefix('cartoes-da-empresa')->name('corporate-cards.')->controller(CorporateCardController::class)
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('emissores', 'suppliers')->name('suppliers')->middleware('throttle:60,1');
+                    Route::post('/', 'store')->name('store');
+                    Route::patch('{id}', 'update')->whereNumber('id')->name('update');
+                    Route::patch('{id}/ativar', 'activate')->whereNumber('id')->name('activate');
+                    Route::patch('{id}/inativar', 'deactivate')->whereNumber('id')->name('deactivate');
+                });
+
+            Route::prefix('bandeiras')->name('card-brands.')->controller(CardBrandController::class)
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'store')->name('store');
+                    Route::post('sugestoes', 'suggest')->name('suggest');
+                    Route::patch('{id}', 'update')->whereNumber('id')->name('update');
+                    Route::patch('{id}/ativar', 'activate')->whereNumber('id')->name('activate');
+                    Route::patch('{id}/inativar', 'deactivate')->whereNumber('id')->name('deactivate');
+                });
+
+            Route::prefix('cartoes-a-pagar')->name('card-bills.')->group(function () {
+                Route::controller(CardBillController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('preparar', 'prepare')->name('prepare');
+                    Route::get('faturas/{id}', 'show')->whereNumber('id')->name('show');
+                    Route::post('faturas', 'store')->name('store');
+                    Route::post('faturas/{id}/desfazer', 'reopen')->whereNumber('id')->name('reopen');
+                    Route::post('pagamentos', 'pay')->name('pay');
+                    Route::get('pagamentos/{operation}', 'payment')->whereNumber('operation')->name('payment');
+                    Route::post('pagamentos/{operation}/estornar', 'reversePayment')->whereNumber('operation')->name('reverse-payment');
+                    Route::post('creditos/{charge}/reembolso', 'refundCredit')->whereNumber('charge')->name('refund-credit');
+                    Route::post('reembolsos/{operation}/estornar', 'reverseRefund')->whereNumber('operation')->name('reverse-refund');
+                    Route::post('cargas/{operation}/estornar', 'reverseImport')->whereNumber('operation')->name('reverse-import');
+                });
+                Route::controller(CorporatePurchaseController::class)->group(function () {
+                    Route::post('simular', 'simulate')->name('simulate');
+                    Route::get('compras/{id}', 'show')->whereNumber('id')->name('purchase');
+                    Route::post('compras/{id}/agenda', 'reschedule')->whereNumber('id')->name('reschedule');
+                    Route::post('cargas', 'import')->name('import');
+                });
+            });
+
+            Route::prefix('cartoes-a-receber')->name('card-receivables.')->group(function () {
+                Route::get('/', [CardReceivableController::class, 'index'])->name('index');
+                Route::get('{id}', [CardReceivableController::class, 'show'])->whereNumber('id')->name('show');
+                Route::post('preparar', [CardReceivableController::class, 'prepare'])->name('prepare');
+                Route::post('depositos', [CardReceivableController::class, 'clear'])->name('clear');
+                Route::get('depositos/{operation}', [CardReceivableController::class, 'deposit'])
+                    ->whereNumber('operation')->name('deposit');
+                Route::get('depositos/{operation}/corrigir', [CardReceivableController::class, 'correction'])
+                    ->whereNumber('operation')->name('correction');
+                Route::post('depositos/{operation}/estornar', [CardReceivableController::class, 'reverse'])
+                    ->whereNumber('operation')->name('reverse');
+                Route::post('cargas', [CardReceivableController::class, 'import'])->name('import');
+                Route::post('cargas/{operation}/estornar', [CardReceivableController::class, 'reverseImport'])
+                    ->whereNumber('operation')->name('reverse-import');
+                Route::post('simular', [CardSaleController::class, 'simulate'])->name('simulate');
+                Route::post('{id}/agenda', [CardSaleController::class, 'reschedule'])->whereNumber('id')->name('reschedule');
+            });
+
+            Route::prefix('bancos')->name('banks.')->group(function () {
+                Route::get('/', [BankController::class, 'index'])->name('index');
+                Route::post('/', [BankController::class, 'store'])->name('store');
+                Route::patch('{id}', [BankController::class, 'update'])->whereNumber('id')->name('update');
+                Route::patch('{id}/ativar', [BankController::class, 'activate'])->whereNumber('id')->name('activate');
+                Route::patch('{id}/inativar', [BankController::class, 'deactivate'])->whereNumber('id')->name('deactivate');
+                Route::delete('{id}', [BankController::class, 'delete'])->whereNumber('id')->name('delete');
+            });
+
+            Route::prefix('tipos-de-conta')->name('account-types.')->group(function () {
+                Route::get('/', [FinancialAccountTypeController::class, 'index'])->name('index');
+                Route::post('/', [FinancialAccountTypeController::class, 'store'])->name('store');
+                Route::post('sugestoes', [FinancialAccountTypeController::class, 'suggest'])->name('suggest');
+                Route::patch('{id}', [FinancialAccountTypeController::class, 'update'])->whereNumber('id')->name('update');
+                Route::patch('{id}/ativar', [FinancialAccountTypeController::class, 'activate'])->whereNumber('id')->name('activate');
+                Route::patch('{id}/inativar', [FinancialAccountTypeController::class, 'deactivate'])->whereNumber('id')->name('deactivate');
+                Route::delete('{id}', [FinancialAccountTypeController::class, 'delete'])->whereNumber('id')->name('delete');
+            });
+        });
+
+        Route::get('configuracoes/financeiro', [FinancialSettingsController::class, 'show'])
+            ->middleware('finance')->name('financial-settings.show');
+        Route::patch('configuracoes/financeiro', [FinancialSettingsController::class, 'update'])
+            ->middleware('finance')->name('financial-settings.update');
+        Route::post('configuracoes/financeiro/bloqueio', [FinancialSettingsController::class, 'lock'])
+            ->middleware('finance')->name('financial-settings.lock');
 
         Route::get('configuracoes/organizacao', OrganizationController::class)
             ->name('organization');
@@ -285,6 +472,10 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::patch('empresas/{companyId}', [CompanyController::class, 'update'])
                 ->whereNumber('companyId')
                 ->name('update');
+
+            Route::post('empresas/{companyId}/principal', [CompanyController::class, 'promote'])
+                ->whereNumber('companyId')
+                ->name('promote');
         });
 
         Route::name('establishments.')->group(function () {

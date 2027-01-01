@@ -18,6 +18,7 @@ final readonly class UpdateItemUnitData
             'abbreviation' => ['required', 'string', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]{0,11}$/D'],
         ], [
             'name.required' => 'Informe a descrição.',
+            'abbreviation.required' => 'Informe a abreviatura.',
             'abbreviation.regex' => 'Informe uma abreviatura de até 12 caracteres, sem espaços.',
         ])->validate();
 

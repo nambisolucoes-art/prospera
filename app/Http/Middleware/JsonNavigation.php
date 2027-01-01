@@ -59,7 +59,26 @@ final class JsonNavigation
             default => null,
         };
 
-        return $redirect ? $this->redirect($redirect) : $response;
+        return $redirect ? $this->redirect($redirect) : $this->confirm($request, $response);
+    }
+
+    // Sem troca de página, a confirmação vai na resposta da gravação. Na sessão, outra consulta poderia repeti-la ou apagá-la.
+    private function confirm(Request $request, Response $response): Response
+    {
+        // Só a confirmação criada nesta gravação. A de uma gravação anterior continua esperando a página.
+        if (! $response instanceof JsonResponse || ! $request->hasSession()
+            || ! in_array('toast', (array) $request->session()->get('_flash.new'), true)) {
+            return $response;
+        }
+
+        $data = $response->getData(true);
+        if (! is_array($data) || isset($data['redirect']) || isset($data['toast'])) {
+            return $response;
+        }
+
+        $toast = $request->session()->pull('toast');
+
+        return $toast === null ? $response : $response->setData([...$data, 'toast' => $toast]);
     }
 
     private function redirect(string $location): JsonResponse

@@ -46,8 +46,11 @@ final class FinancialRegistryTemplate
         '4.3.1.1' => ['name' => 'Serviços de Terceiros', 'analytical' => true],
     ];
 
+    /** Finalidade técnica por código do modelo, gravada ao aplicar. */
+    public const PURPOSES = ['1.1.1.1' => 'cash'];
+
     private const CENTERS = [
-        '1' => ['name' => 'CENTROS DE CUSTO', 'analytical' => false],
+        '1' => ['name' => 'CENTROS DE CUSTOS', 'analytical' => false],
         '1.1' => ['name' => 'Administrativo', 'analytical' => false],
         '1.1.1' => ['name' => 'Financeiro', 'analytical' => true],
         '1.1.2' => ['name' => 'Recursos Humanos', 'analytical' => true],

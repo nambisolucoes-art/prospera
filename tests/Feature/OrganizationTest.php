@@ -378,9 +378,19 @@ final class OrganizationTest extends TestCase
         $branch = Establishment::where('name', 'Loja Centro')->sole();
 
         $this->patch('/conta/estabelecimentos/'.$branch->id, ['active' => '0'])->assertSessionHasNoErrors();
-        $this->patch('/conta/empresas/'.$company->id, ['active' => '0'])->assertSessionHasNoErrors();
 
+        // A única empresa ativa é a principal: só pode ser inativada depois que outra assumir a marca.
+        $this->assertTrue($company->refresh()->is_primary);
+        $this->patch('/conta/empresas/'.$company->id, ['active' => '0'])->assertSessionHasErrors('active');
+        $this->assertTrue($company->refresh()->active);
+        $other = $this->createCompany($owner, ['name' => 'Outra Empresa Ltda', 'document' => '11.444.777/0001-61']);
+        $this->assertFalse($other->refresh()->is_primary);
+        $this->actingAs($owner)->post('/conta/empresas/'.$other->id.'/principal')->assertSessionHasNoErrors();
+        $this->assertTrue($other->refresh()->is_primary);
+
+        $this->patch('/conta/empresas/'.$company->id, ['active' => '0'])->assertSessionHasNoErrors();
         $this->assertFalse($company->refresh()->active);
+        $this->post('/conta/empresas/'.$company->id.'/principal')->assertSessionHasErrors('company');
         $this->assertTrue($company->primaryEstablishment()->sole()->active);
 
         $this->post('/conta/estabelecimentos', $this->establishmentPayload($company, ['name' => 'Nova']))

@@ -15,6 +15,21 @@ export function maskDate(value: string): string {
   return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
 }
 
+/** Mês e ano: `AAAA-MM` no valor, `MM/AAAA` na tela. */
+export function displayMonth(value: string): string {
+  return value.replace(/^(\d{4})-(\d{2})$/, '$2/$1');
+}
+
+export function isoMonth(value: string): string {
+  const match = /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(value);
+  return match ? `${match[2]}-${match[1]}` : '';
+}
+
+export function maskMonth(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 6);
+  return [digits.slice(0, 2), digits.slice(2)].filter(Boolean).join('/');
+}
+
 export function dateCaret(value: string, digitCount: number): number {
   if (digitCount <= 0) return 0;
   let count = 0;

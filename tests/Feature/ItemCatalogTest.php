@@ -376,10 +376,11 @@ final class ItemCatalogTest extends TestCase
         $this->postJson($base, ['name' => 'Resultado', 'analytical' => true, 'nature' => 'result'])
             ->assertJsonValidationErrors('result_classification');
         $cost = $this->reference('plan', 'Custos diretos', classification: 'cost');
-        $this->getJson($this->items.'/cadastrar')->assertJsonCount(1, 'references')
-            ->assertJsonPath('references.0.id', $center);
+        $this->getJson($this->items.'/cadastrar')->assertJsonCount(2, 'references');
+        $this->postJson($this->items, $this->payload(['revenue' => true, 'revenue_plan_id' => $cost]))
+            ->assertJsonValidationErrors('revenue_plan_id');
         $this->postJson($this->items, $this->payload(['expense' => true, 'expense_plan_id' => $cost]))
-            ->assertJsonValidationErrors('expense_plan_id');
+            ->assertJsonMissingValidationErrors('expense_plan_id');
     }
 
     public function test_inactive_references_keep_existing_bindings_and_are_unavailable_for_new_bindings(): void

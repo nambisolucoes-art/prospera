@@ -53,13 +53,13 @@ export default function ItemPreview({ description, endpoint, onClose }: {
           <dt>Utilização</dt><dd>{item[kind] ? 'Sim' : 'Não'}</dd>
           {item[kind] && <>
             <dt>Plano de contas</dt><dd>{plan?.name ?? 'Sem plano padrão'}</dd>
-            <dt>Centros de custo</dt>
+            <dt>Centros de custos</dt>
             <dd>{allocation.length ? <ul>{allocation.map((rate) => {
               const center = item.linked_references.find((reference) => reference.kind === 'center' && reference.id === rate.center_id);
               return <li key={rate.center_id}>
                 {center?.name ?? rate.center_id} ({percent.format(Number(rate.percent) / 100)})
               </li>;
-            })}</ul> : 'Nenhum centro de custo informado.'}</dd>
+            })}</ul> : 'Nenhum centro de custos informado.'}</dd>
           </>}
         </PreviewSection>;
       })}

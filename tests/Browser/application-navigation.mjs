@@ -132,8 +132,8 @@ try {
   await desktop.locator('input[name=name]').waitFor();
   await desktop.goto(first + '/plano-de-contas');
   await heading(desktop, 'Plano de contas').waitFor();
-  await desktop.getByRole('link', { name: 'Centros de custo', exact: true }).click();
-  await heading(desktop, 'Centros de custo').waitFor();
+  await desktop.getByRole('link', { name: 'Centros de custos', exact: true }).click();
+  await heading(desktop, 'Centros de custos').waitFor();
 
   for (const [segment, label, noun] of [
     ['departamentos', 'Departamentos', 'departamento'],

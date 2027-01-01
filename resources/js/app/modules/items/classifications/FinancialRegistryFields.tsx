@@ -55,8 +55,8 @@ export default function FinancialRegistryFields({ edit, errors, onCodeBlocked }:
   const hasSuperior = Boolean(entry || parent ? parentId : prefix);
   const nature = hasSuperior ? superior?.nature ?? '' : rootNature;
   const inheritedResult = superior?.result_classification;
-  const noSuperior = plan ? 'Sem conta superior' : 'Sem centro de custo superior';
-  const superiorLabel = plan ? 'Conta superior' : 'Centro de custo superior';
+  const noSuperior = plan ? 'Sem conta superior' : 'Sem centro de custos superior';
+  const superiorLabel = plan ? 'Conta superior' : 'Centro de custos superior';
   const optionsUrl = entry ? edit.base + '/' + entry.id + '/editar'
     : edit.base + '/cadastrar' + (parent ? '?parent=' + parent.id : '');
   const [analytical, setAnalytical] = useState(Boolean(entry?.analytical ?? true));

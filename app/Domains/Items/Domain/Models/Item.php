@@ -31,6 +31,9 @@ class Item extends Model implements Auditable
 {
     use AuditsChanges;
 
+    /** Classificações de resultado aceitas em cada lado do item. */
+    public const CLASSIFICATIONS = ['revenue' => ['revenue'], 'expense' => ['expense', 'cost']];
+
     protected function casts(): array
     {
         return [
@@ -92,11 +95,12 @@ class Item extends Model implements Auditable
             $field = $kind.'_plan_id';
             $reference = $id === null ? null : $references->get($id);
             if ($id !== null && ($reference?->kind !== FinancialReferenceKind::Plan->value
-                || $reference->nature !== AccountNature::Result->value || $reference->result_classification !== $kind
+                || $reference->nature !== AccountNature::Result->value
+                || ! in_array($reference->result_classification, self::CLASSIFICATIONS[$kind], true)
                 || (! $reference->active && (int) $this->getAttribute($field) !== $id))) {
                 $errors[$field] = $kind === 'revenue'
                     ? 'Selecione uma conta analítica ativa classificada como Receita.'
-                    : 'Selecione uma conta analítica ativa classificada como Despesa.';
+                    : 'Selecione uma conta analítica ativa classificada como Despesa ou Custo.';
             }
         }
 
@@ -109,7 +113,7 @@ class Item extends Model implements Auditable
                 $reference = $references->get($id);
                 if ($reference?->kind !== FinancialReferenceKind::Center->value
                     || (! $reference->active && (int) $previous->get($id) !== $points)) {
-                    $errors[$kind.'_allocation'] = 'Selecione centros de custo analíticos e ativos.';
+                    $errors[$kind.'_allocation'] = 'Selecione centros de custos analíticos e ativos.';
                 }
             }
         }

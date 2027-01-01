@@ -156,7 +156,7 @@ export default function Organization({ account, companies, focusedCompany, estab
           options={[{ value: '', label: 'Todas as situações' }, { value: 'active', label: 'Ativos' }, { value: 'inactive', label: 'Inativos' }]} />
       </>}
       columns={[
-        { id: 'name', label: 'Nome', width: 320, compact: true, render: (row) => {
+        { id: 'name', label: 'Nome', width: 260, compact: true, render: (row) => {
           if (row.kind === 'account') return <div data-tour="organization-account">
             <strong>{row.name}</strong>
             <span className="organization-table__kind">Conta contratante</span>
@@ -183,10 +183,10 @@ export default function Organization({ account, companies, focusedCompany, estab
             <span className="organization-table__kind">Empresa</span>
           </div>;
         } },
-        { id: 'type', label: 'Tipo', width: 160, render: (row) => <Label variant="inverse">
+        { id: 'type', label: 'Tipo', width: 230, render: (row) => <Label variant="inverse">
           {row.kind === 'account' ? 'Conta contratante' : row.kind === 'company' ? 'Empresa' : 'Estabelecimento'}
         </Label> },
-        { id: 'status', label: 'Situação', width: 110, render: (row) => row.kind === 'account'
+        { id: 'status', label: 'Situação', width: 150, render: (row) => row.kind === 'account'
           ? null : <StatusLabel active={row.data.active} masculine={row.kind === 'establishment'} /> },
         { id: 'actions', label: 'Ações', width: 128, compactWidth: 120, locked: true, render: (row) => row.kind === 'account'
           ? <div className="business-list__actions">

@@ -1,0 +1,11 @@
+.fact-list { margin: 0; font-size: 13px; }
+.fact-list > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 5px 0; }
+.fact-list > div + div { border-top: 1px solid var(--bold-color-border); }
+.fact-list dt { font-weight: 600; }
+.fact-list dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .fact-list > div { grid-template-columns: 105px minmax(0, 1fr); }
+}
+.fact-list a { color: var(--bold-color-primary); text-decoration: underline; }
+.fact-list + .form-table { margin-top: 16px; }

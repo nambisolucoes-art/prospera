@@ -210,6 +210,8 @@ final readonly class FinancialRegistryController
             FinancialReferenceKind::from($registry),
         );
 
+        ApiPage::toast($this->name($registry).' cadastrado.');
+
         return response()->json([
             'reference' => $reference->only(['id', 'name', 'kind', 'code', 'result_classification', 'active']),
         ]);
@@ -229,6 +231,8 @@ final readonly class FinancialRegistryController
             $id,
         );
 
+        ApiPage::toast($this->name($registry).' salvo.');
+
         return response()->json([]);
     }
 
@@ -240,6 +244,13 @@ final readonly class FinancialRegistryController
     ): JsonResponse {
         $delete->execute(AccessNode::tenant($context->accountId()), FinancialReferenceKind::from($registry), $id);
 
+        ApiPage::toast($this->name($registry).' excluído.');
+
         return response()->json([]);
+    }
+
+    private function name(string $registry): string
+    {
+        return FinancialReferenceKind::from($registry) === FinancialReferenceKind::Plan ? 'Plano de contas' : 'Centro de custos';
     }
 }

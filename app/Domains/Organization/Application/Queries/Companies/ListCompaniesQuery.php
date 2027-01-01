@@ -22,6 +22,7 @@ final readonly class ListCompaniesQuery
         'tax_root',
         'individual_document',
         'active',
+        'is_primary',
     ];
 
     /** @return LengthAwarePaginator<int, Company> */

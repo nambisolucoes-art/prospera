@@ -358,6 +358,11 @@ class SupplierDirectoryTest extends TestCase
     {
         $owner = $this->owner();
         $contacts = require database_path('migrations/2027_01_01_000001_replace_contact_fields_with_contact_lists.php');
+        // Remova a referência da etapa posterior à migração histórica exercitada neste teste.
+        (require database_path('migrations/2027_01_02_000011_create_corporate_cards.php'))->down();
+        (require database_path('migrations/2027_01_02_000010_create_card_clearings.php'))->down();
+        (require database_path('migrations/2027_01_02_000008_create_card_terminals_and_receivables.php'))->down();
+        (require database_path('migrations/2027_01_02_000005_create_financial_entries.php'))->down();
         $contacts->down();
         $commercial = require database_path('migrations/2026_11_21_000001_add_company_to_commercial_relations.php');
         $migration = require database_path('migrations/2026_11_18_000008_move_shared_supplier_fields_to_people.php');
@@ -395,6 +400,11 @@ class SupplierDirectoryTest extends TestCase
         $this->assertTrue($supplier->active);
         $this->assertSame($this->companies[$this->accountId($owner)]->id, $supplier->company_id);
         $this->assertSame($count, AuditRecord::count());
+        (require database_path('migrations/2026_11_21_000002_add_commercial_tags.php'))->up();
+        (require database_path('migrations/2027_01_02_000005_create_financial_entries.php'))->up();
+        (require database_path('migrations/2027_01_02_000008_create_card_terminals_and_receivables.php'))->up();
+        (require database_path('migrations/2027_01_02_000010_create_card_clearings.php'))->up();
+        (require database_path('migrations/2027_01_02_000011_create_corporate_cards.php'))->up();
         $this->artisan('audit:check')->assertSuccessful();
     }
 

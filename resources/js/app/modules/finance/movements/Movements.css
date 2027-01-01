@@ -1,0 +1,7 @@
+/* Em tela estreita, corrigir e estornar ficam no detalhe, e o valor cabe inteiro. */
+@media (max-width: 560px) {
+  .movement-actions > .button ~ .button { display: none; }
+}
+
+.movement-amount--reversed { text-decoration: line-through; }
+.movement-hint { margin-top: -8px; margin-bottom: 12px; }

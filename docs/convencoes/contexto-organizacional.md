@@ -44,8 +44,10 @@ No código, o tenant se chama `account` (`account_id`, `AccountContext`). A pala
 | Estabelecimento principal | Unidade padrão da empresa, criada com ela e sempre ativa | Necessariamente a matriz |
 | Estabelecimento operacional | Qualquer estabelecimento ativo onde acontecem operações de unidade (vendas, caixa, estoque, OS) | Depósito nem ponto de venda, que serão entidades do módulo |
 | Cadastro compartilhado | Dado do tenant usado por todas as empresas: Pessoas e Itens (dados centrais), e Etiquetas convencionais | Dado comercial de uma empresa |
-| Recurso de empresa | Dado cuja responsável é uma empresa: relações comerciais, catálogo, financeiro, centros de custo | Dado de uma unidade |
+| Recurso de empresa | Dado cuja responsável é uma empresa: relações comerciais | Dado de uma unidade |
 | Recurso de estabelecimento | Dado operacional de uma unidade: saldos, preços locais, vendas, caixas, OS, depósitos | Dado da empresa inteira |
+
+**Financeiro, exceção declarada.** Itens, plano de contas, centros de custos, formas e parâmetros são da conta. Contas financeiras, lançamentos e operações são da **empresa principal** da conta (`companies.is_primary`), preenchida pelo servidor. As rotas ficam em `/contas/{conta}/financeiro`, sem empresa nem estabelecimento, e as permissões têm alvo `tenant`. Se a principal não puder ser determinada, o financeiro mostra a pendência e não grava: o sistema nunca escolhe a empresa em silêncio. Detalhes no [plano 005](../plano-de-acoes/005-quitacoes-contas-e-cartoes.md), seção 2.2.
 
 Uma empresa com CNPJ tem raiz própria. Estabelecimentos com CNPJ têm a mesma raiz da empresa. Comparações de pessoa jurídica usam sempre `TaxDocument`, nunca o texto formatado.
 
@@ -80,7 +82,7 @@ Não use restrições adiáveis (`DEFERRABLE`): a suíte roda em SQLite em memó
 | --- | --- | --- | --- |
 | Plataforma | nenhuma de tenant | catálogo de permissões, planos | plataforma |
 | Tenant | `account_id` | cargos, empresas, estabelecimentos (cadastro), pessoas, etiquetas, vínculos, dados da conta | `tenant` |
-| Empresa | `account_id`, `company_id` | clientes, fornecedores, adesões de itens, contas financeiras, centros de custo | `company:{id}` |
+| Empresa | `account_id`, `company_id` | clientes, fornecedores, adesões de itens, contas financeiras, centros de custos | `company:{id}` |
 | Estabelecimento | `account_id`, `company_id`, `establishment_id` | saldos, preços locais, vendas, caixas, OS, depósitos | `establishment:{id}` |
 | Habilitação | pivô com `establishment_id` | produto habilitado numa unidade | empresa dona do catálogo |
 

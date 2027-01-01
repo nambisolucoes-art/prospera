@@ -21,7 +21,7 @@ export default function MainForm({
     <Form
       data-tour="business-form"
       {...props}
-      options={afterSave ? { ...options, afterSave } : options}
+      options={afterSave ? { ...options, afterSave: options?.afterSave ?? afterSave } : options}
       noValidate
       className={className ? `business-form ${className}` : 'business-form'}
     />

@@ -44,6 +44,8 @@ final readonly class ItemUnitController
             AccessNode::tenant($context->accountId()),
         );
 
+        ApiPage::toast('Unidade de medida cadastrada.');
+
         return response()->json(['unit' => ['value' => $unit->code, 'label' => $unit->name]]);
     }
 
@@ -59,12 +61,16 @@ final readonly class ItemUnitController
             $id,
         );
 
+        ApiPage::toast('Unidade de medida salva.');
+
         return response()->json([]);
     }
 
     public function delete(OrganizationContext $context, DeleteItemUnitAction $delete, int $id): JsonResponse
     {
         $delete->execute(AccessNode::tenant($context->accountId()), $id);
+
+        ApiPage::toast('Unidade de medida excluída.');
 
         return response()->json([]);
     }

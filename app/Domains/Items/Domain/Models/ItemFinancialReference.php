@@ -6,6 +6,7 @@ namespace App\Domains\Items\Domain\Models;
 
 use App\Domains\Audit\Domain\Concerns\AuditsChanges;
 use App\Domains\Audit\Domain\Contracts\Auditable;
+use App\Domains\Items\Domain\Contracts\ClassificationUsage;
 use App\Domains\Items\Domain\DTOs\CreateItemFinancialReferenceDTO;
 use App\Domains\Items\Domain\DTOs\UpdateItemFinancialReferenceDTO;
 use App\Domains\Items\Domain\Enums\AccountNature;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * @property int $level
  * @property ?AccountNature $nature
  * @property ?ResultClassification $result_classification
+ * @property ?string $purpose
  */
 #[Fillable([
     'account_id', 'kind', 'name', 'parent_id', 'analytical', 'code', 'level',
@@ -58,7 +60,7 @@ class ItemFinancialReference extends Model implements Auditable
             'parent_id' => 'Registro superior', 'analytical' => 'Analítico',
             'code' => 'Código', 'level' => 'Nível', 'nature' => 'Natureza',
             'result_classification' => 'Classificação de resultado', 'active' => 'Situação',
-            'transitory' => 'Transitória', 'pass_through' => 'Repasse', 'protected_root' => 'Raiz do modelo padrão',
+            'transitory' => 'Transitória', 'pass_through' => 'Repasse', 'protected_root' => 'Raiz do modelo padrão', 'purpose' => 'Finalidade técnica',
         ];
     }
 
@@ -106,13 +108,16 @@ class ItemFinancialReference extends Model implements Auditable
             if ($this->nature !== null && ($this->nature !== $nature
                 || $this->result_classification !== ($parent->result_classification ?? $data->resultClassification))) {
                 throw InvalidFinancialReference::withMessages([
-                    ($this->nature !== $nature ? 'nature' : 'result_classification') => 'Remova os vínculos com itens antes de alterar a natureza ou a classificação.',
+                    ($this->nature !== $nature ? 'nature' : 'result_classification') => 'Esta conta está em uso em itens ou no financeiro. A natureza e a classificação não podem mudar.',
                 ]);
             }
         }
 
         $this->place($parent, $code);
         $this->apply($data, $parent);
+        if ($this->isDirty('active') && ! $this->active) {
+            $this->ensureCanDeactivate();
+        }
     }
 
     private static function ensureRootAllowed(?self $parent, bool $standardPlan): void
@@ -134,6 +139,12 @@ class ItemFinancialReference extends Model implements Auditable
                 throw InvalidFinancialReference::withMessages([$field => 'A estrutura da raiz do modelo é protegida.']);
             }
         }
+    }
+
+    /** Finalidade técnica gravada pelo modelo. O código da conta nunca decide comportamento. */
+    public function assignPurpose(string $purpose): void
+    {
+        $this->purpose = $purpose;
     }
 
     public function protectTemplateRoot(): void
@@ -277,6 +288,29 @@ class ItemFinancialReference extends Model implements Auditable
 
         return DB::table('items')->where($scope)->where(fn ($query) => $query
             ->where('revenue_plan_id', $this->id)->orWhere('expense_plan_id', $this->id))->exists()
-            || DB::table('item_allocations')->where($scope)->where('center_id', $this->id)->exists();
+            || DB::table('item_allocations')->where($scope)->where('center_id', $this->id)->exists()
+            || $this->isUsedByOtherModules();
+    }
+
+    private function isUsedByOtherModules(): bool
+    {
+        foreach (app()->tagged('classification.usage') as $usage) {
+            if ($usage instanceof ClassificationUsage && $usage->usesReference($this->account_id, $this->id)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function ensureCanDeactivate(): void
+    {
+        foreach (app()->tagged('classification.usage') as $usage) {
+            $reason = $usage instanceof ClassificationUsage
+                ? $usage->deactivationBlock($this->account_id, $this->id) : null;
+            if ($reason !== null) {
+                throw InvalidFinancialReference::withMessages(['active' => $reason]);
+            }
+        }
     }
 }

@@ -14,6 +14,8 @@ import RemoteRecordForm from '@/app/shared/RemoteRecordForm';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import CompanyPreview from './CompanyPreview';
+import PromoteCompanyDialog from './PromoteCompanyDialog';
+import TableLabel from '@/components/TableLabel/TableLabel';
 import type { CompanyRow } from '@/app/modules/organization/Organization.types';
 export default function Companies({
   companies,
@@ -28,6 +30,7 @@ export default function Companies({
   const can = (action: string) =>
     auth.permissions.includes(`account.companies.${action}`);
   const [preview, setPreview] = useState<CompanyRow>();
+  const [promoting, setPromoting] = useState<CompanyRow>();
   const trigger = useRef<HTMLElement | null>(null);
   const { query, setQuery, submit, apply } = useMainTableFilters('@/empresas', filters.search);
   return (
@@ -60,8 +63,8 @@ export default function Companies({
             {
               id: 'actions',
               label: 'Ações',
-              width: 92,
-              compactWidth: 78,
+              width: 130,
+              compactWidth: 116,
               locked: true,
               render: (company) => (
                 <div className="business-list__actions">
@@ -89,6 +92,17 @@ export default function Companies({
                       aria-label={`Editar empresa ${company.name}`}
                     />
                   )}
+                  {writable && can('promote') && company.active && !company.is_primary && (
+                    <Button
+                      iconOnly
+                      tone="primary"
+                      leftIconClass="fa fa-star-o"
+                      title="Definir como empresa principal"
+                      aria-label={`Definir ${company.name} como empresa principal`}
+                      aria-haspopup="dialog"
+                      onClick={() => setPromoting(company)}
+                    />
+                  )}
                 </div>
               ),
             },
@@ -102,6 +116,7 @@ export default function Companies({
             {
               id: 'trade_name',
               label: 'Nome fantasia',
+              hideBelow: 800,
               width: 200,
               render: (company) => company.trade_name || 'Não informado',
             },
@@ -114,19 +129,24 @@ export default function Companies({
             {
               id: 'establishments',
               label: 'Estabelecimentos',
+              hideBelow: 800,
               width: 140,
               render: (company) => company.establishments_count ?? 0,
             },
             {
               id: 'active',
               label: 'Situação',
-              width: 110,
+              width: 230,
               compact: true,
-              render: (company) => <StatusLabel active={company.active} />,
+              render: (company) => <>
+                <StatusLabel active={company.active} />
+                {company.is_primary && <> <TableLabel tone="primary">Principal</TableLabel></>}
+              </>,
             },
           ]}
         />
       </div>
+      {promoting && <PromoteCompanyDialog company={promoting} onClose={() => setPromoting(undefined)} />}
       {preview && (
         <CompanyPreview
           company={preview}

@@ -52,10 +52,9 @@ export default function SelectChecklist({
       ref={container}
       className="selectControl selectControl--checklist"
       onBlur={(event) => {
-        if (
-          event.relatedTarget &&
-          !event.currentTarget.contains(event.relatedTarget)
-        )
+        // Clique no rótulo leva o foco a um painel que envolve a lista: não é saída. O clique fora já fecha sozinho.
+        const next = event.relatedTarget;
+        if (next && !event.currentTarget.contains(next) && !next.contains(event.currentTarget))
           setOpen(false);
       }}
       onKeyDown={(event) => {

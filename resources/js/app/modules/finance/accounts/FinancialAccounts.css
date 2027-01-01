@@ -1,0 +1,65 @@
+.financial-accounts__filters { align-items: center; }
+.financial-accounts__filters > .checkbox { flex: 1 1 auto; margin: 0; }
+
+.financial-accounts__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0 0 20px;
+  border: 1px solid var(--bold-color-border);
+  background: var(--bold-color-surface);
+}
+
+.financial-accounts__totals > div { padding: 10px 14px; border-inline-end: 1px solid var(--bold-color-border); }
+.financial-accounts__totals > div:last-child { border-inline-end: 0; }
+.financial-accounts__totals dt { font-size: 12px; font-weight: 400; }
+.financial-accounts__totals dd { margin: 0; color: var(--bold-color-heading); font-size: 16px; font-weight: 600; }
+
+.financial-accounts__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+
+.financial-account.card-box { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; margin: 0; padding: 14px 16px; }
+.financial-account--inactive { opacity: .65; }
+.financial-account__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.financial-account__header > div { min-width: 0; }
+.financial-account__header h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.financial-account__header p { margin: 0; font-size: 12px; }
+.financial-account__details {
+  overflow: hidden;
+  min-height: 18px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.financial-account__balance { margin: 12px 0; }
+.financial-account__balance dt { font-size: 12px; font-weight: 400; }
+.financial-account__balance dd { margin: 0; color: var(--bold-color-heading); font-size: 20px; font-weight: 600; }
+.financial-account__period { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding-top: 8px; border-top: 1px dashed var(--bold-color-border); }
+.financial-account__period dt { font-size: 11px; font-weight: 400; }
+.financial-account__period dd { margin: 0; font-size: 12px; font-weight: 600; }
+.financial-account__actions { flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.financial-account__icons { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: 4px; }
+
+@media (max-width: 560px) {
+  .financial-account__actions > .button { flex: 1 1 0; }
+  .financial-account__actions .button { min-height: 40px; white-space: normal; }
+  .financial-account__icons { gap: 12px; }
+  .financial-account__icons > .button { min-width: 40px; }
+  .financial-accounts__totals { display: flex; flex-wrap: wrap; }
+  .financial-accounts__totals > div { flex: 1 1 40%; }
+  .financial-accounts__totals > [data-empty="true"] { display: none; }
+}
+.financial-account__digit { width: 64px; }

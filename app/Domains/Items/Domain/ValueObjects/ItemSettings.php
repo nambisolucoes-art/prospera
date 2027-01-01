@@ -6,7 +6,6 @@ namespace App\Domains\Items\Domain\ValueObjects;
 
 use App\Domains\Accounting\Domain\ValueObjects\AccountingRequirements;
 use App\Domains\Items\Domain\Exceptions\ItemAccountingRequirementsNotMet;
-use Illuminate\Validation\ValidationException;
 
 final readonly class ItemSettings
 {
@@ -84,7 +83,7 @@ final readonly class ItemSettings
                 $errors[$kind.'_plan_id'] = 'Selecione o plano de contas de '.$label.'.';
             }
             if ($requirements->costCenterRequired && $rates === []) {
-                $errors[$kind.'_allocation'] = 'Informe o rateio por centro de custo de '.$label.'.';
+                $errors[$kind.'_allocation'] = 'Informe o rateio por centro de custos de '.$label.'.';
             }
         }
 
@@ -94,41 +93,12 @@ final readonly class ItemSettings
     /** @return array<int,int> */
     public function revenueAllocation(): array
     {
-        return $this->revenue ? self::allocation($this->revenueRates, 'revenue_allocation') : [];
+        return $this->revenue ? CostCenterAllocation::fromPercentages($this->revenueRates, 'revenue_allocation')->points : [];
     }
 
     /** @return array<int,int> */
     public function expenseAllocation(): array
     {
-        return $this->expense ? self::allocation($this->expenseRates, 'expense_allocation') : [];
-    }
-
-    /**
-     * @param  list<array{center_id: int|string, percent: int|string|float}>  $rows
-     * @return array<int,int>
-     */
-    private static function allocation(array $rows, string $field): array
-    {
-        $result = [];
-
-        foreach ($rows as $row) {
-            $id = (int) $row['center_id'];
-            $parts = explode('.', (string) $row['percent'], 2);
-            $points = (int) $parts[0] * 100 + (int) str_pad($parts[1] ?? '', 2, '0');
-
-            if (isset($result[$id])) {
-                throw ValidationException::withMessages([$field => 'Cada centro de custo só pode aparecer uma vez.']);
-            }
-
-            $result[$id] = $points;
-        }
-
-        if ($result !== [] && array_sum($result) !== 10000) {
-            throw ValidationException::withMessages([$field => 'O rateio deve totalizar 100%.']);
-        }
-
-        ksort($result);
-
-        return $result;
+        return $this->expense ? CostCenterAllocation::fromPercentages($this->expenseRates, 'expense_allocation')->points : [];
     }
 }

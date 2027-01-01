@@ -52,3 +52,8 @@
     background: rgba(6, 31, 63, .35);
   }
 }
+
+/* Atalho do teclado: aparece só com o foco. */
+.app-page__skip { position: fixed; z-index: 1100; top: 8px; left: 8px; padding: 8px 14px; border: 0; background: var(--bold-color-primary); color: #fff; }
+.app-page__skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+.app-content-placeholder:focus { outline: 0; }

@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Finance\Application\Data\Entries;
+
+use Illuminate\Support\Facades\Validator;
+
+final readonly class UpdateEntryData
+{
+    private function __construct(
+        public EntryInput $entry,
+        public int $version,
+    ) {}
+
+    /** @param array<string,mixed> $input */
+    public static function fromInput(array $input): self
+    {
+        $values = Validator::make($input, [
+            ...EntryInput::rules(),
+            'version' => ['required', 'integer', 'min:1'],
+        ], [
+            ...EntryInput::messages(),
+        ])->validate();
+
+        return new self(
+            EntryInput::from($values),
+            (int) $values['version'],
+        );
+    }
+}

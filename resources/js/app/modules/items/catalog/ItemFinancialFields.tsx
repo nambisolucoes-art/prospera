@@ -1,5 +1,5 @@
-import { useId, useRef, useState } from 'react';
-import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
+import { useRef, useState } from 'react';
+import ToggleSection from '@/components/ToggleSection/ToggleSection';
 import { Select } from '@/components/MainForm/FormFields';
 import ItemAllocationTable from './ItemAllocationTable';
 import ItemFinancialReferenceDialog from '@/app/modules/items/classifications/ItemFinancialReferenceDialog';
@@ -7,6 +7,11 @@ import type { ApiErrors } from '@/utils/apiRequest';
 import type { ContextKind, LinkedReference, Rate, Reference } from './ItemCatalog.types';
 
 const sectionTitles = { revenue: 'Receita', expense: 'Despesa' };
+
+// O lado de despesa também aceita contas de Custo.
+function accepts(kind: ContextKind, classification: Reference['result_classification']) {
+  return classification === kind || (kind === 'expense' && classification === 'cost');
+}
 
 export default function ItemFinancialFields({
   kind,
@@ -37,7 +42,6 @@ export default function ItemFinancialFields({
   readOnly: boolean;
   errors: ApiErrors;
 }) {
-  const id = useId();
   const [enabled, setEnabled] = useState(checked);
   const [plan, setPlan] = useState(String(initialPlan ?? ''));
   const [creatingPlan, setCreatingPlan] = useState(false);
@@ -54,13 +58,14 @@ export default function ItemFinancialFields({
   const planError = errors[kind + '_plan_id'];
   const allocationError = errors[name];
   const centers = references.filter(({ kind }) => kind === 'center');
-  const eligiblePlans = references.filter((reference) => reference.kind === 'plan' && reference.result_classification === kind);
+  const eligiblePlans = references.filter((reference) => reference.kind === 'plan'
+    && accepts(kind, reference.result_classification));
   const options = [{ value: '', label: enabled && planRequired ? 'Selecione' : 'Sem plano padrão' }, ...eligiblePlans
     .map(({ id, name, code }) => ({ value: String(id), label: code + ' ' + name }))];
   const previousPlan = plan && !eligiblePlans.some(({ id }) => String(id) === plan)
     ? linked.find(({ id }) => String(id) === plan) : undefined;
   const needsReplacement = previousPlan && (previousPlan.kind !== 'plan' || !previousPlan.analytical
-    || previousPlan.nature !== 'result' || previousPlan.result_classification !== kind);
+    || previousPlan.nature !== 'result' || !accepts(kind, previousPlan.result_classification));
   const previousLabel = previousPlan ? previousPlan.code + ' ' + previousPlan.name : '';
 
   function openPlan() {
@@ -74,17 +79,13 @@ export default function ItemFinancialFields({
   }
 
   return (
-    <fieldset className="items-financial" data-tour={'items-' + kind}>
-      <legend>
-        <ChoiceControl type="checkbox" tone="primary" id={id} label={usage}
-          checked={enabled} disabled={readOnly} onChange={(active) => {
-            setEnabled(active);
-            if (!active) {
-              setPlan('');
-              setRates([]);
-            }
-          }} />
-      </legend>
+    <ToggleSection label={usage} checked={enabled} disabled={readOnly} tourTarget={'items-' + kind} onChange={(active) => {
+      setEnabled(active);
+      if (!active) {
+        setPlan('');
+        setRates([]);
+      }
+    }}>
       <input type="hidden" name={kind} value={enabled ? '1' : '0'} />
       <fieldset className="items-financial__fields" disabled={disabled}>
         <Select name={kind + '_plan_id'} label="Plano de contas"
@@ -128,6 +129,6 @@ export default function ItemFinancialFields({
           setPlan(String(reference.id));
           closePlan();
         }} />}
-    </fieldset>
+    </ToggleSection>
   );
 }
