@@ -24,6 +24,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use RuntimeException;
 use Tests\Feature\Concerns\BuildsCommercialScenario;
 use Tests\Feature\Concerns\BuildsImages;
@@ -272,6 +273,7 @@ class MediaLibraryTest extends TestCase
      * O teto nominal é 20 MP, mas com `memory_limit` de 128 MB o limite prático é 18 MP. A conta fica em um só lugar
      * (`GdImageInspector::effectiveMegapixels`), vale antes de decodificar e aparece igual na recusa e na tela de envio.
      */
+    #[RunInSeparateProcess]
     public function test_the_practical_megapixel_limit_is_central_applied_before_decoding_and_told_to_the_user(): void
     {
         $previous = ini_get('memory_limit');
