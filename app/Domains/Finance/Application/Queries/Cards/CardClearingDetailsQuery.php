@@ -33,7 +33,6 @@ final readonly class CardClearingDetailsQuery
                 'number' => $row->entry_number, 'installment_id' => DB::table('financial_installments')
                     ->where('entry_id', $row->entry_id)->min('id'),
             ],
-            'opening_operation_id' => $row->opening_operation_id,
             'sale' => $this->sales->bySale(collect([$row->transaction_id]))[$row->transaction_id],
             'clearings' => $this->clearings(DB::table('card_clearing_items as item')
                 ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')->where('item.receivable_id', $id))

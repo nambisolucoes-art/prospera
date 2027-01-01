@@ -13,6 +13,8 @@ final readonly class CardReceivableSourceQuery
     /** Operadora e conta do depósito. Venda feita sem taxa usa a configuração atual da maquineta. */
     public const SUPPLIER = 'COALESCE(sale.supplier_id, terminal.supplier_id)';
 
+    private const UNCLASSIFIED = 'sale.fee_plan_id IS NULL AND sale.fee_item_id IS NULL';
+
     public const COUNTERPARTY = 'COALESCE(person.name, sale.description)';
 
     public function execute(int $companyId): Builder
@@ -38,11 +40,15 @@ final readonly class CardReceivableSourceQuery
         return [
             'receivable.*', 'sale.terminal_id', 'sale.terminal_name', 'sale.receipt', 'sale.installments', 'sale.sold_on',
             'sale.modality', 'sale.financial_account_id as terminal_account_id', 'sale.reversal_operation_id',
-            'sale.payment_id', 'sale.operation_id as opening_operation_id', 'terminal.settlement_account_id',
+            'sale.payment_id', 'terminal.settlement_account_id',
             'settlement_account.name as settlement_account', 'operator_person.name as operator', 'entry.id as entry_id',
             'entry.number as entry_number', 'entry.document_number', 'opening.effective_on as opened_on', DB::raw(self::SUPPLIER.' as supplier_id'),
-            DB::raw('COALESCE(sale.fee_item_id, terminal.fee_item_id) as fee_item_id'),
-            DB::raw('COALESCE(sale.fee_method_id, terminal.fee_method_id) as fee_method_id'),
+            'settlement_account.active as settlement_active',
+            // A classificação da época da venda vale inteira. Só a venda feita sem nenhuma usa a atual da maquineta.
+            DB::raw('CASE WHEN '.self::UNCLASSIFIED.' THEN terminal.fee_plan_id ELSE sale.fee_plan_id END as fee_plan_id'),
+            DB::raw('CASE WHEN '.self::UNCLASSIFIED.' THEN terminal.fee_center_id ELSE sale.fee_center_id END as fee_center_id'),
+            DB::raw('CASE WHEN '.self::UNCLASSIFIED.' THEN terminal.fee_item_id ELSE sale.fee_item_id END as fee_item_id'),
+            DB::raw('CASE WHEN '.self::UNCLASSIFIED.' THEN terminal.fee_method_id ELSE sale.fee_method_id END as fee_method_id'),
             DB::raw(self::COUNTERPARTY.' as counterparty'),
         ];
     }

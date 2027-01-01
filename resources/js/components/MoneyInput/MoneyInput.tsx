@@ -82,7 +82,7 @@ export default function MoneyInput({
 
   return <>
     <InputGroup leadingText={symbol}>
-      <TextInput {...props} ref={input} disabled={disabled} inputMode="decimal" value={text}
+      <TextInput {...props} data-field={name} ref={input} disabled={disabled} inputMode="decimal" value={text}
         onChange={(event) => {
           const field = event.currentTarget;
           const next = splitAmount(field.value, decimal);

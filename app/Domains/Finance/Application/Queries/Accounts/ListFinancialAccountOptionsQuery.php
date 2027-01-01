@@ -19,19 +19,11 @@ final readonly class ListFinancialAccountOptionsQuery
             ->when(! $withSystem, fn ($query) => $query->where('account.system_managed', false))
             ->when(! $withInactive, fn ($query) => $query->where('account.active', true))
             ->orderBy('account.system_managed')->orderBy('account.name')
-            ->select(['account.id', 'account.name', 'account.active', 'account.allows_negative', 'account.opening_on', 'type.nature'])
-            // Percorre o índice por data e para no primeiro movimento que continua valendo.
-            ->selectSub(DB::table('financial_movements as movement')->select('movement.effective_on')
-                ->whereColumn('movement.financial_account_id', 'account.id')->whereNull('movement.reverses_movement_id')
-                ->whereNotExists(fn ($query) => $query->from('financial_movements as reversal')
-                    ->whereColumn('reversal.reverses_movement_id', 'movement.id'))
-                ->orderBy('movement.effective_on')->orderBy('movement.id')->limit(1), 'first_on')
+            ->select(['account.id', 'account.name', 'account.active', 'account.allows_negative', 'type.nature'])
             ->get()
             ->map(fn ($row): array => [
                 'value' => (string) $row->id, 'label' => $row->name.($row->active ? '' : ' (inativa)'),
                 'nature' => $row->nature, 'allows_negative' => (bool) $row->allows_negative,
-                'opened' => $row->opening_on !== null,
-                'first_on' => $row->first_on === null ? null : substr((string) $row->first_on, 0, 10),
             ])->all());
     }
 }

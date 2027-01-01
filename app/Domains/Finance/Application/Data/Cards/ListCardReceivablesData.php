@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Validator;
 
 final readonly class ListCardReceivablesData
 {
-    public const STATUSES = ['', 'overdue', 'pending', 'cleared', 'canceled', 'reversed', 'all'];
+    /** Vazio é Todos. */
+    public const STATUSES = ['', 'open', 'overdue', 'pending', 'cleared', 'canceled', 'reversed'];
 
     private function __construct(
         public string $search,
@@ -20,6 +21,7 @@ final readonly class ListCardReceivablesData
         public ?int $terminalId,
         public ?int $accountId,
         public ?int $saleId,
+        public string $order,
         public int $perPage,
     ) {}
 
@@ -28,13 +30,15 @@ final readonly class ListCardReceivablesData
     {
         $values = Validator::make($input, [
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', 'in:'.implode(',', array_filter(self::STATUSES))],
+            // Endereços antigos usavam "all" para Todos.
+            'status' => ['nullable', 'in:all,'.implode(',', array_filter(self::STATUSES))],
             'date_type' => ['nullable', 'in:due,cleared,sold'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'terminal' => ['nullable', 'integer', 'min:1'],
             'account' => ['nullable', 'integer', 'min:1'],
             'sale' => ['nullable', 'integer', 'min:1'],
+            'order' => ['nullable', 'in:due'],
             'per_page' => ['nullable', 'integer', 'in:10,25,50,100'],
         ])->validate();
         $date = static fn (string $key): ?CarbonImmutable => isset($values[$key]) ? CarbonImmutable::parse($values[$key]) : null;
@@ -42,13 +46,14 @@ final readonly class ListCardReceivablesData
 
         return new self(
             trim((string) ($values['search'] ?? '')),
-            $values['status'] ?? '',
+            ($values['status'] ?? '') === 'all' ? '' : ($values['status'] ?? ''),
             $values['date_type'] ?? 'due',
             $date('from'),
             $date('to'),
             $id('terminal'),
             $id('account'),
             $id('sale'),
+            $values['order'] ?? '',
             (int) ($values['per_page'] ?? 25),
         );
     }
@@ -60,6 +65,7 @@ final readonly class ListCardReceivablesData
             'search' => $this->search, 'status' => $this->status, 'date_type' => $this->dateType,
             'from' => (string) $this->from?->toDateString(), 'to' => (string) $this->to?->toDateString(),
             'terminal' => (string) $this->terminalId, 'account' => (string) $this->accountId, 'sale' => (string) $this->saleId,
+            'order' => $this->order,
         ];
     }
 }

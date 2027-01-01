@@ -8,12 +8,13 @@ use App\Domains\Finance\Application\Data\Movements\ListMovementsData;
 use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-/** Movimentações entre contas. Sem ver saldo, saldo inicial e ajuste não entram: a abertura é o próprio saldo. */
+/** Movimentações entre contas. Sem ver saldo, lançamento para saldo não entra: numa conta nova, ele é o próprio saldo. */
 final readonly class ListMovementsQuery
 {
     /** @return LengthAwarePaginator<array-key,array<string,mixed>> */
@@ -23,57 +24,90 @@ final readonly class ListMovementsQuery
         bool $balanceVisible,
         ?int $operationId = null,
     ): LengthAwarePaginator {
-        $kinds = $balanceVisible ? OperationKind::betweenAccounts() : [OperationKind::Transfer->value];
         // Primeiro só os números das operações da página; os detalhes vêm depois, para elas.
-        $page = DB::table('financial_operations as operation')
+        $page = $this->matching($context, $filters, $balanceVisible)
+            ->when($operationId !== null, fn (Builder $query) => $query->where('operation.id', $operationId))
+            ->paginate($filters->perPage)->withQueryString();
+        $page->setCollection(collect($this->detailed(collect($page->items())->pluck('id')->all(), $balanceVisible)));
+
+        return $page;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function all(FinanceContext $context, ListMovementsData $filters, bool $balanceVisible, int $limit): array
+    {
+        $ids = $this->matching($context, $filters, $balanceVisible)->limit($limit)->pluck('id')->all();
+
+        return $this->detailed($ids, $balanceVisible);
+    }
+
+    /** Operações dos filtros, da mais recente para a mais antiga, só com o número interno. */
+    private function matching(FinanceContext $context, ListMovementsData $filters, bool $balanceVisible): Builder
+    {
+        $kinds = $balanceVisible ? OperationKind::betweenAccounts() : [OperationKind::Transfer->value];
+        $accounts = DB::table('financial_accounts')->where('company_id', $context->companyId)
+            ->when($filters->accountIds !== [], fn ($query) => $query->whereIn('id', $filters->accountIds))
+            ->when(! $filters->withInactive, fn ($query) => $query->where('active', true))->select('id');
+
+        return DB::table('financial_operations as operation')
             ->where('operation.company_id', $context->companyId)
-            ->whereIn('operation.kind', $filters->kind === '' ? $kinds : array_intersect($kinds, [$filters->kind]))
+            ->whereIn('operation.kind', match ($filters->kind) {
+                '' => $kinds,
+                OperationKind::BalanceEntry->value => array_intersect($kinds, OperationKind::balanceEntries()),
+                default => [OperationKind::Transfer->value],
+            })
             ->when($filters->from !== null, fn ($query) => $query
                 ->where('operation.effective_on', '>=', $filters->from?->toDateString()))
             ->when($filters->to !== null, fn ($query) => $query
                 ->where('operation.effective_on', '<=', $filters->to?->toDateString()))
-            ->when($filters->financialAccountId !== null, fn ($query) => $query->where(fn ($match) => $match
+            ->when($filters->accountIds !== [] || ! $filters->withInactive, fn ($query) => $query->where(fn ($match) => $match
                 ->whereExists(fn ($movement) => $movement->from('financial_movements')
                     ->whereColumn('financial_movements.operation_id', 'operation.id')
-                    ->where('financial_movements.financial_account_id', $filters->financialAccountId))
+                    ->whereIn('financial_movements.financial_account_id', $accounts))
                 ->orWhereExists(fn ($account) => $account->from('financial_accounts')
                     ->whereColumn('financial_accounts.opening_operation_id', 'operation.id')
-                    ->where('financial_accounts.id', $filters->financialAccountId))))
+                    ->whereIn('financial_accounts.id', $accounts))))
+            ->when(! $filters->withReversals, fn ($query) => $query->whereNotExists(fn ($reversal) => $reversal
+                ->from('financial_operations as reversal')->whereColumn('reversal.reversal_of_id', 'operation.id')))
             ->when($filters->search !== '', fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('operation.description', $filters->needle())
                 ->orWhereLike('operation.document_number', $filters->needle())
                 ->orWhereLike('operation.reason', $filters->needle())
                 ->when(ctype_digit($filters->search), fn ($number) => $number
                     ->orWhere('operation.number', (int) $filters->search))))
-            ->when($operationId !== null, fn ($query) => $query->where('operation.id', $operationId))
             ->orderByDesc('operation.effective_on')->orderByDesc('operation.id')
-            ->select(['operation.id'])
-            ->paginate($filters->perPage)->withQueryString();
-        $page->setCollection(DB::table('financial_operations as operation')
+            ->select(['operation.id']);
+    }
+
+    /**
+     * @param  array<array-key,mixed>  $ids
+     * @return list<array<string,mixed>>
+     */
+    private function detailed(array $ids, bool $balanceVisible): array
+    {
+        $rows = DB::table('financial_operations as operation')
             ->leftJoin('financial_operations as reversal', 'reversal.reversal_of_id', '=', 'operation.id')
             ->leftJoin('users as reverser', 'reverser.id', '=', 'reversal.user_id')
             ->leftJoin('financial_operations as replaced', 'replaced.id', '=', 'operation.replaces_operation_id')
             ->leftJoin('financial_operations as replacement', 'replacement.replaces_operation_id', '=', 'operation.id')
             ->join('users', 'users.id', '=', 'operation.user_id')
-            ->whereIn('operation.id', collect($page->items())->pluck('id'))
+            ->whereIn('operation.id', $ids)
             ->orderByDesc('operation.effective_on')->orderByDesc('operation.id')
             ->select([
                 'operation.*', 'users.name as user_name', 'replaced.number as replaces_number',
                 'replacement.number as replaced_by', 'reversal.number as reversed_by',
                 'reversal.reason as reversal_reason', 'reversal.created_at as reversed_at',
                 'reverser.name as reversed_by_user',
-            ])->get());
-
-        $ids = collect($page->items())->pluck('id')->all();
+            ])->get();
         $movements = DB::table('financial_movements as movement')
             ->join('financial_accounts as account', 'account.id', '=', 'movement.financial_account_id')
             ->whereIn('movement.operation_id', $ids)->orderBy('movement.position')
             ->get(['movement.operation_id', 'movement.financial_account_id', 'movement.amount', 'account.name'])
             ->groupBy('operation_id');
-        $outdated = $this->outdated(collect($page->items()));
+        $outdated = $this->outdated($rows);
         $empty = DB::table('financial_accounts')->whereIn('opening_operation_id', $ids)->pluck('name', 'opening_operation_id');
 
-        return $page->through(fn (stdClass $row): array => $this->present($row, $movements, $empty, $outdated, $balanceVisible));
+        return array_values($rows->map(fn (stdClass $row): array => $this->present($row, $movements, $empty, $outdated, $balanceVisible))->all());
     }
 
     /**

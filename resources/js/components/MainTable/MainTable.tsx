@@ -1,3 +1,4 @@
+import { isRowDoubleClick } from '@/utils/editRowOnDoubleClick';
 import { RecordListContext } from '@/components/PageTabs/RecordTabsContext';
 import Button from '@/components/Button/Button';
 import { useApiPage as usePage } from '@/hooks/useApiPage';
@@ -72,13 +73,19 @@ function readPreferences(key: string): Preferences {
 }
 
 // Tabela principal de listagens com colunas configuráveis e paginação do servidor.
-export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions, rowActions, moreFilters, overview, totalNote }: {
+export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, onRowOpen, expandRow, toolbarActions, rowActions, mainAction, createButton, moreFilters, overview, totalNote }: {
   label: string; preferenceKey: string; filters?: ReactNode; page: PageSummary;
   rows: Row[]; columns: TableColumn<Row>[]; rowKey: (row: Row) => string | number; empty: string;
+  // Dois cliques na linha, quando ela não tem botão de edição.
+  onRowOpen?: (row: Row) => void;
   expandRow?: (row: Row) => ExpandedRows<Row> | undefined;
   toolbarActions?: ReactNode;
   // Menu das linhas marcadas, à direita de Colunas.
   rowActions?: ReactNode;
+  // Ação principal de telas sem cadastro, no lugar de Cadastrar.
+  mainAction?: ReactNode;
+  // Aparência de Cadastrar quando a tela o chama por outro nome. Continua abrindo a aba Cadastro.
+  createButton?: { label: string; tone: 'primary' | 'success'; iconClass: string };
   // Linhas de outra origem na mesma lista, fora da contagem paginada.
   totalNote?: string;
   // Filtros avançados, numa faixa recolhível acima dos totais. Use `CollapsePanel`.
@@ -271,9 +278,10 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
                 onChange={setColumnVisibility} />
             </div>
             {rowActions && <div className="business-list__columns">{rowActions}</div>}
+            {mainAction}
             {create && <div data-tour="business-create">
-              <Button className="business-list__create" tone="primary" labelIconClass="fa fa-plus" disabled={create.disabled}
-                onClick={(event) => create.open(event.currentTarget)}>Cadastrar</Button>
+              <Button className="business-list__create" tone={createButton?.tone ?? 'primary'} labelIconClass={createButton?.iconClass ?? 'fa fa-plus'}
+                disabled={create.disabled} onClick={(event) => create.open(event.currentTarget)}>{createButton?.label ?? 'Cadastrar'}</Button>
             </div>}
         </>} />
         <div ref={tableViewport} className="business-list__table" data-tour="business-table" role="region" aria-label={label}>
@@ -316,7 +324,8 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
               {rows.length ? rows.map((row) => {
                 const expanded = expandRow?.(row);
                 return <Fragment key={rowKey(row)}>
-                  <tr className={expanded ? 'business-list__expanded-parent' : undefined}>{cells(row)}</tr>
+                  <tr className={expanded ? 'business-list__expanded-parent' : undefined}
+                    onDoubleClick={onRowOpen && ((event) => { if (isRowDoubleClick(event)) onRowOpen(row); })}>{cells(row)}</tr>
                   {expandRow && <MainTableBranch branch={expanded} columnCount={visible.length}
                     rowKey={rowKey} renderCells={cells} />}
                 </Fragment>;

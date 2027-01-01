@@ -53,7 +53,8 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
                 'first_count' => $terminal->first_count, 'next_unit' => $terminal->next_unit,
                 'next_count' => $terminal->next_count,
             ], JSON_THROW_ON_ERROR),
-            'supplier_id' => $terminal->supplier_id, 'fee_item_id' => $terminal->fee_item_id,
+            'supplier_id' => $terminal->supplier_id, 'fee_plan_id' => $terminal->fee_plan_id,
+            'fee_center_id' => $terminal->fee_center_id, 'fee_item_id' => $terminal->fee_item_id,
             'fee_method_id' => $terminal->fee_method_id, 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('card_receivables')->insert(array_map(static fn (array $row, int $index): array => [
@@ -72,7 +73,7 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
         $deposits = self::deposits((int) $sale->id);
         if ($deposits !== []) {
             throw ValidationException::withMessages([
-                '_form' => 'Esta baixa tem repasse do cartão já compensado. Estorne antes '
+                '_form' => 'Esta baixa tem recebível do cartão já compensado. Estorne antes '
                     .(count($deposits) === 1 ? 'o depósito ' : 'os depósitos ').implode(', ', $deposits).', em Cartões a receber.',
             ]);
         }
@@ -86,7 +87,7 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
     }
 
     /** @return list<int> Números dos depósitos ainda valendo que compensaram esta venda */
-    public static function deposits(int $saleId): array
+    private static function deposits(int $saleId): array
     {
         return array_values(DB::table('card_clearing_items as item')
             ->join('card_receivables as receivable', 'receivable.id', '=', 'item.receivable_id')

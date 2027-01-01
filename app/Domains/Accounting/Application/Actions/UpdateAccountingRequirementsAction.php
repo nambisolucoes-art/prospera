@@ -25,7 +25,7 @@ final readonly class UpdateAccountingRequirementsAction
             $account = $this->findAccount->execute($node->accountId, lock: true);
             $dto = new UpdateAccountingRequirementsDTO(
                 $module,
-                AccountingRequirements::from($data->planRequired, $data->costCenterRequired),
+                AccountingRequirements::from($data->planRequired, $module->hasCostCenter() && $data->costCenterRequired),
             );
             $account->reviseAccountingRequirements($dto);
             if ($account->isDirty('accounting_requirements')) {

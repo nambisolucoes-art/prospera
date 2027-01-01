@@ -1,13 +1,20 @@
 <!--
 titulo: Extrato
-resumo: Consulte as entradas e saídas de uma conta, dia a dia, com saldo acumulado, e emita em PDF.
+resumo: Consulte as entradas e saídas de uma conta, dia a dia, com saldo acumulado, e exporte em PDF ou CSV.
 categoria: Financeiro
-palavras-chave: extrato, saldo, entrada, saída, estorno, PDF, período
+palavras-chave: extrato, saldo, entrada, saída, estorno, PDF, CSV, imprimir, retrato, paisagem, período
 -->
 <p><span class="dropcap text-primary">A</span>bra <strong>Financeiro</strong> e depois <strong>Extrato</strong>, ou use <strong>Extrato</strong> no cartão da conta. Escolha a conta e o período.</p>
 <h2 id="leitura">Ler o extrato</h2>
-<p>O resumo traz o saldo anterior, as entradas, as saídas e o saldo final. Cada linha mostra o saldo depois dela, e cada dia termina com os próprios totais. Clique no nome da operação para abrir a origem. O pagamento de fatura de cartão abre logo abaixo as faturas que ele pagou.</p>
+<p>A <strong>Visão geral</strong> traz o saldo anterior, os créditos, os débitos e o saldo final. As movimentações vêm agrupadas por dia, com os totais e o saldo do dia, e cada uma mostra o saldo depois dela. Use o botão à esquerda para abrir ou recolher um dia, e o do cabeçalho para todos.</p>
+<p>Clique no nome da operação para abrir a origem. O depósito de cartão e o pagamento de fatura têm um botão à esquerda que mostra os recebíveis ou as faturas incluídos.</p>
 <h2 id="filtros">Estornos e movimentações</h2>
-<p>Os estornos ficam ocultos até você marcar <strong>Exibir estornos</strong>. <mark>O filtro esconde linhas, mas nunca muda o saldo.</mark> Quando há linhas ocultas, um aviso informa quantas.</p>
-<h2 id="pdf">Emitir em PDF</h2>
-<p><strong>PDF</strong> abre o documento em outra guia, com os mesmos filtros da tela. O limite é de 5.000 linhas por emissão.</p>
+<p>Os estornos ficam ocultos até você marcar <strong>Exibir estornos</strong>. <mark>O filtro esconde linhas, mas nunca muda o saldo.</mark> Quando há linhas ocultas, a contagem acima da tabela e a linha de cada dia informam quantas.</p>
+<h2 id="exportar">Exportar e imprimir</h2>
+<p>O botão de PDF abre o menu com dois formatos, que abrem em outra guia, prontos para imprimir:</p>
+<ul>
+<li><strong>Retrato:</strong> uma linha por movimentação, com a data, o valor seguido de C (crédito) ou D (débito) e o saldo.</li>
+<li><strong>Paisagem:</strong> movimentações agrupadas por dia, com créditos e débitos em colunas separadas.</li>
+</ul>
+<p>Os dois começam pelo saldo anterior, mostram o que compõe cada depósito de cartão e pagamento de fatura, se você tem acesso a esses dados, e terminam com o resumo por forma de pagamento ou operação e o saldo final.</p>
+<p>O botão de CSV baixa a planilha. Todos seguem os filtros da tela, até 5.000 linhas.</p>

@@ -16,8 +16,10 @@ export function RecordTabTitle({ children, id, hideFromTour = false }: {
   return <h1 id={id} className="record-tabs__title" data-tour={hideFromTour ? undefined : 'page-title'}>{children}</h1>;
 }
 
-export default function RecordTabs({ label, registration, details, processes = [], onCloseDetails, children }: {
+export default function RecordTabs({ label, registration, details, processes = [], listOnly = false, onCloseDetails, children }: {
   label: string;
+  // Tela sem cadastro próprio: só a aba Listagem.
+  listOnly?: boolean;
   processes?: RecordProcess[];
   registration?: RecordRegistration;
   details?: ReactNode;
@@ -91,7 +93,7 @@ export default function RecordTabs({ label, registration, details, processes = [
 
   const tabs = [
     { key: 'list', text: 'Listagem', ref: listTab },
-    { key: 'record', text: 'Cadastro', ref: recordTab },
+    ...(listOnly ? [] : [{ key: 'record', text: 'Cadastro', ref: recordTab }]),
     ...processes.map(({ label: text }, index) => ({ key: text, text, ref: processTabs[index] })),
   ];
 

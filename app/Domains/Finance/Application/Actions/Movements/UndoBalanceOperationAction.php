@@ -47,9 +47,7 @@ final readonly class UndoBalanceOperationAction
         $operation = FinancialOperation::query()->where('account_id', $node->accountId)->findOrFail($operationId);
         if ($operation->kind === OperationKind::Transfer) {
             Gate::authorize('account.financial-transfers.reverse', $node);
-        } elseif ($operation->kind === OperationKind::OpeningBalance) {
-            Gate::authorize('account.opening-balances.reverse', $node);
-        } elseif ($operation->kind === OperationKind::Adjustment) {
+        } elseif (in_array($operation->kind->value, OperationKind::balanceEntries(), true)) {
             Gate::authorize('account.balance-adjustments.reverse', $node);
             Gate::authorize('account.financial-balances.view', $node);
         } else {

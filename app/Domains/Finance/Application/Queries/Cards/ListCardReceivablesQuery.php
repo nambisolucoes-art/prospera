@@ -35,8 +35,12 @@ final readonly class ListCardReceivablesQuery
             ->selectRaw('SUM(receivable.cleared_amount) as cleared')->first();
 
         /** @var LengthAwarePaginator<array-key,array<string,mixed>> $rows */
-        $rows = $query->orderBy('receivable.due_on')->orderBy('receivable.id')
-            ->paginate($filters->perPage, [...CardReceivableSourceQuery::columns(), 'last.nature', 'last.cleared_on', 'last.account_name'])
+        $rows = $query
+            // Nunca pela situação: compensar, corrigir ou desfazer deixa o recebível onde estava, junto dos da mesma venda.
+            ->when($filters->order === 'due', fn (Builder $query) => $query->orderBy('receivable.due_on'))
+            ->orderByDesc('sale.sold_on')->orderByDesc('sale.id')->orderBy('receivable.sequence')
+            ->paginate($filters->perPage, [...CardReceivableSourceQuery::columns(), DB::raw('(SELECT MIN(installment.id)
+                FROM financial_installments installment WHERE installment.entry_id = entry.id) as installment_id'), 'last.nature', 'last.cleared_on', 'last.account_name', 'last.operation_id as deposit_id'])
             ->withQueryString()->through(fn (\stdClass $row): array => self::present($row, $context->today->toDateString()));
 
         return ['rows' => $rows, 'totals' => [
@@ -72,7 +76,7 @@ final readonly class ListCardReceivablesQuery
         $fee = CardReceivableBalance::fee($row);
 
         return [
-            'id' => $row->id, 'sale_id' => $row->transaction_id, 'due_on' => $due, 'counterparty' => $row->counterparty,
+            'id' => $row->id, 'installment_id' => $row->installment_id ?? null, 'sale_id' => $row->transaction_id, 'due_on' => $due, 'counterparty' => $row->counterparty,
             'terminal' => $row->terminal_name, 'receipt' => $row->receipt, 'sequence' => $row->sequence,
             'installments' => $row->installments, 'sold_on' => substr((string) $row->sold_on, 0, 10),
             'gross' => $gross->decimal(), 'fee' => $fee->decimal(),
@@ -83,7 +87,8 @@ final readonly class ListCardReceivablesQuery
             'nature' => $open && ($row->nature ?? null) !== null ? CardPendingNature::from($row->nature)->label() : null,
             'cleared_on' => ($row->cleared_on ?? null) === null ? null : substr((string) $row->cleared_on, 0, 10),
             'account' => $row->account_name ?? $row->settlement_account,
-            'opening' => $row->opening_operation_id !== null,
+            // Último depósito que vale, para corrigir ou desfazer a partir da listagem.
+            'deposit_id' => $row->deposit_id ?? null,
         ];
     }
 
@@ -92,7 +97,7 @@ final readonly class ListCardReceivablesQuery
         $latest = self::standing()->groupBy('item.receivable_id')->select('item.receivable_id')->selectRaw('MAX(item.id) as item_id');
         $last = DB::table('card_clearing_items as item')->joinSub($latest, 'latest', 'latest.item_id', '=', 'item.id')
             ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
-            ->select(['item.receivable_id', 'item.nature', 'clearing.effective_on as cleared_on', 'clearing.account_name']);
+            ->select(['item.receivable_id', 'item.nature', 'clearing.effective_on as cleared_on', 'clearing.account_name', 'clearing.operation_id']);
         $needle = '%'.addcslashes($filters->search, '%_\\').'%';
         $date = ['due' => 'receivable.due_on', 'cleared' => 'last.cleared_on', 'sold' => 'sale.sold_on'][$filters->dateType];
         $open = self::OPEN.' > 0';
@@ -119,9 +124,9 @@ final readonly class ListCardReceivablesQuery
             ->when($filters->from !== null, fn (Builder $query) => $query->where($date, '>=', $filters->from?->toDateString()))
             ->when($filters->to !== null, fn (Builder $query) => $query->where($date, '<=', $filters->to?->toDateString()))
             ->when($filters->status === 'reversed', fn (Builder $query) => $query->whereNotNull('sale.reversal_operation_id'))
-            ->when(! in_array($filters->status, ['reversed', 'all'], true), fn (Builder $query) => $query
+            ->when(! in_array($filters->status, ['reversed', ''], true), fn (Builder $query) => $query
                 ->whereNull('sale.reversal_operation_id'))
-            ->when(in_array($filters->status, ['', 'overdue', 'pending'], true), fn (Builder $query) => $query->whereRaw($open))
+            ->when(in_array($filters->status, ['open', 'overdue', 'pending'], true), fn (Builder $query) => $query->whereRaw($open))
             ->when($filters->status === 'overdue', fn (Builder $query) => $query
                 ->where('receivable.due_on', '<', $context->today->toDateString()))
             ->when($filters->status === 'pending', fn (Builder $query) => $query->whereNotNull('last.nature'))

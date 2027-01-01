@@ -67,8 +67,8 @@ final readonly class FinancialAccountController
                 'delete' => Gate::allows('account.financial-accounts.delete', $node),
                 'statement' => Gate::allows('account.financial-statements.view', $node),
                 'transfer' => Gate::allows('account.financial-transfers.create', $node),
-                'opening' => Gate::allows('account.opening-balances.create', $node),
-                'adjust' => Gate::allows('account.balance-adjustments.create', $node),
+                'entry' => Gate::allows('account.balance-adjustments.create', $node)
+                    && Gate::allows('account.financial-balances.view', $node),
                 'balance' => Gate::allows('account.financial-balances.view', $node),
             ],
         ]);

@@ -48,7 +48,7 @@ final readonly class PostFinancialOperationAction
                 ->where('kind', OperationKind::OpeningBalance->value)->exists());
         foreach ($accounts as $account) {
             if (! $account->active) {
-                throw ValidationException::withMessages(['_form' => 'A conta '.$account->name.' está inativa.']);
+                throw ValidationException::withMessages(['_form' => 'A conta '.$account->name.' está inativa. Ative em Contas financeiras para continuar.']);
             }
             if (! $openingRelated && $account->opening_on !== null
                 && $draft->effectiveOn->toDateString() <= substr((string) $account->opening_on, 0, 10)) {

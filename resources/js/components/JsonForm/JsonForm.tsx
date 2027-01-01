@@ -22,7 +22,9 @@ export default function JsonForm({ action, method = 'post', children, resetOnSuc
     <form {...attrs} ref={root} action={action} method={method === 'get' ? 'get' : 'post'} onInput={(event) => {
       attrs.onInput?.(event);
       // Corrigido o campo, o aviso dele sai. `pessoa[nome]` chega do servidor como `pessoa.nome`.
-      const name = (event.target as HTMLInputElement).name?.replace(/\[\]$/, '').replace(/\[([^\]]*)\]/g, '.$1');
+      // Campo com o valor num controle oculto, como o de dinheiro, diz o nome em `data-field`.
+      const field = event.target as HTMLInputElement;
+      const name = (field.name || field.dataset.field)?.replace(/\[\]$/, '').replace(/\[([^\]]*)\]/g, '.$1');
       if (name && form.errors[name]) form.clearErrors(name);
     }} onSubmit={(event) => {
       event.preventDefault();

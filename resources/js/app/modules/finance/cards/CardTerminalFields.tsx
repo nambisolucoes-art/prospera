@@ -1,13 +1,13 @@
 import { useId, useState } from 'react';
 import Button from '@/components/Button/Button';
 import CompactButton from '@/components/CompactButton/CompactButton';
+import FormField from '@/components/FormField/FormField';
 import { Field, MoneyField, Select, type Errors } from '@/components/MainForm/FormFields';
 import RemoteSelect from '@/components/SelectControl/RemoteSelect';
 import SelectControl from '@/components/SelectControl/SelectControl';
 import SelectCreateDialog from '@/components/SelectControl/SelectCreateDialog';
 import ToggleSection from '@/components/ToggleSection/ToggleSection';
 import { useApiPage } from '@/hooks/useApiPage';
-import { toCents } from '@/utils/money';
 import type { CatalogRow } from '@/app/modules/finance/catalogs/FinancialCatalog';
 import type { Option } from '@/app/modules/finance/shared/Finance.types';
 import { personColumns } from '@/app/modules/finance/shared/selectColumns';
@@ -18,9 +18,10 @@ export type CardTerminal = CatalogRow & {
   number: string | null; settlement_account: string; settlement_account_id: number; plan_id: number | null; plan: string | null;
   debit_days: number; first_unit: Unit; first_count: number; next_unit: Unit; next_count: number;
   fees_enabled: boolean; fixed_fee: string; debit_rate: string; credit_rate: string; rates: { from: number; to: number; percent: string }[];
-  revision: string; supplier: Option | null; fee_item: Option | null; fee_method_id: number | null; fee_method: string | null;
+  revision: string; supplier: Option | null; fee_plan_id: number | null; fee_plan: string | null; fee_center_id: number | null; fee_center: string | null;
+  pending: number; missing: string[];
 };
-export type TerminalFormOptions = { accounts: Option[]; plans: Option[]; methods: Option[] };
+export type TerminalFormOptions = { accounts: Option[]; plans: Option[]; fee_plans: Option[]; centers: Option[]; plan_required: boolean; center_required: boolean };
 
 const MAX_INSTALLMENTS = 24;
 const comma = (value?: string) => value?.replace('.', ',') ?? '';
@@ -31,31 +32,35 @@ export default function CardTerminalFields({ errors, entry, options }: { errors:
   const { props: { auth } } = useApiPage();
   const [nextUnit, setNextUnit] = useState<string>(entry?.next_unit ?? 'months');
   const [charging, setCharging] = useState(entry?.fees_enabled ?? true);
-  const [debit, setDebit] = useState(comma(entry?.debit_rate));
-  const [credit, setCredit] = useState(comma(entry?.credit_rate));
-  const [fixed, setFixed] = useState(entry?.fixed_fee ?? '0.00');
+  // Sem controle de taxas, os zeros guardados não foram ditos por ninguém. Quem liga o controle informa todas.
+  const charged = entry?.fees_enabled ? entry : undefined;
+  const [debit, setDebit] = useState(comma(charged?.debit_rate));
+  const [credit, setCredit] = useState(comma(charged?.credit_rate));
+  const [fixed, setFixed] = useState(charged?.fixed_fee ?? '');
+  const [revision, setRevision] = useState(entry?.revision);
+  const [account, setAccount] = useState<Option | null>(entry ? { value: String(entry.settlement_account_id), label: entry.settlement_account } : null);
+  const [moving, setMoving] = useState(false);
+  const [destination, setDestination] = useState('');
   const [rates, setRates] = useState(() => entry?.rates.length
     ? entry.rates.map(({ to, percent }) => ({ to: String(to), percent: comma(percent) })) : [{ to: '12', percent: '' }]);
   const [supplier, setSupplier] = useState<Option | null>(entry?.supplier ?? null);
-  const [item, setItem] = useState<Option | null>(entry?.fee_item ?? null);
   const [creating, setCreating] = useState(false);
-  const positive = (value: string) => /[1-9]/.test(value);
-  // Com todas as taxas zeradas não há despesa, e a operadora não é pedida.
-  const costs = charging && (positive(debit) || positive(credit) || rates.some(({ percent }) => positive(percent)) || toCents(fixed) > 0);
   const keep = (list: Option[], value: number | null | undefined, label: string | null | undefined) => value && !list.some((option) => option.value === String(value))
     ? [{ value: String(value), label: label ?? '' }, ...list] : list;
   const change = (index: number, next: Partial<(typeof rates)[number]>) => setRates(rates.map((rate, row) => row === index ? { ...rate, ...next } : rate));
-  const methods = keep(options.methods, entry?.fee_method_id, entry?.fee_method);
 
   return <>
-    {entry && <input type="hidden" name="revision" value={entry.revision} />}
+    {entry && <input type="hidden" name="revision" value={revision} />}
     <Field label="Nome" name="name" required maxLength={50} defaultValue={entry?.name} error={errors.name} placeholder="Ex.: Stone do balcão" />
-    <Field label="Número" name="number" compact maxLength={40} defaultValue={entry?.number ?? ''} error={errors.number} />
-    <Select label="Deposita em" name="settlement_account_id" required searchable error={errors.settlement_account_id}
-      info="Conta de banco em que a operadora deposita as vendas." defaultValue={String(entry?.settlement_account_id ?? (options.accounts.length === 1 ? options.accounts[0].value : ''))}
-      options={[{ value: '', label: 'Selecione' }, ...keep(options.accounts, entry?.settlement_account_id, entry?.settlement_account)]} />
-    <Select label="Plano de contas" name="plan_id" searchable error={errors.plan_id} defaultValue={String(entry?.plan_id ?? '')}
-      info="Classificação do que ainda falta a operadora repassar." options={[{ value: '', label: 'Não definido' }, ...keep(options.plans, entry?.plan_id, entry?.plan)]} />
+    <Field label="Código de identificação" name="number" required compact maxLength={40} defaultValue={entry?.number ?? ''} error={errors.number}
+      info="Número de série da maquineta. Em link de pagamento ou maquineta virtual, o código que a operadora informa." />
+    {entry ? <FormField id={id + 'account'} label="Deposita em" layout="horizontal" passiveLabel error={errors.settlement_account_id}>
+      <p className="card-account">{account?.label} <CompactButton icon="fa-exchange" onClick={() => setMoving(true)}>Alterar conta</CompactButton></p>
+    </FormField> : <Select label="Deposita em" name="settlement_account_id" required searchable error={errors.settlement_account_id}
+      info="Conta de banco em que a operadora deposita as vendas." defaultValue={options.accounts.length === 1 ? options.accounts[0].value : ''}
+      options={[{ value: '', label: 'Selecione' }, ...options.accounts]} />}
+    <Select label="Plano de contas dos recebíveis" name="plan_id" required={options.plan_required} searchable error={errors.plan_id} defaultValue={String(entry?.plan_id ?? '')}
+      info="Classificação do que ainda falta a operadora repassar." options={[{ value: '', label: options.plan_required ? 'Selecione' : 'Não definido' }, ...keep(options.plans, entry?.plan_id, entry?.plan)]} />
     <Field label="Débito cai em (dias)" name="debit_days" required compact inputMode="numeric" maxLength={2} defaultValue={entry?.debit_days ?? 1}
       error={errors.debit_days} />
     <Field label="Crédito, primeiro repasse em" name="first_count" required compact inputMode="numeric" maxLength={3} defaultValue={entry?.first_count ?? 30}
@@ -68,16 +73,17 @@ export default function CardTerminalFields({ errors, entry, options }: { errors:
     <ToggleSection label="Controlar taxas da operadora" checked={charging} onChange={setCharging}>
       <input type="hidden" name="fees_enabled" value={charging ? '1' : '0'} />
       {charging && <>
-        <Field label="Débito (%)" name="debit_rate" compact inputMode="decimal" maxLength={5} value={debit} error={errors.debit_rate}
+        <p className="formField__hint business-form__control-start">Preencha todas. Use 0 na que não é cobrada.</p>
+        <Field label="Débito (%)" name="debit_rate" required compact inputMode="decimal" maxLength={5} value={debit} error={errors.debit_rate}
           onChange={(event) => setDebit(event.target.value)} />
-        <Field label="Crédito à vista (%)" name="credit_rate" compact inputMode="decimal" maxLength={5} value={credit} error={errors.credit_rate}
+        <Field label="Crédito à vista (%)" name="credit_rate" required compact inputMode="decimal" maxLength={5} value={credit} error={errors.credit_rate}
           onChange={(event) => setCredit(event.target.value)} />
         {rates.map((rate, index) => {
           const from = index === 0 ? 2 : Number(rates[index - 1].to) + 1;
           return <div key={index} className="card-rate business-form__control-start">
             <Field label={`Parcelado de ${from || 2}x até`} name={`rates[${index}][to]`} layout="stacked" required inputMode="numeric" maxLength={2}
               value={rate.to} error={errors[`rates.${index}.to`]} onChange={(event) => change(index, { to: event.target.value })} />
-            <Field label="Taxa (%)" name={`rates[${index}][percent]`} layout="stacked" inputMode="decimal" maxLength={5} value={rate.percent}
+            <Field label="Taxa (%)" name={`rates[${index}][percent]`} layout="stacked" required inputMode="decimal" maxLength={5} value={rate.percent}
               error={errors[`rates.${index}.percent`]} onChange={(event) => change(index, { percent: event.target.value })} />
             {index > 0 && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Remover" aria-label={`Remover faixa ${index + 1}`}
               onClick={() => setRates(rates.filter((_, row) => row !== index))} />}
@@ -86,24 +92,30 @@ export default function CardTerminalFields({ errors, entry, options }: { errors:
         {errors.rates && <p role="alert" className="formField__error">{errors.rates}</p>}
         {Number(rates[rates.length - 1].to) < MAX_INSTALLMENTS && <p className="business-form__control-start"><CompactButton icon="fa-plus"
           onClick={() => setRates([...rates, { to: String(MAX_INSTALLMENTS), percent: '' }])}>Adicionar faixa de parcelas</CompactButton></p>}
-        <MoneyField label="Taxa fixa por operação" name="fixed_fee" value={fixed} onValueChange={setFixed} error={errors.fixed_fee}
+        <MoneyField label="Taxa fixa por operação" name="fixed_fee" required allowZero value={fixed} onValueChange={setFixed} error={errors.fixed_fee}
           info="Cobrada uma vez por venda, qualquer que seja o número de parcelas." />
-        {costs && <>
-          <input type="hidden" name="supplier_id" value={supplier?.value ?? ''} />
-          <input type="hidden" name="fee_item_id" value={item?.value ?? ''} />
-          <RemoteSelect label="Operadora" info="Fornecedor que cobra a taxa, por exemplo a Stone." required columns={personColumns} source="@/financeiro/maquinetas/operadoras" value={supplier} error={errors.supplier_id}
-            onChange={setSupplier} menuAction={auth.permissions.includes('account.suppliers.create')
-              ? { label: 'Cadastrar fornecedor', onSelect: () => setCreating(true) } : undefined} />
-          <RemoteSelect label="Item de despesa da taxa" info="Item usado para lançar a taxa, por exemplo Taxa de cartão." required source="@/financeiro/maquinetas/itens" value={item} error={errors.fee_item_id} onChange={setItem} />
-          {!item && <p className="formField__hint business-form__control-start">Se o item ainda não existe, cadastre em Itens com uso em despesas.</p>}
-          <Select label="Forma que quita a taxa" name="fee_method_id" required error={errors.fee_method_id}
-            info="A taxa nasce paga, porque a operadora já desconta do depósito." options={[{ value: '', label: 'Selecione' }, ...methods]}
-            defaultValue={String(entry?.fee_method_id ?? (methods.length === 1 ? methods[0].value : ''))} />
-          {methods.length === 0 && <p className="formField__hint business-form__control-start">Cadastre em Formas de pagamento uma forma
-            com Ao pagar igual a Retida no repasse do cartão.</p>}
-        </>}
+        <input type="hidden" name="supplier_id" value={supplier?.value ?? ''} />
+        <RemoteSelect label="Operadora" info="Fornecedor que cobra a taxa, por exemplo a Stone." required columns={personColumns} source="@/financeiro/maquinetas/operadoras" value={supplier} error={errors.supplier_id}
+          onChange={setSupplier} menuAction={auth.permissions.includes('account.suppliers.create')
+            ? { label: 'Cadastrar fornecedor', onSelect: () => setCreating(true) } : undefined} />
+        <Select label="Plano de contas das taxas" name="fee_plan_id" required searchable error={errors.fee_plan_id} defaultValue={String(entry?.fee_plan_id ?? '')}
+          info="Classificação da despesa. A taxa é lançada já paga, porque a operadora a desconta do depósito."
+          options={[{ value: '', label: 'Selecione' }, ...keep(options.fee_plans, entry?.fee_plan_id, entry?.fee_plan)]} />
+        <Select label="Centro de custos das taxas" name="fee_center_id" required={options.center_required} searchable error={errors.fee_center_id}
+          defaultValue={String(entry?.fee_center_id ?? '')} options={[{ value: '', label: options.center_required ? 'Selecione' : 'Não definido' },
+            ...keep(options.centers, entry?.fee_center_id, entry?.fee_center)]} />
       </>}
     </ToggleSection>
+    {entry && <p className="formField__hint business-form__control-start">Taxas, prazos e classificação valem para as próximas vendas. As já lançadas ficam como estão.</p>}
+    {entry && moving && <SelectCreateDialog<{ revision: string; option: Option }> title="Alterar conta de depósito" action={`@/financeiro/maquinetas/${entry.id}/conta-de-deposito`}
+      onClose={() => setMoving(false)} onSave={(saved) => { setRevision(saved.revision); setAccount(saved.option); setMoving(false); }}>{(failures, corrected) => <>
+        <input type="hidden" name="revision" value={revision} />
+        <p>{entry.pending === 0 ? 'Não há recebíveis pendentes.' : entry.pending === 1 ? '1 recebível pendente passa a cair na nova conta.' : `${entry.pending} recebíveis pendentes passam a cair na nova conta.`}
+          {' '}O que já foi compensado continua em {account?.label}.</p>
+        <Select label="Nova conta" name="settlement_account_id" required searchable value={destination} onChange={(value) => { setDestination(value); corrected('settlement_account_id'); corrected('revision'); }} error={failures.settlement_account_id ?? failures.revision}
+          options={[{ value: '', label: 'Selecione' }, ...options.accounts.filter(({ value }) => value !== account?.value)]} />
+        <Field label="Motivo" name="reason" required maxLength={500} error={failures.reason} />
+      </>}</SelectCreateDialog>}
     {creating && <SelectCreateDialog<{ option: Option }> title="Cadastrar fornecedor" action="@/financeiro/contas-a-pagar/contrapartes"
       onClose={() => setCreating(false)} onSave={({ option }) => { setSupplier(option); setCreating(false); }}>{(failures) => <>
         <Field label="CPF ou CNPJ" name="document" required maxLength={18} error={failures.document ?? failures.person_type} />

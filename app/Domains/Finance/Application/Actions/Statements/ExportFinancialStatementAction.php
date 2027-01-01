@@ -9,7 +9,10 @@ use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Data\Statements\StatementFilterData;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Application\Queries\Statements\FinancialStatementQuery;
+use App\Domains\Finance\Application\Queries\Statements\StatementPartsQuery;
+use App\Domains\Finance\Application\Reports\FinancialStatementCsv;
 use App\Domains\Finance\Application\Reports\FinancialStatementPdf;
+use App\Domains\Finance\Domain\Enums\FinancialStatementLayout;
 use App\Domains\Finance\Domain\Models\FinancialAccount;
 use App\Domains\Organization\Application\Queries\Documents\ReportIdentityQuery;
 use Illuminate\Support\Facades\Gate;
@@ -17,18 +20,23 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class ExportFinancialStatementAction
 {
-    /** Cerca de 95 páginas. Acima disso a emissão é recusada, sem cortar linhas. */
+    /** Centenas de páginas em PDF. Acima disso a emissão é recusada, sem cortar linhas. */
     public const LIMIT = 5000;
 
     public function __construct(
         private FindFinanceContextQuery $findContext,
         private FinancialStatementQuery $statement,
+        private StatementPartsQuery $parts,
         private FinancialStatementPdf $report,
+        private FinancialStatementCsv $csv,
         private ReportIdentityQuery $identity,
     ) {}
 
-    /** @param array<string,mixed> $input */
-    public function execute(AccessNode $node, array $input, string $userName): string
+    /**
+     * @param  array<string,mixed>  $input
+     * @return resource|string
+     */
+    public function execute(AccessNode $node, array $input, string $userName, FinancialStatementLayout $layout)
     {
         Gate::authorize('account.financial-statements.export', $node);
         Gate::authorize('account.financial-balances.view', $node);
@@ -44,18 +52,27 @@ final readonly class ExportFinancialStatementAction
         }
 
         $statement = $this->statement->all($account->id, $filters, self::LIMIT);
-        $pdf = $this->report->render(
+        $nature = $account->type()->firstOrFail()->nature;
+        $content = $layout === FinancialStatementLayout::Csv ? $this->csv->render($statement['rows'], $statement['days'], $nature) : $this->report->render(
+            $layout,
             $this->identity->execute($node->accountId),
             $account->name,
             $filters,
             $summary,
             $statement['rows'],
-            $statement['days'],
+            $this->parts->execute(
+                $account,
+                $nature,
+                $statement['rows'],
+                Gate::allows('account.card-receivables.view', $node),
+                Gate::allows('account.card-bills.view', $node),
+            ),
+            $this->statement->composition($account->id, $filters),
             $userName,
-            $account->type()->firstOrFail()->nature,
+            $nature,
         );
-        AuditLog::record('financial-account', $account->id, $node->accountId, 'exported', 'Extrato de '.$account->name);
+        AuditLog::record('financial-account', $account->id, $node->accountId, 'exported', 'Extrato de '.$account->name.' ('.$layout->value.')');
 
-        return $pdf;
+        return $content;
     }
 }

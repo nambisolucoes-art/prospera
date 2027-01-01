@@ -12,7 +12,7 @@ export type CorporateCard = CatalogRow & {
   last_digits: string; revision: string; brand_id: number | null; brand: string | null; supplier: Option; closing_day: number; due_day: number;
   payment_account_id: number | null; payment_account: string | null; plan_id: number | null; plan: string | null; bill_description: string | null;
 };
-export type CorporateCardOptions = { accounts: Option[]; plans: Option[]; brands: Option[] };
+export type CorporateCardOptions = { accounts: Option[]; plans: Option[]; plan_required: boolean; brands: Option[] };
 
 // Cadastro inativo continua à mostra no cartão que já o usa.
 const keep = (list: Option[], value?: number | null, label?: string | null) => value && !list.some((option) => option.value === String(value))
@@ -45,8 +45,8 @@ export default function CorporateCardFields({ errors, entry, options }: { errors
     <Field label="Vence no dia" name="due_day" required compact inputMode="numeric" maxLength={2} defaultValue={entry?.due_day} error={errors.due_day} />
     <Select label="Conta de pagamento" name="payment_account_id" searchable error={errors.payment_account_id} defaultValue={String(entry?.payment_account_id ?? '')}
       info="Sugerida ao pagar a fatura." options={[{ value: '', label: 'Escolher ao pagar' }, ...keep(options.accounts, entry?.payment_account_id, entry?.payment_account)]} />
-    <Select label="Plano de contas" name="plan_id" searchable error={errors.plan_id} defaultValue={String(entry?.plan_id ?? '')}
-      info="Classificação do que a empresa deve ao cartão." options={[{ value: '', label: 'Não definido' }, ...keep(options.plans, entry?.plan_id, entry?.plan)]} />
+    <Select label="Plano de contas" name="plan_id" required={options.plan_required} searchable error={errors.plan_id} defaultValue={String(entry?.plan_id ?? '')}
+      info="Classificação do que a empresa deve ao cartão." options={[{ value: '', label: options.plan_required ? 'Selecione' : 'Não definido' }, ...keep(options.plans, entry?.plan_id, entry?.plan)]} />
     <Field label="Descrição da fatura" name="bill_description" maxLength={120} defaultValue={entry?.bill_description ?? ''} error={errors.bill_description}
       placeholder="Ex.: Fatura Santander" />
     {entry && <p className="formField__hint business-form__control-start">Mudar os dias vale para as próximas compras. As já lançadas ficam como estão.</p>}

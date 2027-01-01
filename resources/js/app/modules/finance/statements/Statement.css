@@ -1,39 +1,19 @@
-.statement > .business-list__filters { padding-bottom: 10px; }
-.statement > .business-list__filters > .button { flex: 0 0 auto; }
-.statement__options { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 14px; }
+.statement__options { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 4px 20px; }
 .statement__options > .checkbox { margin: 0; }
 
-.statement__summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  margin: 0 0 14px;
-  border: 1px solid var(--bold-color-border);
-}
-
-.statement__summary > div { padding: 8px 12px; }
-.statement__summary dt { font-size: 12px; font-weight: 400; }
-.statement__summary dd { margin: 0; font-size: 15px; font-weight: 600; }
-.statement__notice { margin: 0 0 10px; font-size: 12px; }
-
-.statement__table.table { margin: 0; font-size: 13px; }
-.statement__table :is(th, td) { overflow-wrap: anywhere; }
-.statement__table th:first-child { width: 16%; }
-.statement__table .statement__amount { width: 130px; text-align: end; }
-.statement__table small { display: block; font-size: 12px; }
-.statement__table .statement__running { display: none; }
-.statement__table > tbody > .statement__day > th { width: auto; background: var(--bold-color-surface-alt); font-weight: 600; }
-.statement__table > tbody > .statement__closing > td { border-top: 0; font-size: 12px; text-align: end; }
-
-@media (max-width: 560px) {
-  .statement__table.table { font-size: 12px; }
-  .statement__table :is(thead th, tbody tr:not(.statement__day, .statement__closing) > td):first-child { display: none; }
-  .statement__table .statement__amount { width: 92px; }
-}
-
-@media (max-width: 380px) {
-  .statement__table .statement__running { display: block; font-size: 11px; }
-  .statement__table :is(thead th, tbody tr:not(.statement__day, .statement__closing) > td):last-child { display: none; }
-}
-
-.statement__origin { padding: 0; border: 0; background: none; color: var(--bold-color-primary); font-weight: 600; text-align: start; }
+.statement__origin { overflow: hidden; max-width: 100%; padding: 0; border: 0; background: none; color: #337ab7; font-weight: 600; text-align: start; text-overflow: ellipsis; }
 .statement__origin:hover { text-decoration: underline; }
+.statement__note { display: block; overflow: hidden; font-size: 12px; text-overflow: ellipsis; }
+/* O que compõe um depósito ou pagamento fica recuado: não é outra movimentação. */
+.statement__part { padding-inline-start: 18px; }
+
+.statement__party { display: none; }
+
+/* O dia é o cabeçalho do grupo, e as movimentações ficam em branco. */
+.statement .business-list__table > .table > tbody > tr:not(.business-list__nested-row) > td { background: var(--bold-color-surface-alt); }
+.statement .business-list__table > .table > tbody > .business-list__nested-row > td { background: var(--bold-color-surface); }
+.statement .business-list__table > .table > tbody > .business-list__nested-row:hover > td { background: #f4f8fb; }
+
+@container (max-width: 900px) { .statement__party { display: inline; } }
+/* No celular, o nome e o número quebram a linha: cortados, os depósitos ficariam iguais. */
+@container (max-width: 560px) { .statement__origin, .statement__note { overflow-wrap: anywhere; white-space: normal; } }

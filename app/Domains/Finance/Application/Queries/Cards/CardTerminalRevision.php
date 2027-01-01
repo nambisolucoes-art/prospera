@@ -25,7 +25,7 @@ final readonly class CardTerminalRevision
         return hash('xxh128', (string) json_encode([
             $row->name, $row->number, $row->settlement_account_id, $row->plan_id, $row->debit_days, $row->first_unit,
             $row->first_count, $row->next_unit, $row->next_count, (bool) $row->fees_enabled, $row->fixed_fee,
-            $row->supplier_id, $row->fee_item_id, $row->fee_method_id,
+            $row->supplier_id, $row->fee_plan_id, $row->fee_center_id, $row->fee_item_id, $row->fee_method_id,
             $rates->map(static fn (\stdClass $rate): array => [
                 $rate->modality, $rate->installments_from, $rate->installments_to, $rate->basis_points,
             ])->values()->all(),

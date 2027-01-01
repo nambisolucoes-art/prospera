@@ -41,7 +41,8 @@ export default function ModuleLayout({
   userPage?: boolean;
   breadcrumb?: PageBreadcrumbItem[];
   headerClassName?: string;
-  records?: boolean;
+  // 'list' mostra só a aba Listagem, para telas sem cadastro próprio.
+  records?: boolean | 'list';
   registration?: RecordRegistration;
   recordDetails?: ReactNode;
   recordProcesses?: RecordProcess[];
@@ -94,6 +95,7 @@ export default function ModuleLayout({
         {records ? (
           <RecordTabs
             label={title}
+            listOnly={records === 'list'}
             registration={registration}
             details={recordDetails}
             processes={recordProcesses}

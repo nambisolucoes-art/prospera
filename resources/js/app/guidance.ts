@@ -110,7 +110,7 @@ export function tourFor(
   } else if (path === '/conta/financeiro/cartoes-a-receber') {
     title = 'Cartões a receber';
     help = 'cartoes-a-receber';
-    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo, documento ou lançamento e filtre por situação. Marque os repasses que caíram juntos e use Compensar.', moreFilters: 'Abra a faixa para filtrar por maquineta, conta e período.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' });
+    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo ou documento e filtre por situação. Marque os recebíveis e use Compensar, à direita. Se o banco mostra outro valor, use Conciliar depósito em Ações.', moreFilters: 'Abra a faixa para filtrar por maquineta, conta e período e mudar a ordem.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' });
   } else if (path === '/conta/financeiro/cartoes-a-pagar') {
     title = 'Cartões a pagar';
     help = 'cartoes-a-pagar';
@@ -123,19 +123,24 @@ export function tourFor(
     help = 'contas-financeiras';
     steps = [
       at('financial-accounts-totals', 'Totais separados', 'Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje.'),
-      at('financial-accounts', 'Contas', 'Cada cartão mostra o saldo e o movimento do período. Use os botões para abrir o extrato, transferir ou registrar o saldo inicial.'),
+      at('financial-accounts', 'Contas', 'Cada cartão mostra o saldo e o movimento do período. Use os botões para abrir o extrato ou transferir.'),
       at('financial-account-form', 'Cadastro da conta', 'Informe o nome e o tipo. Banco, agência e número aparecem quando o tipo pede.'),
     ];
   } else if (path === '/conta/financeiro/movimentacoes') {
     title = 'Movimentações entre contas';
     help = 'contas-financeiras';
-    steps = businessListTourSteps({ filters: 'Busque por número, documento ou descrição e filtre por conta, tipo e período.' });
+    steps = [
+      ...businessListTourSteps({ filters: 'Busque por número, documento ou descrição e filtre por contas, tipo e período. Desmarque contas inativas ou estornos para escondê-los.' }),
+      at('movement-form', 'Cadastro da movimentação', 'Escolha o tipo de lançamento. Transferência muda duas contas. Lançamento para saldo credita ou debita uma só.'),
+      at('movements-export', 'Exportar', 'O botão de PDF abre o menu com Padrão, Analítico e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela.'),
+    ];
   } else if (path === '/conta/financeiro/extrato') {
     title = 'Extrato';
     help = 'extrato-financeiro';
     steps = [
-      at('business-filters', 'Conta e período', 'Escolha a conta e as datas. O PDF segue os mesmos filtros.'),
-      at('statement-summary', 'Resumo', 'Saldo anterior, entradas, saídas e saldo final são sempre os reais da conta, mesmo com linhas ocultas.'),
+      at('business-filters', 'Conta e período', 'Escolha a conta e as datas. Os arquivos exportados seguem os mesmos filtros.'),
+      at('business-overview', 'Visão geral', 'Saldo anterior, créditos, débitos e saldo final são sempre os reais da conta, mesmo com linhas ocultas.'),
+      at('statement-export', 'Exportar', 'O botão de PDF abre o menu com Retrato e Paisagem. O de CSV baixa a planilha. Todos seguem os filtros da tela.'),
     ];
   } else if (path === '/conta/financeiro/formas-de-pagamento') {
     title = 'Formas de pagamento';
@@ -144,7 +149,7 @@ export function tourFor(
   } else if (path === '/conta/financeiro/maquinetas') {
     title = 'Maquinetas';
     help = 'cadastros-financeiros';
-    steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo número ou pela operadora.' });
+    steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo código ou pela operadora.' });
   } else if (path === '/conta/financeiro/cartoes-da-empresa') {
     title = 'Cartões da empresa';
     help = 'cadastros-financeiros';

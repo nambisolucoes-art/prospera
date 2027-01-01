@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Actions\CorporateCards;
 
+use App\Domains\Accounting\Domain\Enums\AccountingModule;
 use App\Domains\Finance\Domain\DTOs\CorporateCardDTO;
 use App\Domains\Finance\Domain\DTOs\FinancialAccountDTO;
 use App\Domains\Finance\Domain\DTOs\FinancialAccountTypeDTO;
@@ -13,6 +14,7 @@ use App\Domains\Finance\Domain\Models\FinancialAccount;
 use App\Domains\Finance\Domain\Models\FinancialAccountType;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Domains\Items\Domain\Models\ItemFinancialReference;
+use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,8 +30,9 @@ final readonly class StoreCorporateCardAction
     {
         $plan = $data->planId === null ? null : ItemFinancialReference::query()
             ->where('account_id', $context->accountId)->find($data->planId);
+        $required = Client::query()->findOrFail($context->accountId)->accountingRequirements(AccountingModule::CorporateCards)->planRequired;
         $errors = [
-            ...($data->planId !== null && $plan === null ? ['plan_id' => 'Selecione um plano de contas válido.'] : []),
+            ...($plan === null && ($required || $data->planId !== null) ? ['plan_id' => 'Selecione o plano de contas da dívida com o cartão.'] : []),
             ...$this->references($context, $data, $card),
         ];
         if ($errors !== []) {

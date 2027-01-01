@@ -29,6 +29,8 @@ use Illuminate\Support\Facades\DB;
  * @property bool $fees_enabled
  * @property string $fixed_fee
  * @property ?int $supplier_id
+ * @property ?int $fee_plan_id
+ * @property ?int $fee_center_id
  * @property ?int $fee_item_id
  * @property ?int $fee_method_id
  * @property bool $active
@@ -36,7 +38,7 @@ use Illuminate\Support\Facades\DB;
 #[Fillable([
     'account_id', 'company_id', 'name', 'normalized_name', 'number', 'financial_account_id', 'settlement_account_id',
     'debit_days', 'first_unit', 'first_count', 'next_unit', 'next_count', 'fees_enabled', 'fixed_fee', 'supplier_id',
-    'fee_item_id', 'fee_method_id', 'active',
+    'fee_plan_id', 'fee_center_id', 'fee_item_id', 'fee_method_id', 'active',
 ])]
 class CardTerminal extends Model implements Auditable
 {
@@ -57,11 +59,12 @@ class CardTerminal extends Model implements Auditable
     public static function auditedFields(): array
     {
         return [
-            'account_id' => 'Conta', 'company_id' => 'Empresa', 'name' => 'Nome', 'number' => 'Número',
+            'account_id' => 'Conta', 'company_id' => 'Empresa', 'name' => 'Nome', 'number' => 'Código de identificação',
             'settlement_account_id' => 'Conta de depósito', 'debit_days' => 'Prazo do débito, em dias',
             'first_unit' => 'Unidade do primeiro repasse', 'first_count' => 'Prazo do primeiro repasse',
             'next_unit' => 'Unidade dos demais repasses', 'next_count' => 'Intervalo dos demais repasses',
             'fees_enabled' => 'Controla taxas', 'fixed_fee' => 'Taxa fixa por operação', 'supplier_id' => 'Operadora',
+            'fee_plan_id' => 'Plano de contas da taxa', 'fee_center_id' => 'Centro de custos da taxa',
             'fee_item_id' => 'Item de despesa', 'fee_method_id' => 'Forma que quita a taxa', 'active' => 'Situação',
         ];
     }
@@ -78,7 +81,7 @@ class CardTerminal extends Model implements Auditable
     {
         $terminal = new self([
             'account_id' => $account->account_id, 'company_id' => $account->company_id,
-            'financial_account_id' => $account->id,
+            'financial_account_id' => $account->id, 'settlement_account_id' => $data->settlementAccountId,
         ]);
         $terminal->revise($data);
 
@@ -87,15 +90,14 @@ class CardTerminal extends Model implements Auditable
 
     public function revise(CardTerminalDTO $data): void
     {
-        $fee = $data->hasFee();
         $this->fill([
             'name' => NormalizedName::display($data->name), 'normalized_name' => NormalizedName::key($data->name),
-            'number' => $data->number, 'settlement_account_id' => $data->settlementAccountId,
-            'debit_days' => $data->debitDays, 'first_unit' => $data->firstUnit, 'first_count' => $data->firstCount,
+            'number' => $data->number, 'debit_days' => $data->debitDays, 'first_unit' => $data->firstUnit, 'first_count' => $data->firstCount,
             'next_unit' => $data->nextUnit, 'next_count' => $data->nextCount, 'fees_enabled' => $data->feesEnabled,
             'fixed_fee' => $data->feesEnabled ? $data->fixedFee->decimal() : '0.00',
-            'supplier_id' => $fee ? $data->supplierId : null, 'fee_item_id' => $fee ? $data->feeItemId : null,
-            'fee_method_id' => $fee ? $data->feeMethodId : null,
+            'supplier_id' => $data->supplierId, 'fee_plan_id' => $data->feePlanId, 'fee_center_id' => $data->feeCenterId,
+            // Classificação pelo item, das maquinetas anteriores: a primeira gravação passa a usar o plano de contas.
+            'fee_item_id' => null, 'fee_method_id' => null,
         ]);
     }
 

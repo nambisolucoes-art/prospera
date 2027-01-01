@@ -11,7 +11,7 @@ use App\Domains\Finance\Application\Actions\Settlements\ApportionSettlementActio
 use App\Domains\Finance\Application\Actions\Settlements\StoreSettlementAction;
 use App\Domains\Finance\Application\Data\Cards\CreateCardClearingsData;
 use App\Domains\Finance\Application\Queries\Cards\CardReceivableSourceQuery;
-use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
+use App\Domains\Finance\Application\Queries\Cards\SettlementDestinationQuery;
 use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\Enums\SettlementBehavior;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
@@ -47,7 +47,10 @@ final readonly class PostCardClearingAction
         private StoreSettlementAction $store,
     ) {}
 
-    /** @param Deposit $deposit */
+    /**
+     * @param  Deposit  $deposit
+     * @param  ?int  $accountId  Conta em que o depósito corrigido caiu. Nos demais, vale a da maquineta.
+     */
     public function execute(
         FinanceContext $context,
         array $deposit,
@@ -55,22 +58,22 @@ final readonly class PostCardClearingAction
         int $submissionId,
         bool $acknowledged,
         ?int $replacesId,
+        ?int $accountId = null,
     ): FinancialOperation {
         $rows = $this->source->execute($context->companyId)
             ->whereIn('receivable.id', array_column($deposit['items'], 'receivable_id'))
             ->get(CardReceivableSourceQuery::columns())->keyBy('id');
         abort_if($rows->count() !== count($deposit['items']), 404);
-        $account = $this->account($context, $deposit, $rows, $field);
-        $this->validate($deposit, $rows, $field);
+        $account = $this->account($context, $rows, $field, $accountId);
+        $this->validate($deposit, $rows, $field, checkAccount: $accountId === null);
         $refunds = $this->refunds($context, $deposit, $rows, $field);
 
         $first = $rows->firstOrFail();
         $fee = self::sum($deposit['items'], 'fee');
         $refunded = self::sum($deposit['items'], 'refund');
         $operator = $first->operator ?? $first->terminal_name;
-        $label = 'Repasse '.mb_substr($operator, 0, 120).($rows->count() === 1
-            ? ($first->counterparty === null ? '' : ', '.mb_substr($first->counterparty, 0, 80)).", {$first->sequence}/{$first->installments}"
-            : ', '.$rows->count().' repasses');
+        $label = $rows->count() === 1 ? self::name($first) : $rows->count().' recebíveis, '
+            .mb_substr($rows->pluck('terminal_name')->unique()->count() === 1 ? $first->terminal_name : $operator, 0, 120);
 
         $cleared = [];
         foreach ($deposit['items'] as $item) {
@@ -143,35 +146,35 @@ final readonly class PostCardClearingAction
             'fee' => $fee->isZero() ? null : ['label' => 'Taxa cobrada', 'before' => null, 'after' => $fee->formatted()],
             'refunds' => $refunded->isZero() ? null
                 : ['label' => 'Devoluções descontadas', 'before' => null, 'after' => $refunded->formatted()],
-            'items' => ['label' => 'Repasses', 'before' => null, 'after' => (string) $rows->count()],
+            'items' => ['label' => 'Recebíveis', 'before' => null, 'after' => (string) $rows->count()],
         ]), $context->companyId);
 
         return $operation;
     }
 
     /**
-     * @param  Deposit  $deposit
+     * A conta é a do cadastro da maquineta, e a requisição não a escolhe.
+     *
      * @param  Collection<array-key,\stdClass>  $rows
      */
-    private function account(FinanceContext $context, array $deposit, Collection $rows, string $field): \stdClass
+    private function account(FinanceContext $context, Collection $rows, string $field, ?int $accountId): \stdClass
     {
         if ($rows->map(CardReceivableSourceQuery::operatorKey(...))->unique()->count() > 1) {
             throw ValidationException::withMessages([$field.'.items' => 'Um depósito tem uma operadora só. Separe em outro depósito.']);
         }
-        if ($rows->pluck('settlement_account_id')->unique()->count() > 1) {
+        if ($accountId === null && $rows->pluck('settlement_account_id')->unique()->count() > 1) {
             throw ValidationException::withMessages([
                 $field.'.items' => 'Estas maquinetas depositam em contas diferentes. Separe em outro depósito.',
             ]);
         }
-        $account = DB::table('financial_accounts as account')
-            ->join('financial_account_types as type', 'type.id', '=', 'account.type_id')
-            ->where('account.company_id', $context->companyId)->where('account.active', true)
-            ->where('type.nature', FinancialAccountNature::Institution->value)
-            ->where('account.id', $deposit['financial_account_id'])->first(['account.id', 'account.name']);
+        $id = $accountId ?? (int) $rows->firstOrFail()->settlement_account_id;
 
-        return $account ?? throw ValidationException::withMessages([
-            $field.'.financial_account_id' => 'Selecione uma conta de banco ativa.',
-        ]);
+        return SettlementDestinationQuery::active($context, $id)->first(['account.id', 'account.name'])
+            ?? throw ValidationException::withMessages([
+                $field.'.items' => 'A conta '.DB::table('financial_accounts')->where('id', $id)->value('name').' está inativa. '
+                    .($accountId === null ? 'Troque a conta de depósito da maquineta '.$rows->firstOrFail()->terminal_name.', em Maquinetas.'
+                        : 'Ative a conta para corrigir este depósito.'),
+            ]);
     }
 
     /**
@@ -181,7 +184,7 @@ final readonly class PostCardClearingAction
      * @param  Deposit  $deposit
      * @param  Collection<array-key,\stdClass>  $rows
      */
-    private function validate(array $deposit, Collection $rows, string $field): void
+    private function validate(array $deposit, Collection $rows, string $field, bool $checkAccount): void
     {
         $errors = [];
         $changed = false;
@@ -193,45 +196,46 @@ final readonly class PostCardClearingAction
             }
             $balance = CardReceivableBalance::of($row);
             if ($row->reversal_operation_id !== null || ! $balance->open->isPositive()) {
-                $errors[$prefix.'receivable_id'] = $row->reversal_operation_id !== null
-                    ? 'A venda deste repasse foi estornada.' : 'Este repasse já foi compensado ou cancelado.';
+                $errors[$prefix.'receivable_id'] = self::name($row).($row->reversal_operation_id !== null
+                    ? ': a venda foi estornada.' : ': já foi compensado ou cancelado.');
 
                 continue;
             }
             $changed = $changed || $balance->open->cents !== $item['open']->cents
-                || $balance->fee->cents !== $item['expected_fee']->cents;
+                || $balance->fee->cents !== $item['expected_fee']->cents
+                || ($checkAccount && $item['account'] !== (int) $row->settlement_account_id);
             if ($deposit['effective_on']->toDateString() < substr((string) $row->sold_on, 0, 10)) {
                 $errors[$field.'.effective_on'] = 'O depósito não pode ser anterior à venda.';
             }
             if ($row->opened_on !== null && $deposit['effective_on']->toDateString() < substr((string) $row->opened_on, 0, 10)) {
-                $errors[$field.'.effective_on'] = 'O depósito não pode ser anterior ao início destes repasses no sistema, em '
+                $errors[$field.'.effective_on'] = 'O depósito não pode ser anterior ao início destes recebíveis no sistema, em '
                     .CarbonImmutable::parse($row->opened_on)->format('d/m/Y').'.';
             }
             $gross = $item['open']->minus($item['pending']);
             if (! $gross->isPositive()) {
-                $errors[$prefix.'pending'] = 'Nada deste repasse entrou no depósito. Retire-o ou informe o que entrou.';
+                $errors[$prefix.'pending'] = 'Nada deste recebível entrou no depósito. Retire-o ou informe o que entrou.';
             } elseif ($gross->minus($item['fee'])->minus($item['refund'])->isNegative()) {
-                $errors[$prefix.($item['refund']->isZero() ? 'fee' : 'refund')] = 'Passa do valor do repasse, de '
+                $errors[$prefix.($item['refund']->isZero() ? 'fee' : 'refund')] = 'Passa do valor do recebível, de '
                     .$gross->formatted().'.';
             }
             if ($item['pending']->isPositive() && $item['nature'] === null) {
                 $errors[$prefix.'nature'] = 'Escolha o motivo da diferença.';
             }
             if ($item['fee']->isPositive()
-                && ($row->supplier_id === null || $row->fee_item_id === null || $row->fee_method_id === null)) {
+                && ($row->supplier_id === null || ($row->fee_plan_id === null && $row->fee_item_id === null))) {
                 $errors[$prefix.'fee'] = 'A maquineta '.$row->terminal_name
-                    .' não tem operadora, item e forma da taxa. Complete em Maquinetas.';
+                    .' não tem a operadora e o plano de contas da taxa. Complete em Maquinetas.';
             }
         }
         if ($errors === [] && $changed) {
-            throw new ConflictHttpException('Um repasse mudou depois que você abriu esta tela. Atualize os valores para continuar.');
+            throw new ConflictHttpException('Um recebível mudou depois que você abriu esta tela. Atualize os valores para continuar.');
         }
         $fee = self::sum($deposit['items'], 'fee');
         $difference = self::sum($deposit['items'], 'open')->minus($fee)->minus(self::sum($deposit['items'], 'refund'))
             ->minus(self::sum($deposit['items'], 'pending'))->minus($deposit['amount']);
         if (! $difference->isZero()) {
             $errors[$field.'.amount'] = $difference->isPositive()
-                ? 'Faltam '.$difference->formatted().' sem explicação. Indique em qual repasse isso continua a receber.'
+                ? 'Faltam '.$difference->formatted().' sem explicação. Indique em qual recebível isso continua a receber.'
                 : 'O depósito passa '.$difference->negated()->formatted().' do que há a receber. Lance o excedente com a origem dele.';
         }
         if ($fee->cents !== self::sum($deposit['items'], 'expected_fee')->cents) {
@@ -285,7 +289,7 @@ final readonly class PostCardClearingAction
         $shared = Money::sum(array_column($deposit['items'], 'refund'));
         if ($shared->cents !== $total->cents) {
             throw ValidationException::withMessages([
-                $field.'.refunds' => 'As devoluções somam '.$total->formatted().', e os repasses descontam '.$shared->formatted().'.',
+                $field.'.refunds' => 'As devoluções somam '.$total->formatted().', e os recebíveis descontam '.$shared->formatted().'.',
             ]);
         }
 
@@ -306,20 +310,27 @@ final readonly class PostCardClearingAction
         int $submissionId,
         string $field,
     ): FinancialEntry {
-        $items = [];
+        $parts = [];
         $methods = [];
         foreach ($deposit['items'] as $item) {
             $row = $rows->get($item['receivable_id']);
             if ($row === null || $item['fee']->isZero()) {
                 continue;
             }
-            $items[(int) $row->fee_item_id] = ($items[(int) $row->fee_item_id] ?? Money::zero())->plus($item['fee']);
+            $planned = $row->fee_plan_id !== null;
+            $key = $planned ? "{$row->fee_plan_id}-{$row->fee_center_id}" : "item-{$row->fee_item_id}";
+            $parts[$key] = [
+                'plan_id' => $planned ? (int) $row->fee_plan_id : null,
+                'center_id' => $planned && $row->fee_center_id !== null ? (int) $row->fee_center_id : null,
+                'item_id' => $planned ? null : (int) $row->fee_item_id,
+                'amount' => ($parts[$key]['amount'] ?? Money::zero())->plus($item['fee']),
+            ];
             $methods[(int) $row->fee_method_id] = ($methods[(int) $row->fee_method_id] ?? Money::zero())->plus($item['fee']);
         }
         $entry = $this->register->cardFee(
             $context,
             (int) $rows->firstOrFail()->supplier_id,
-            $this->composeFee->execute($context->accountId, $items, $field.'.items.0.fee'),
+            $this->composeFee->execute($context->accountId, array_values($parts), $field.'.items.0.fee'),
             $deposit['effective_on'],
             $deposit['reference'],
             $submissionId,
@@ -329,9 +340,9 @@ final readonly class PostCardClearingAction
         $this->settle($context, $entry, $operation, 'settlement', array_map(
             static fn (int $id, Money $amount): SettlementPayment => new SettlementPayment(
                 $amount,
-                (string) $names->get($id),
+                (string) ($names->get($id) ?? 'Retida pela operadora'),
                 SettlementBehavior::Withheld,
-                methodId: $id,
+                methodId: $id === 0 ? null : $id,
                 reference: $deposit['reference'],
             ),
             array_keys($methods),
@@ -361,6 +372,12 @@ final readonly class PostCardClearingAction
         $entry->sequence_locked_at ??= CarbonImmutable::now();
         $entry->version++;
         $entry->saveOrFail();
+    }
+
+    private static function name(\stdClass $row): string
+    {
+        return mb_substr($row->counterparty ?? ($row->receipt === null ? 'Sem identificação' : 'Recibo '.$row->receipt), 0, 120)
+            .", {$row->sequence}/{$row->installments}";
     }
 
     /**

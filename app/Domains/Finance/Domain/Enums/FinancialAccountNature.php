@@ -32,7 +32,7 @@ enum FinancialAccountNature: string
         return match ($this) {
             self::CardReceivable => ['Vendido', 'Compensado', 'A receber'],
             self::CardPayable => ['Pagamentos e créditos', 'Compras e reembolsos', 'A pagar'],
-            default => ['Entradas', 'Saídas', 'Saldo'],
+            default => ['Créditos', 'Débitos', 'Saldo'],
         };
     }
 

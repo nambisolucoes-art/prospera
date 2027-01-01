@@ -7,14 +7,16 @@ namespace App\Domains\Finance\UI\Controllers;
 use App\Domains\Access\Application\Context\OrganizationContext;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Finance\Application\Actions\Cards\ChangeCardTerminalStatusAction;
+use App\Domains\Finance\Application\Actions\Cards\ChangeSettlementAccountAction;
 use App\Domains\Finance\Application\Actions\Cards\CreateCardTerminalAction;
 use App\Domains\Finance\Application\Actions\Cards\UpdateCardTerminalAction;
+use App\Domains\Finance\Application\Data\Cards\ChangeSettlementAccountData;
 use App\Domains\Finance\Application\Data\Cards\CreateCardTerminalData;
 use App\Domains\Finance\Application\Data\Cards\UpdateCardTerminalData;
 use App\Domains\Finance\Application\Data\ListCatalogData;
+use App\Domains\Finance\Application\Queries\Cards\CardTerminalRequirementsQuery;
 use App\Domains\Finance\Application\Queries\Cards\ListCardTerminalsQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchCounterpartiesQuery;
-use App\Domains\Finance\Application\Queries\Entries\SearchEntryItemsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Support\ApiPage;
@@ -25,7 +27,7 @@ use Illuminate\View\View;
 
 final readonly class CardTerminalController
 {
-    public function __construct(private FindFinanceContextQuery $findContext) {}
+    public function __construct(private FindFinanceContextQuery $findContext, private CardTerminalRequirementsQuery $requirements) {}
 
     public function index(Request $request, OrganizationContext $context, ListCardTerminalsQuery $list): JsonResponse|View
     {
@@ -66,26 +68,9 @@ final readonly class CardTerminalController
         ));
     }
 
-    public function items(Request $request, OrganizationContext $context, SearchEntryItemsQuery $search): JsonResponse
-    {
-        $node = $this->editor($context);
-
-        $found = $search->execute(
-            $node->accountId,
-            EntryDirection::Payable,
-            mb_substr((string) $request->query('q', ''), 0, 120),
-            min(1000, max(1, $request->integer('page', 1))),
-        );
-
-        return response()->json(['more' => $found['more'], 'options' => array_map(
-            static fn (array $item): array => ['value' => $item['value'], 'label' => $item['label']],
-            $found['options'],
-        )]);
-    }
-
     public function store(Request $request, OrganizationContext $context, CreateCardTerminalAction $create): JsonResponse
     {
-        $create->execute(CreateCardTerminalData::fromInput($request->all()), AccessNode::tenant($context->accountId()));
+        $create->execute(CreateCardTerminalData::fromInput($request->all(), $this->requirements->execute($context->accountId())), AccessNode::tenant($context->accountId()));
 
         ApiPage::toast('Maquineta cadastrada.');
 
@@ -94,11 +79,23 @@ final readonly class CardTerminalController
 
     public function update(Request $request, OrganizationContext $context, UpdateCardTerminalAction $update, int $id): JsonResponse
     {
-        $update->execute(UpdateCardTerminalData::fromInput($request->all()), AccessNode::tenant($context->accountId()), $id);
+        $update->execute(UpdateCardTerminalData::fromInput($request->all(), $this->requirements->execute($context->accountId())), AccessNode::tenant($context->accountId()), $id);
 
         ApiPage::toast('Maquineta salva.');
 
         return response()->json([]);
+    }
+
+    public function settlement(Request $request, OrganizationContext $context, ChangeSettlementAccountAction $change, int $id): JsonResponse
+    {
+        $saved = $change->execute(
+            ChangeSettlementAccountData::fromInput($request->all()),
+            AccessNode::tenant($context->accountId()),
+            $id,
+        );
+        ApiPage::toast('Conta de depósito alterada.');
+
+        return response()->json($saved);
     }
 
     public function activate(OrganizationContext $context, ChangeCardTerminalStatusAction $change, int $id): JsonResponse
