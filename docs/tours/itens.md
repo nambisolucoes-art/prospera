@@ -10,7 +10,7 @@ Artigo de ajuda: Cadastro de itens.
 | `items-actions` | Use o ícone de informação para consultar o item em uma janela. Use o lápis para editar ou a ação de situação para ativar ou inativar. |
 | `items-editor` | Comece pela descrição enquanto as opções da conta carregam. Depois, informe a unidade. Se tiver permissão, cadastre uma unidade pelo seletor. |
 | `items-inactive` | Marque abaixo do custo de referência para inativar o item. |
-| `items-revenue` | Marque Item de receita para habilitar o plano de contas e o rateio por centro de custo. Os campos com asterisco passam a ser obrigatórios na seção marcada. Use os seletores para cadastrar classificações quando tiver permissão. |
-| `items-expense` | Marque Item de despesa para habilitar suas próprias classificações. |
+| `items-revenue` | Marque Item de receita para selecionar uma conta analítica ativa de Receita e configurar seu rateio. Se tiver permissão, cadastre uma conta de Receita pelo seletor. |
+| `items-expense` | Marque Item de despesa para selecionar uma conta analítica ativa de Despesa e configurar um rateio separado. |
 | `revenue_allocation`, `expense_allocation` | Use Adicionar na tabela para preencher centro e percentual. Use a paginação no rodapé e a borracha para excluir as linhas selecionadas. |
 | `form-actions` | Salve ou volte à lista com os filtros e a página preservados. |

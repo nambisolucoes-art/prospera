@@ -1,49 +1,41 @@
-import { useContext, useId, useState } from 'react';
+import { useContext, useState } from 'react';
 import MainForm, { MainFormActions, MainFormSection } from '@/components/MainForm/MainForm';
-import { Field } from '@/components/MainForm/FormFields';
-import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import FormField from '@/components/FormField/FormField';
 import { RecordFormContext } from '@/components/PageTabs/RecordTabsContext';
 import ItemUnitFields from '@/app/modules/items/units/ItemUnitFields';
 import RecordDialog from '@/app/shared/RecordDialog';
+import FinancialRegistryFields, { type natureLabels, type resultLabels } from '@/app/modules/items/classifications/FinancialRegistryFields';
 
-export type RegistryEntry = { id: number; name: string; analytical?: boolean; abbreviation?: string };
-export type RegistryEdit = { base: string; entry?: RegistryEntry; parent?: RegistryEntry; remove?: boolean };
+export type RegistryEntry = {
+  id: number; name: string; analytical?: boolean; abbreviation?: string;
+  protected_root?: boolean; code?: string; level?: number; active?: boolean; nature?: keyof typeof natureLabels | null;
+  result_classification?: keyof typeof resultLabels | null; transitory?: boolean; pass_through?: boolean;
+  parent_id?: number | null; parent_name?: string | null; parent_code?: string | null; parent_nature?: keyof typeof natureLabels | null;
+  parent_result_classification?: keyof typeof resultLabels | null;
+};
+export type RegistryEdit = {
+  base: string; kind?: 'plan' | 'center'; entry?: RegistryEntry; parent?: RegistryEntry; remove?: boolean;
+  canChangeStatus?: boolean;
+};
 
-export default function ItemRegistryEditor({ edit, unit, onClose, onSave }: {
-  edit: RegistryEdit; unit?: boolean; onClose: () => void; onSave?: () => void;
+export default function ItemRegistryEditor({ edit, unit, inline, onClose, onSave }: {
+  edit: RegistryEdit; unit?: boolean; inline?: boolean; onClose: () => void; onSave?: () => void;
 }) {
-  const [analytical, setAnalytical] = useState(edit.entry?.analytical ?? true);
-  const typeId = useId();
+  const [codeBlocked, setCodeBlocked] = useState(false);
   const record = useContext(RecordFormContext);
   const method = edit.remove ? 'delete' : edit.entry ? 'patch' : 'post';
   const action = edit.entry ? edit.base + '/' + edit.entry.id : edit.base;
 
-  return <RecordDialog open manageFocus onClose={onClose}
+  return <RecordDialog open inline={inline} manageFocus onClose={onClose}
     title={edit.remove ? 'Excluir cadastro' : edit.entry ? `Editar ${edit.entry.name}` : 'Novo cadastro'}>
     <MainForm action={action} method={method} onSuccess={onSave}>
       {({ errors, processing }) => <>
         {edit.remove
           ? <p>Confirme a exclusão de <strong>{edit.entry?.name}</strong>.</p>
-          : <MainFormSection title="Dados do cadastro">
-            {edit.parent && <Field label="Grupo superior" value={edit.parent.name} readOnly />}
-            {edit.parent && <input name="parent_id" type="hidden" value={edit.parent.id} />}
-            {unit ? <ItemUnitFields errors={errors} initial={edit.entry} /> : <>
-              <Field label="Descrição" name="name" required maxLength={120} defaultValue={edit.entry?.name} error={errors.name} />
-              <FormField id={typeId} label="Tipo de classificação" passiveLabel layout="horizontal"
-                error={errors.analytical ?? errors.parent_id}>
-                <div className="business-form__choices" role="radiogroup" aria-labelledby={typeId + '-label'}
-                  aria-describedby={errors.analytical || errors.parent_id ? typeId + '-error' : undefined}>
-                  <input type="hidden" name="analytical" value={analytical ? '1' : '0'} />
-                  <ChoiceControl type="radio" name="classification" tone="primary" id={typeId + '-analytical'}
-                    label="Analítico" checked={analytical} onChange={() => setAnalytical(true)} />
-                  <ChoiceControl type="radio" name="classification" tone="primary" id={typeId + '-synthetic'}
-                    label="Sintético" checked={!analytical} onChange={() => setAnalytical(false)} />
-                </div>
-              </FormField>
-            </>}
+          : <MainFormSection title="Dados do cadastro" tourTarget={unit ? undefined : "financial-registry-form"}>
+            {unit ? <ItemUnitFields errors={errors} initial={edit.entry} />
+              : <FinancialRegistryFields edit={edit} errors={errors} onCodeBlocked={setCodeBlocked} />}
           </MainFormSection>}
-        <MainFormActions inline={!record} processing={processing} onCancel={onClose}
+        <MainFormActions inline={!record} processing={processing} submitDisabled={codeBlocked} onCancel={onClose}
           tone={edit.remove ? 'danger' : 'success'} submit={edit.remove ? 'Excluir' : 'Salvar'} />
       </>}
     </MainForm>

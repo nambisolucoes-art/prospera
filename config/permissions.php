@@ -93,6 +93,8 @@ return [
         'account.financial-registry.create' => ['tenant'],
         'account.financial-registry.update' => ['tenant'],
         'account.financial-registry.delete' => ['tenant'],
+        'account.financial-registry.activate' => ['tenant'],
+        'account.financial-registry.deactivate' => ['tenant'],
         'account.item-units.list' => ['tenant'],
         'account.item-units.create' => ['tenant'],
         'account.item-units.update' => ['tenant'],

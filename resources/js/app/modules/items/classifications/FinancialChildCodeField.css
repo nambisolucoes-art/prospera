@@ -1,0 +1,11 @@
+.financial-child-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6ch, 14ch);
+  gap: 6px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.financial-child-code .textInput {
+  min-width: 0;
+}

@@ -7,6 +7,7 @@ namespace App\Domains\Items\Application\Queries;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Accounting\Application\Queries\FindAccountingAccountQuery;
 use App\Domains\Accounting\Domain\Enums\AccountingModule;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ListItemFormOptionsQuery
@@ -23,7 +24,13 @@ final readonly class ListItemFormOptionsQuery
                 ->get(['code as value', 'name as label'])->all(),
             'references' => DB::table('item_financial_references')
                 ->where('account_id', $node->accountId)->where('analytical', true)
-                ->orderBy('name')->orderBy('id')->get(['id', 'name', 'kind'])->all(),
+                ->where('active', true)
+                ->where(fn (Builder $query) => $query->where('kind', 'center')->orWhere(
+                    fn (Builder $plans) => $plans->where('kind', 'plan')->where('nature', 'result')
+                        ->whereIn('result_classification', ['revenue', 'expense']),
+                ))
+                ->orderBy('name')->orderBy('id')
+                ->get(['id', 'name', 'kind', 'code', 'result_classification', 'active'])->all(),
         ];
     }
 }

@@ -83,15 +83,14 @@ export default function ItemEditor({
 
           <ItemFinancialFields kind="revenue" checked={Boolean(item?.revenue)} plan={item?.revenue_plan_id}
             planRequired={accountingRequirements?.plan_required} costCenterRequired={accountingRequirements?.cost_center_required}
-            allocation={item?.revenue_allocation} references={financialOptions} onReferenceCreated={canCreateFinancialReference ? addReference : undefined}
+            allocation={item?.revenue_allocation} linked={item?.linked_references} references={financialOptions} onReferenceCreated={canCreateFinancialReference ? addReference : undefined}
             optionsPending={Boolean(optionsState)} optionsLoading={optionsLoading}
             readOnly={readOnly} errors={errors} />
           <ItemFinancialFields kind="expense" checked={Boolean(item?.expense)} plan={item?.expense_plan_id}
             planRequired={accountingRequirements?.plan_required} costCenterRequired={accountingRequirements?.cost_center_required}
-            allocation={item?.expense_allocation} references={financialOptions} onReferenceCreated={canCreateFinancialReference ? addReference : undefined}
+            allocation={item?.expense_allocation} linked={item?.linked_references} references={financialOptions} onReferenceCreated={canCreateFinancialReference ? addReference : undefined}
             optionsPending={Boolean(optionsState)} optionsLoading={optionsLoading}
             readOnly={readOnly} errors={errors} />
-          {errors.financial && <p role="alert" className="formField__error">{errors.financial}</p>}
 
           {readOnly
             ? <MainFormFooter>

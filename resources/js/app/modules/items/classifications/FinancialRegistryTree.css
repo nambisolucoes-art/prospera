@@ -1,0 +1,121 @@
+.financial-tree {
+  --financial-tree-indent: 22px;
+}
+
+.financial-tree__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block-end: 12px;
+}
+
+.financial-tree__toolbar .business-list__search {
+  flex: 1;
+  min-width: 0;
+}
+
+.financial-tree__toolbar .textInput { height: 32px; font-size: var(--bold-form-label-size); }
+
+.financial-tree__expand-actions {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.financial-tree__expand-actions .button {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.financial-tree__expand-actions .fa-plus-circle { color: #9cdef0; }
+.financial-tree__expand-actions .fa-minus-circle { color: #ffdda7; }
+
+.financial-tree__branch {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--bold-color-surface);
+}
+
+.financial-tree__branch[data-indent] {
+  margin-inline-start: var(--financial-tree-indent);
+}
+
+.financial-tree .financial-tree__row {
+  padding-inline-start: 8px;
+  border-radius: 3px;
+  background: var(--bold-color-surface);
+  transition: background-color 140ms ease;
+  color: var(--bold-color-text);
+  font-weight: 400;
+}
+
+@media (hover: hover) {
+  .financial-tree .financial-tree__row:hover {
+    background: var(--bold-color-surface-alt);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .financial-tree .financial-tree__row {
+    transition: none;
+  }
+}
+
+.financial-tree__row--group .organization-tree__entry > strong {
+  font-weight: 700;
+}
+
+.financial-tree__toggle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.financial-tree__spacer {
+  flex: 0 0 24px;
+}
+
+.financial-tree__row .organization-tree__actions {
+  flex: 0 0 auto;
+}
+
+.financial-tree__classifications {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.financial-tree__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 16px;
+}
+
+.financial-tree__icon--asset { color: #087e98; }
+.financial-tree__icon--liability { color: #895019; }
+.financial-tree__icon--equity { color: #7152a5; }
+.financial-tree__icon--result { color: #3665a0; }
+.financial-tree__icon--revenue { color: #15843c; }
+.financial-tree__icon--expense { color: #bd3545; }
+.financial-tree__icon--cost { color: #9a6700; }
+
+@media (max-width: 480px) {
+  .financial-tree {
+    --financial-tree-indent: 10px;
+  }
+
+  .financial-tree .financial-tree__row {
+    padding-inline-end: 6px;
+  }
+
+  .financial-tree__row .organization-tree__actions {
+    flex: 0 1 auto;
+  }
+}

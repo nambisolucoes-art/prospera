@@ -2,7 +2,7 @@
 .formField::before, .formField::after { display: table; content: ' '; }
 .formField::after { clear: both; }
 .formField__label { display: inline-block; min-width: 0; max-width: 100%; margin-bottom: 5px; color: var(--bold-color-legacy-text); font-weight: 700; overflow-wrap: anywhere; }
-.formField__hint { color: #98a6ad; font-size: 13px; }
+.formField__hint { color: var(--bold-color-legacy-muted); font-size: var(--bold-form-label-size); line-height: 1.4; overflow-wrap: anywhere; }
 .formField__required {
   margin-inline-end: 5px;
   color: var(--bold-color-danger, #f05050);

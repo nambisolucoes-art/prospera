@@ -19,7 +19,14 @@ final readonly class ShowItemSettingsQuery
             'percent' => (string) ($row->basis_points / 100),
         ])->values()->all();
 
+        $linked = DB::table('item_financial_references')->where('account_id', $item->account_id)
+            ->whereIn('id', array_filter([
+                $item->getAttribute('revenue_plan_id'), $item->getAttribute('expense_plan_id'),
+                ...$rates->flatten(1)->pluck('center_id')->all(),
+            ]))->get(['id', 'name', 'kind', 'code', 'nature', 'result_classification', 'active', 'analytical']);
+
         return [
+            'linked_references' => $linked->all(),
             ...$item->only([
                 'id', 'description', 'unit', 'code', 'sale_price', 'reference_cost', 'active', 'revenue', 'expense',
                 'revenue_plan_id', 'expense_plan_id',

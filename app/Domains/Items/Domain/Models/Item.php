@@ -9,12 +9,14 @@ use App\Domains\Audit\Domain\Concerns\AuditsChanges;
 use App\Domains\Audit\Domain\Contracts\Auditable;
 use App\Domains\Items\Domain\DTOs\CreateItemDTO;
 use App\Domains\Items\Domain\DTOs\UpdateItemDTO;
+use App\Domains\Items\Domain\Enums\AccountNature;
+use App\Domains\Items\Domain\Enums\FinancialReferenceKind;
+use App\Domains\Items\Domain\Exceptions\InvalidFinancialReference;
 use App\Domains\Items\Domain\ValueObjects\ItemSettings;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $account_id
@@ -76,26 +78,44 @@ class Item extends Model implements Auditable
 
     private function validateReferences(ItemSettings $settings): void
     {
-        $expected = [
-            'plan' => array_filter([$settings->revenuePlan, $settings->expensePlan]),
-            'center' => array_values(array_unique([
-                ...array_keys($settings->revenueAllocation()), ...array_keys($settings->expenseAllocation()),
-            ])),
-        ];
-
+        $plans = ['revenue' => $settings->revenuePlan, 'expense' => $settings->expensePlan];
+        $rates = ['revenue' => $settings->revenueAllocation(), 'expense' => $settings->expenseAllocation()];
+        $ids = array_filter([
+            ...array_values($plans), ...array_keys($rates['revenue']), ...array_keys($rates['expense']),
+        ]);
         $references = $this->accountRows('item_financial_references')
-            ->where('analytical', true)
-            ->whereIn('id', array_merge(...array_values($expected)))
-            ->pluck('kind', 'id');
+            ->where('analytical', true)->whereIn('id', $ids)
+            ->get(['id', 'kind', 'nature', 'result_classification', 'active'])->keyBy('id');
 
-        foreach ($expected as $kind => $ids) {
-            foreach ($ids as $id) {
-                if ($references->get($id) !== $kind) {
-                    throw ValidationException::withMessages([
-                        'financial' => 'Selecione planos e centros de custo analíticos da conta e do tipo correto.',
-                    ]);
+        $errors = [];
+        foreach ($plans as $kind => $id) {
+            $field = $kind.'_plan_id';
+            $reference = $id === null ? null : $references->get($id);
+            if ($id !== null && ($reference?->kind !== FinancialReferenceKind::Plan->value
+                || $reference->nature !== AccountNature::Result->value || $reference->result_classification !== $kind
+                || (! $reference->active && (int) $this->getAttribute($field) !== $id))) {
+                $errors[$field] = $kind === 'revenue'
+                    ? 'Selecione uma conta analítica ativa classificada como Receita.'
+                    : 'Selecione uma conta analítica ativa classificada como Despesa.';
+            }
+        }
+
+        $previousRates = $this->exists
+            ? $this->pivot('item_allocations')->get(['kind', 'center_id', 'basis_points'])->groupBy('kind')
+            : collect();
+        foreach ($rates as $kind => $allocation) {
+            $previous = $previousRates->get($kind, collect())->pluck('basis_points', 'center_id');
+            foreach ($allocation as $id => $points) {
+                $reference = $references->get($id);
+                if ($reference?->kind !== FinancialReferenceKind::Center->value
+                    || (! $reference->active && (int) $previous->get($id) !== $points)) {
+                    $errors[$kind.'_allocation'] = 'Selecione centros de custo analíticos e ativos.';
                 }
             }
+        }
+
+        if ($errors !== []) {
+            throw InvalidFinancialReference::withMessages($errors);
         }
     }
 

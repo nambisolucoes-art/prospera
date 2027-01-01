@@ -1,16 +1,38 @@
 <!--
 titulo: Plano de contas e centros de custo
-resumo: Organize as classificações da conta em duas árvores e use os registros analíticos no cadastro de itens.
+resumo: Organize as árvores da conta, classifique contas contábeis e configure centros usados nos rateios de itens.
 categoria: Cadastros
-palavras-chave: plano de contas, centro de custo, sintético, analítico, grupo, classificação, receita, despesa, rateio
+palavras-chave: plano de contas, centro de custo, sintética, analítica, conta superior, centro de custo superior, natureza, receita, despesa, custo, rateio, transitória, repasse, pendência
 -->
-<p><span class="dropcap text-primary">E</span>m <strong>Cadastros</strong>, abra <strong>Plano de contas</strong> ou <strong>Centros de custo</strong>. A conta tem uma árvore de cada cadastro.</p>
+<p><span class="dropcap text-primary">E</span>m <strong>Cadastros</strong>, abra <strong>Plano de contas</strong> ou <strong>Centros de custo</strong>. Cada conta do Prospera tem duas árvores independentes, compartilhadas pelas suas empresas.</p>
+
+<h2 id="buscar">Buscar pelo código ou pelo nome</h2>
+<p>Digite parte do código ou do nome no campo acima da árvore. A busca inclui os registros dos grupos recolhidos e mantém os resultados dentro da árvore, com o caminho até cada um já aberto. Limpe o campo para voltar à árvore com os mesmos grupos abertos.</p>
+
 <h2 id="arvore">Organizar a árvore</h2>
-<p>Use a aba <strong>Cadastro</strong> para incluir um registro no primeiro nível da árvore. Para incluir um filho, use o botão de adicionar na linha de um grupo. Preencha a <strong>Descrição</strong> e marque o tipo.</p>
+<p>Use o mais ou o menos à esquerda de um grupo para abrir ou fechar seus filhos. Use <strong>Expandir tudo</strong> e <strong>Recolher tudo</strong> para fazer o mesmo em todos os grupos exibidos.</p>
+<p>Com permissão de cadastro, use o botão <strong>+</strong> na linha de um registro sintético ativo. O código do superior já aparece no prefixo fixo. Confira a sugestão para o número final ou digite outro. O formulário avisa quando o código estiver ocupado. No Plano de Contas, a natureza e a classificação definidas acima aparecem como informações herdadas.</p>
+<p>Na aba <strong>Cadastro</strong>, digite o <strong>Código</strong> diretamente. Por exemplo, <code>1.2.3</code> identifica <code>1.2</code> como superior. Se o superior ainda não existir, cadastre-o primeiro. Um código com um só número indica uma raiz. Com o código em branco, o sistema numera o novo registro automaticamente.</p>
+<p>Informe a <strong>Descrição</strong>, escolha o <strong>Tipo</strong>, Sintético ou Analítico, e clique em <strong>Salvar</strong>.</p>
+
+<h2 id="contas">Classificar uma conta contábil</h2>
 <dl class="dl-horizontal">
-  <dt>Sintético</dt><dd>Agrupa registros e pode receber filhos.</dd>
-  <dt>Analítico</dt><dd>Fica disponível para classificação de um item.</dd>
+  <dt>Conta sintética</dt><dd>Agrupa contas e pode receber filhos.</dd>
+  <dt>Conta analítica</dt><dd>É uma conta de último nível. Quando a natureza é Resultado, a conta herda Receita, Despesa ou Custo de seu superior. Se o superior estiver sem classificação, escolha a classificação na ficha.</dd>
+  <dt>Natureza contábil</dt><dd>Escolha Ativo, Passivo, Patrimônio Líquido ou Resultado na raiz. As filhas herdam a natureza da conta superior.</dd>
 </dl>
-<p><mark>Somente registros analíticos aparecem nos seletores de Itens.</mark> Receita e despesa consultam o mesmo plano, com uma escolha independente para cada contexto.</p>
-<h2 id="editar">Editar ou excluir</h2>
-<p>Use as ações na linha conforme seu cargo. Um grupo com filhos precisa permanecer sintético. Um registro em uso precisa permanecer analítico. Para excluir, remova primeiro todos os filhos e os vínculos do registro.</p>
+<p>Você pode atribuir uma classificação a um grupo de Resultado. Antes de salvar, a ficha mostra quantos descendentes mudarão. Se houver um vínculo incompatível com Itens, revise o vínculo antes de tentar novamente.</p>
+<p><mark>Somente contas analíticas ativas de Resultado classificadas como <strong>Receita</strong> ou <strong>Despesa</strong> ficam disponíveis para a seção correspondente em Itens.</mark> Contas patrimoniais e contas de <strong>Custo</strong> ficam fora desses seletores.</p>
+<p>Em contas analíticas, marque <strong>Conta transitória</strong> para sinalizar valores temporários sujeitos a identificação, conciliação ou reclassificação. Marque <strong>Repasse de terceiros</strong> para identificar valores de terceiros a entregar ao destinatário. Os indicadores podem coexistir. São informações cadastrais e o tratamento contábil depende da operação e de suas contrapartidas.</p>
+
+<h2 id="centros">Organizar centros de custo</h2>
+<p>Crie um <strong>Sintético</strong> para organizar centros ou um <strong>Analítico</strong> para usar no rateio de Itens. A seleção de novos centros exige situação <strong>Ativa</strong>.</p>
+
+<h2 id="editar">Editar, inativar ou excluir</h2>
+<p>Use o lápis na linha para editar a descrição, o tipo, o código ou o superior. No desktop, clique duas vezes no texto da linha para abrir a edição em outra guia do navegador. Ao renumerar ou mover um registro, o Prospera recalcula os códigos e níveis de todos os descendentes e mantém os vínculos com Itens. Ao trocar o superior, deixe o código vazio para gerar um código no novo grupo.</p>
+<p>As quatro raízes do modelo padrão têm código, superior, tipo e natureza protegidos. Use o botão <strong>+</strong> dessas raízes para criar os desdobramentos. Ao cadastrar diretamente em Resultado, informe Receita, Despesa ou Custo para que os filhos possam herdar a classificação.</p>
+<p>Um registro com filhos permanece sintético. Um registro vinculado a Itens permanece analítico e conserva sua natureza e classificação, se já definidas. Ao alterar a natureza de uma conta, as filhas acompanham a mudança quando suas classificações e vínculos permitem. Se uma filha precisar de classificação de Resultado ou tiver um vínculo incompatível, revise a estrutura antes de mover ou reclassificar o grupo.</p>
+<p>Mude a <strong>Situação</strong> com a permissão de ativar ou inativar. A inativação preserva vínculos anteriores e bloqueia novas seleções. A situação é individual. Para excluir, remova primeiro os filhos e vínculos.</p>
+
+<h2 id="pendencias">Revisar configurações antigas</h2>
+<p><strong>Configuração pendente</strong> identifica uma conta anterior sem natureza definida. Revise da raiz para as folhas com a contabilidade. Ao editar um item com vínculo incompatível, escolha uma conta adequada para a seção ou limpe o campo se a configuração permitir. Se o mesmo vínculo antigo estiver em Receita e Despesa, revise as duas seções separadamente.</p>

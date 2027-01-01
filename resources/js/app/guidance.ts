@@ -69,8 +69,8 @@ export function tourFor(
         'Use o ícone de informação para consultar o item em uma janela. Use o lápis para editar ou a ação de situação para ativar ou inativar.'),
       at('items-editor', 'Cadastro do item', 'Comece pela descrição enquanto as opções da conta carregam. Depois, informe a unidade. Se tiver permissão, cadastre uma unidade pelo seletor.'),
       at('items-inactive', 'Inativo', 'Marque abaixo do custo de referência para inativar o item.'),
-      at('items-revenue', 'Receita', 'Marque Item de receita para habilitar o plano e o rateio. Os campos com asterisco passam a ser obrigatórios na seção marcada. Use os seletores para cadastrar classificações quando tiver permissão.'),
-      at('items-expense', 'Despesa', 'Marque Item de despesa para habilitar suas próprias classificações.'),
+      at('items-revenue', 'Receita', 'Marque Item de receita para selecionar uma conta analítica ativa de Receita e configurar seu rateio. Se tiver permissão, cadastre uma conta de Receita pelo seletor.'),
+      at('items-expense', 'Despesa', 'Marque Item de despesa para selecionar uma conta analítica ativa de Despesa e configurar um rateio separado.'),
       at('revenue_allocation', 'Centros de custo da receita',
         'Use Adicionar na tabela para preencher centro e percentual. Use a paginação no rodapé e a borracha para excluir as linhas selecionadas.'),
       at('expense_allocation', 'Centros de custo da despesa',
@@ -80,8 +80,16 @@ export function tourFor(
   } else if (/^\/conta\/(?:plano-de-contas|centros-de-custo)$/.test(path)) {
     title = path.endsWith('/plano-de-contas') ? 'Plano de contas' : 'Centros de custo';
     help = 'classificacoes-financeiras';
-    steps = [at('financial-registry-tree', 'Árvore de classificações',
-      'Expanda os grupos sintéticos. Cadastros analíticos ficam disponíveis nos itens.')];
+    steps = [
+      at('financial-registry-search', 'Buscar por código ou nome',
+        'Digite parte do código ou do nome. A árvore abre os caminhos até os resultados.'),
+      at('financial-registry-expand', 'Expandir ou recolher tudo',
+        'Use os botões acima da árvore para abrir ou fechar os grupos.'),
+      at('financial-registry-tree', 'Árvore de classificações',
+        'Abra os filhos à esquerda. Use o botão + na linha de um sintético ativo para abrir o cadastro com o prefixo fixo e o número final sugerido. No desktop, clique duas vezes no texto da linha para editar em outra guia.'),
+      at('financial-registry-form', 'Dados do cadastro',
+        'No Cadastro, o código informa o superior. No Plano de contas, os filhos herdam a natureza e a classificação do grupo quando definida.'),
+    ];
   } else if (path === '/conta/unidades-de-medida') {
     title = 'Unidades de medida';
     help = 'unidades-de-medida';

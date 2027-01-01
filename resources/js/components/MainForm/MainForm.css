@@ -23,7 +23,7 @@
   border-top: 1px solid var(--bold-color-border);
 }
 .business-form .formField { margin-bottom: 10px; }
-.business-form .formField__label { font-size: 13px; line-height: 1.4; }
+.business-form .formField__label { font-size: var(--bold-form-label-size); line-height: 1.4; }
 .business-form .textInput { height: var(--business-control-height); padding: 5px 10px; font-size: 13px; max-width: 640px; }
 .business-form .textInputPassword { max-width: 640px; }
 .business-form .business-form__short-control { max-width: 240px; }
@@ -43,7 +43,7 @@
   gap: 6px 20px;
   min-height: var(--business-control-height);
 }
-.business-form .business-form__choices > .radio { margin: 0; }
+.business-form .business-form__choices > :is(.checkbox, .radio) { margin: 0; }
 .business-form__actions-inline {
   display: flex;
   flex-wrap: wrap;
@@ -95,10 +95,20 @@ html:has(.business-form > .business-form__actions) { scroll-padding-bottom: calc
   .business-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
 }
 
+.business-form :where(p.business-form__control-start, p[role="status"], p[role="alert"]):not(.formField__error),
+.business-form__section-note {
+  font-size: var(--bold-form-label-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.business-form :where(p.business-form__control-start, p[role="status"], p[role="alert"]):not(.formField__error) {
+  margin-block: 0 8px;
+}
+
 .business-form__section-note {
   margin: 0 0 18px;
   color: var(--bold-color-danger);
-  font-size: 13px;
 }
 
 @media (min-width: 992px) {

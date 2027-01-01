@@ -11,10 +11,15 @@ export type ItemRow = {
 };
 
 export type ContextKind = 'revenue' | 'expense';
-export type Reference = { id: number; name: string; kind: 'plan' | 'center' };
+export type Reference = {
+  id: number; name: string; kind: 'plan' | 'center'; code: string;
+  result_classification: ContextKind | 'cost' | null; active: boolean;
+};
+export type LinkedReference = Reference & { nature: string | null; analytical: boolean };
 export type Rate = { center_id: string; percent: string };
 
 type Item = ItemRow & {
+  linked_references: LinkedReference[];
   revenue: boolean;
   expense: boolean;
   revenue_plan_id: number | null;

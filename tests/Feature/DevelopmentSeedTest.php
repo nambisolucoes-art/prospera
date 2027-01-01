@@ -37,10 +37,12 @@ final class DevelopmentSeedTest extends TestCase
         self::assertSame(11, Supplier::count());
 
         $this->assertDatabaseHas('item_financial_references', [
-            'account_id' => $account->id, 'kind' => 'plan', 'name' => 'Receita de serviços', 'analytical' => true,
+            'account_id' => $account->id, 'kind' => 'plan', 'name' => 'Receita de Serviços', 'analytical' => true,
+            'code' => '4.1.1.2', 'level' => 4, 'nature' => 'result', 'result_classification' => 'revenue',
         ]);
         $this->assertDatabaseHas('item_financial_references', [
-            'account_id' => $account->id, 'kind' => 'center', 'name' => 'Geral', 'analytical' => true,
+            'account_id' => $account->id, 'kind' => 'center', 'name' => 'Financeiro', 'analytical' => true,
+            'code' => '1.1.1', 'level' => 3,
         ]);
         $this->assertDatabaseHas('audit_records', ['account_id' => $account->id, 'entity_type' => 'financial_reference']);
 

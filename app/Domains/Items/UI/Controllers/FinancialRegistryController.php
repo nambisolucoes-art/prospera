@@ -11,9 +11,16 @@ use App\Domains\Items\Application\Actions\DeleteItemFinancialReferenceAction;
 use App\Domains\Items\Application\Actions\UpdateItemFinancialReferenceAction;
 use App\Domains\Items\Application\Data\CreateItemFinancialReferenceData;
 use App\Domains\Items\Application\Data\UpdateItemFinancialReferenceData;
+use App\Domains\Items\Application\Queries\CountSubtreeClassificationsQuery;
+use App\Domains\Items\Application\Queries\FinancialChildCodeExistsQuery;
 use App\Domains\Items\Application\Queries\FindFinancialReferenceQuery;
 use App\Domains\Items\Application\Queries\ListFinancialBranchQuery;
+use App\Domains\Items\Application\Queries\ListFinancialParentOptionsQuery;
+use App\Domains\Items\Application\Queries\ListFinancialSearchAncestorsQuery;
+use App\Domains\Items\Application\Queries\NextFinancialReferenceCodeQuery;
 use App\Domains\Items\Domain\Enums\FinancialReferenceKind;
+use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
+use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,17 +29,47 @@ use Illuminate\View\View;
 
 final readonly class FinancialRegistryController
 {
-    public function index(OrganizationContext $context, string $registry): JsonResponse|View
-    {
+    public function index(
+        Request $request,
+        OrganizationContext $context,
+        FindFinancialReferenceQuery $find,
+        string $registry,
+    ): JsonResponse|View {
         $node = AccessNode::tenant($context->accountId());
         Gate::authorize('account.financial-registry.list', $node);
+        $entry = null;
+        if ($request->has('editar')) {
+            Gate::authorize('account.financial-registry.update', $node);
+            abort_if(
+                AccountInspectionSession::current($request->session())?->mode === AccountInspectionMode::ReadOnly,
+                403,
+            );
+            $id = filter_var($request->query('editar'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            abort_if($id === false, 404);
+            $kind = FinancialReferenceKind::from($registry);
+            $record = $find->execute($node, $kind, $id);
+            $parent = $record->parent_id === null ? null : $find->execute($node, $kind, $record->parent_id);
+            $entry = [
+                ...$record->only([
+                    'id', 'name', 'code', 'analytical', 'protected_root', 'active', 'nature',
+                    'result_classification', 'transitory', 'pass_through', 'parent_id',
+                ]),
+                'parent_name' => $parent?->getAttribute('name'),
+                'parent_code' => $parent?->code,
+                'parent_nature' => $parent?->nature,
+                'parent_result_classification' => $parent?->result_classification,
+            ];
+        }
 
         return ApiPage::respond([
             'kind' => $registry,
+            'edit_entry' => $entry,
             'abilities' => [
                 'create' => Gate::allows('account.financial-registry.create', $node),
                 'update' => Gate::allows('account.financial-registry.update', $node),
                 'delete' => Gate::allows('account.financial-registry.delete', $node),
+                'activate' => Gate::allows('account.financial-registry.activate', $node),
+                'deactivate' => Gate::allows('account.financial-registry.deactivate', $node),
             ],
         ]);
     }
@@ -41,6 +78,7 @@ final readonly class FinancialRegistryController
         Request $request,
         OrganizationContext $context,
         ListFinancialBranchQuery $list,
+        ListFinancialSearchAncestorsQuery $ancestors,
         FindFinancialReferenceQuery $find,
         string $registry,
     ): JsonResponse {
@@ -53,9 +91,72 @@ final readonly class FinancialRegistryController
             $find->execute($node, $kind, $parent);
         }
 
-        $page = $list->execute($node, $kind, $parent, max(1, $request->integer('page', 1)));
+        $term = $request->query('search');
+        $search = is_string($term) ? mb_substr(trim($term), 0, 120) : '';
+        $page = $list->execute($node, $kind, $parent, max(1, $request->integer('page', 1)), $search);
 
-        return response()->json($page, headers: ['Cache-Control' => 'private, no-store']);
+        $payload = $page->toArray();
+        if ($search !== '') {
+            $payload['ancestors'] = $ancestors->execute($node, $kind, $page->items());
+        }
+
+        return response()->json($payload, headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function create(
+        Request $request,
+        OrganizationContext $context,
+        FindFinancialReferenceQuery $find,
+        ListFinancialParentOptionsQuery $list,
+        NextFinancialReferenceCodeQuery $nextCode,
+        string $registry,
+    ): JsonResponse {
+        $node = AccessNode::tenant($context->accountId());
+        Gate::authorize('account.financial-registry.create', $node);
+        $kind = FinancialReferenceKind::from($registry);
+        $parentId = $request->integer('parent');
+        $parent = $parentId > 0 ? $find->execute($node, $kind, $parentId) : null;
+
+        return response()->json([
+            'parents' => $parent === null ? $list->execute($node, $kind) : [],
+            'suggested_code' => $parent === null ? null : $nextCode->execute($node->accountId, $kind, $parent),
+        ], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function childCode(
+        OrganizationContext $context,
+        FindFinancialReferenceQuery $find,
+        FinancialChildCodeExistsQuery $exists,
+        int $id,
+        string $segment,
+        string $registry,
+    ): JsonResponse {
+        $node = AccessNode::tenant($context->accountId());
+        Gate::authorize('account.financial-registry.create', $node);
+        $parent = $find->execute($node, FinancialReferenceKind::from($registry), $id);
+
+        return response()->json(['exists' => $exists->execute($parent, $segment)],
+            headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function edit(
+        OrganizationContext $context,
+        FindFinancialReferenceQuery $find,
+        ListFinancialParentOptionsQuery $list,
+        CountSubtreeClassificationsQuery $countClassifications,
+        int $id,
+        string $registry,
+    ): JsonResponse {
+        $node = AccessNode::tenant($context->accountId());
+        Gate::authorize('account.financial-registry.update', $node);
+        $kind = FinancialReferenceKind::from($registry);
+        $record = $find->execute($node, $kind, $id);
+
+        return response()->json([
+            'parents' => $list->execute($node, $kind, $record),
+            'subtree_classifications' => $kind === FinancialReferenceKind::Plan && ! $record->analytical
+                ? $countClassifications->execute($record) : [],
+        ], headers: ['Cache-Control' => 'private, no-store']);
     }
 
     public function store(
@@ -70,7 +171,9 @@ final readonly class FinancialRegistryController
             FinancialReferenceKind::from($registry),
         );
 
-        return response()->json(['reference' => $reference->only(['id', 'name', 'kind'])]);
+        return response()->json([
+            'reference' => $reference->only(['id', 'name', 'kind', 'code', 'result_classification', 'active']),
+        ]);
     }
 
     public function update(

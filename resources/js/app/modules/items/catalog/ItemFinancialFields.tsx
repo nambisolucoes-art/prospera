@@ -4,7 +4,7 @@ import { Select } from '@/components/MainForm/FormFields';
 import ItemAllocationTable from './ItemAllocationTable';
 import ItemFinancialReferenceDialog from '@/app/modules/items/classifications/ItemFinancialReferenceDialog';
 import type { ApiErrors } from '@/utils/apiRequest';
-import type { ContextKind, Rate, Reference } from './ItemCatalog.types';
+import type { ContextKind, LinkedReference, Rate, Reference } from './ItemCatalog.types';
 
 const sectionTitles = { revenue: 'Receita', expense: 'Despesa' };
 
@@ -14,6 +14,7 @@ export default function ItemFinancialFields({
   plan: initialPlan,
   allocation,
   references,
+  linked = [],
   onReferenceCreated,
   optionsPending,
   optionsLoading,
@@ -27,6 +28,7 @@ export default function ItemFinancialFields({
   plan?: number | null;
   allocation?: { center_id: number; percent: string }[];
   references: Reference[];
+  linked?: LinkedReference[];
   onReferenceCreated?: (reference: Reference) => void;
   optionsPending: boolean;
   optionsLoading: boolean;
@@ -52,9 +54,14 @@ export default function ItemFinancialFields({
   const planError = errors[kind + '_plan_id'];
   const allocationError = errors[name];
   const centers = references.filter(({ kind }) => kind === 'center');
-  const options = [{ value: '', label: enabled && planRequired ? 'Selecione' : 'Sem plano padrão' }, ...references
-    .filter((reference) => reference.kind === 'plan')
-    .map(({ id, name }) => ({ value: String(id), label: name }))];
+  const eligiblePlans = references.filter((reference) => reference.kind === 'plan' && reference.result_classification === kind);
+  const options = [{ value: '', label: enabled && planRequired ? 'Selecione' : 'Sem plano padrão' }, ...eligiblePlans
+    .map(({ id, name, code }) => ({ value: String(id), label: code + ' ' + name }))];
+  const previousPlan = plan && !eligiblePlans.some(({ id }) => String(id) === plan)
+    ? linked.find(({ id }) => String(id) === plan) : undefined;
+  const needsReplacement = previousPlan && (previousPlan.kind !== 'plan' || !previousPlan.analytical
+    || previousPlan.nature !== 'result' || previousPlan.result_classification !== kind);
+  const previousLabel = previousPlan ? previousPlan.code + ' ' + previousPlan.name : '';
 
   function openPlan() {
     planTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -81,11 +88,17 @@ export default function ItemFinancialFields({
       <input type="hidden" name={kind} value={enabled ? '1' : '0'} />
       <fieldset className="items-financial__fields" disabled={disabled}>
         <Select name={kind + '_plan_id'} label="Plano de contas"
-          value={enabled ? plan : ''} options={options} onChange={setPlan}
+          value={enabled ? plan : ''} options={options} onChange={setPlan} searchable
+          placeholder={previousLabel || 'Selecione'}
           required={enabled && planRequired && !readOnly}
           loading={enabled && optionsLoading}
           menuAction={onReferenceCreated ? { label: 'Cadastrar plano de contas', onSelect: openPlan } : undefined}
           error={enabled ? planError : undefined} />
+        {enabled && previousPlan && <p className="business-form__control-start">
+          {needsReplacement
+            ? 'O vínculo atual precisa de revisão. Selecione uma conta compatível ou limpe o campo se for opcional.'
+            : 'A conta inativa pode permanecer neste vínculo.'}
+        </p>}
         {visibleRates.map((rate, index) => <div hidden key={rate.center_id}>
           <input type="hidden" name={name + '[' + index + '][center_id]'} value={rate.center_id} />
           <input type="hidden" name={name + '[' + index + '][percent]'} value={rate.percent} />
@@ -96,6 +109,7 @@ export default function ItemFinancialFields({
           key={String(enabled)}
           rates={visibleRates}
           centers={centers}
+          linked={linked}
           label={'Rateio de ' + title.toLowerCase()}
           name={name}
           onReferenceCreated={onReferenceCreated}
@@ -108,7 +122,7 @@ export default function ItemFinancialFields({
           onChange={setRates}
         />
       </fieldset>
-      {creatingPlan && onReferenceCreated && <ItemFinancialReferenceDialog kind="plan" onClose={closePlan}
+      {creatingPlan && onReferenceCreated && <ItemFinancialReferenceDialog kind="plan" classification={kind} onClose={closePlan}
         onSave={(reference) => {
           onReferenceCreated(reference);
           setPlan(String(reference.id));

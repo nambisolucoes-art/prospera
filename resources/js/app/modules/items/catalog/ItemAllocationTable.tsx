@@ -6,7 +6,7 @@ import Modal from '@/components/Modal/Modal';
 import FormTable from '@/components/FormTable/FormTable';
 import type { ApiErrors } from '@/utils/apiRequest';
 import ItemAllocationEditor from './ItemAllocationEditor';
-import type { Rate, Reference } from './ItemCatalog.types';
+import type { LinkedReference, Rate, Reference } from './ItemCatalog.types';
 
 const percentage = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 type Dialog = { mode: 'add' } | { mode: 'edit'; rate: Rate } | { mode: 'delete' };
@@ -14,6 +14,7 @@ type Dialog = { mode: 'add' } | { mode: 'edit'; rate: Rate } | { mode: 'delete' 
 export default function ItemAllocationTable({
   rates,
   centers,
+  linked,
   disabled,
   loading,
   required,
@@ -27,6 +28,7 @@ export default function ItemAllocationTable({
 }: {
   rates: Rate[];
   centers: Reference[];
+  linked: LinkedReference[];
   disabled: boolean;
   loading: boolean;
   required: boolean;
@@ -55,7 +57,9 @@ export default function ItemAllocationTable({
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
   const canDelete = rates.some(({ center_id }) => selected.includes(center_id));
   const columnCount = readOnly ? 2 : 4;
-  const names = new Map(centers.map((center) => [String(center.id), center.name]));
+  const names = new Map([...linked, ...centers].map(({ id, code, name, active }) => [
+    String(id), code + ' ' + name + (active ? '' : ' (inativo)'),
+  ]));
 
   function open(next: Dialog) {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -101,7 +105,7 @@ export default function ItemAllocationTable({
         <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar centro de custo"
           aria-label="Adicionar centro de custo" aria-haspopup="dialog"
           loading={loading}
-          disabled={disabled || rates.length >= 100 || (!onReferenceCreated && rates.length >= centers.length)}
+          disabled={disabled || rates.length >= 100 || (!onReferenceCreated && !centers.some(({ id }) => !rates.some(({ center_id }) => center_id === String(id))))}
           onClick={() => open({ mode: 'add' })} />
         <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" aria-haspopup="dialog"
           title="Excluir selecionados"

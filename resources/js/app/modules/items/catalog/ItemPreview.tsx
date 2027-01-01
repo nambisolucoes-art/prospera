@@ -47,7 +47,7 @@ export default function ItemPreview({ description, endpoint, onClose }: {
         <dt>Situação</dt><dd><StatusLabel active={item.active} masculine /></dd>
       </PreviewSection>
       {(Object.keys(financialSections) as ContextKind[]).map((kind) => {
-        const plan = data.references.find((reference) => reference.kind === 'plan' && reference.id === item[`${kind}_plan_id`]);
+        const plan = item.linked_references.find((reference) => reference.kind === 'plan' && reference.id === item[`${kind}_plan_id`]);
         const allocation = item[`${kind}_allocation`];
         return <PreviewSection key={kind} title={financialSections[kind]}>
           <dt>Utilização</dt><dd>{item[kind] ? 'Sim' : 'Não'}</dd>
@@ -55,7 +55,7 @@ export default function ItemPreview({ description, endpoint, onClose }: {
             <dt>Plano de contas</dt><dd>{plan?.name ?? 'Sem plano padrão'}</dd>
             <dt>Centros de custo</dt>
             <dd>{allocation.length ? <ul>{allocation.map((rate) => {
-              const center = data.references.find((reference) => reference.kind === 'center' && reference.id === rate.center_id);
+              const center = item.linked_references.find((reference) => reference.kind === 'center' && reference.id === rate.center_id);
               return <li key={rate.center_id}>
                 {center?.name ?? rate.center_id} ({percent.format(Number(rate.percent) / 100)})
               </li>;

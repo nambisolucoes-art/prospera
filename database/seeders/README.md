@@ -51,7 +51,7 @@ Conta **Grupo Horizonte** (`Grupo Horizonte Comércio Ltda`).
 
 ## Plano de contas e centros de custo
 
-A conta recebe quatro planos analíticos (Vendas de mercadorias, Receita de serviços, Despesas administrativas e Despesas operacionais) e quatro centros analíticos (Geral, Administrativo, Comercial e Operações). Em uma base de desenvolvimento já semeada, execute `db:seed --class='Database\Seeders\Items\ChartOfAccountsSeeder'` e `db:seed --class='Database\Seeders\Items\CostCenterSeeder'` para incluir os exemplos que faltam.
+A conta de demonstração recebe um plano hierárquico com quatro naturezas e uma árvore de centros com Administrativo, Comercial, Eventos e Operações. Os seeders `Database\Seeders\Items\ChartOfAccountsSeeder` e `Database\Seeders\Items\CostCenterSeeder` preenchem apenas o cadastro vazio do tipo correspondente. A aplicação opcional em outras contas é feita pelo comando documentado na [convenção contábil](../../docs/convencoes/contabil.md#modelos-iniciais-opcionais).
 
 ## Como os seeders funcionam
 

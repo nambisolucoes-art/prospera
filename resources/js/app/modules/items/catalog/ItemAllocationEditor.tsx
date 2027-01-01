@@ -84,7 +84,7 @@ export default function ItemAllocationEditor({
           label: 'Cadastrar centro de custo', onSelect: () => setCreatingCenter(true),
         } : undefined}
         error={errors.center} options={[{ value: '', label: 'Selecione' }, ...centers
-          .map(({ id, name }) => ({ value: String(id), label: name }))]} />
+          .map(({ id, name, code }) => ({ value: String(id), label: code + ' ' + name }))]} />
       <Field label="Percentual (%)" required inputMode="decimal" value={percent}
         error={errors.percent} onChange={(event) => setPercent(event.target.value)} />
     </form>

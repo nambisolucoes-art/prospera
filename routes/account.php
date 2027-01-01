@@ -71,6 +71,13 @@ Route::middleware(['auth', 'verified', 'account'])
                     ->defaults('registry', $registry)->name('index');
                 Route::get('registros', [FinancialRegistryController::class, 'branch'])
                     ->defaults('registry', $registry)->name('branch');
+                Route::get('cadastrar', [FinancialRegistryController::class, 'create'])
+                    ->defaults('registry', $registry)->name('create');
+                Route::get('{id}/codigo-filho/{segment}', [FinancialRegistryController::class, 'childCode'])
+                    ->whereNumber('id')->where('segment', '[1-9][0-9]{0,14}')
+                    ->defaults('registry', $registry)->name('child-code');
+                Route::get('{id}/editar', [FinancialRegistryController::class, 'edit'])
+                    ->whereNumber('id')->defaults('registry', $registry)->name('edit');
                 Route::post('/', [FinancialRegistryController::class, 'store'])
                     ->defaults('registry', $registry)->name('store');
                 Route::patch('{id}', [FinancialRegistryController::class, 'update'])
