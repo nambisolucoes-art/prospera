@@ -191,15 +191,17 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::prefix('movimentacoes')->name('movements.')->group(function () {
                 Route::get('/', [FinancialMovementController::class, 'index'])->name('index');
                 Route::get('{id}', [FinancialMovementController::class, 'show'])->whereNumber('id')->name('show');
+                Route::get('exportar/{layout}', [FinancialMovementController::class, 'export'])->name('export')
+                    ->whereIn('layout', ['padrao', 'analitico', 'sintetico', 'csv'])->middleware('throttle:30,1');
                 Route::post('transferencias', [FinancialMovementController::class, 'transfer'])->name('transfer');
-                Route::post('saldos-iniciais', [FinancialMovementController::class, 'opening'])->name('opening');
-                Route::post('ajustes', [FinancialMovementController::class, 'adjustment'])->name('adjustment');
+                Route::post('lancamentos', [FinancialMovementController::class, 'entry'])->name('entry');
                 Route::post('{id}/estornar', [FinancialMovementController::class, 'reverse'])
                     ->whereNumber('id')->name('reverse');
             });
 
             Route::get('extrato', [FinancialStatementController::class, 'show'])->name('statement.show');
-            Route::get('extrato/pdf', [FinancialStatementController::class, 'pdf'])->name('statement.pdf');
+            Route::get('extrato/{layout}', [FinancialStatementController::class, 'export'])->whereIn('layout', ['retrato', 'paisagem', 'csv'])
+                ->middleware('throttle:30,1')->name('statement.export');
 
             Route::prefix('formas-de-pagamento')->name('payment-methods.')->group(function () {
                 Route::get('/', [PaymentMethodController::class, 'index'])->name('index');
@@ -215,9 +217,9 @@ Route::middleware(['auth', 'verified', 'account'])
                 ->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('operadoras', 'suppliers')->name('suppliers')->middleware('throttle:60,1');
-                    Route::get('itens', 'items')->name('items');
                     Route::post('/', 'store')->name('store');
                     Route::patch('{id}', 'update')->whereNumber('id')->name('update');
+                    Route::post('{id}/conta-de-deposito', 'settlement')->whereNumber('id')->name('settlement');
                     Route::patch('{id}/ativar', 'activate')->whereNumber('id')->name('activate');
                     Route::patch('{id}/inativar', 'deactivate')->whereNumber('id')->name('deactivate');
                 });
@@ -268,6 +270,7 @@ Route::middleware(['auth', 'verified', 'account'])
                 Route::get('/', [CardReceivableController::class, 'index'])->name('index');
                 Route::get('{id}', [CardReceivableController::class, 'show'])->whereNumber('id')->name('show');
                 Route::post('preparar', [CardReceivableController::class, 'prepare'])->name('prepare');
+                Route::post('compensar', [CardReceivableController::class, 'compensate'])->name('compensate');
                 Route::post('depositos', [CardReceivableController::class, 'clear'])->name('clear');
                 Route::get('depositos/{operation}', [CardReceivableController::class, 'deposit'])
                     ->whereNumber('operation')->name('deposit');
@@ -275,9 +278,6 @@ Route::middleware(['auth', 'verified', 'account'])
                     ->whereNumber('operation')->name('correction');
                 Route::post('depositos/{operation}/estornar', [CardReceivableController::class, 'reverse'])
                     ->whereNumber('operation')->name('reverse');
-                Route::post('cargas', [CardReceivableController::class, 'import'])->name('import');
-                Route::post('cargas/{operation}/estornar', [CardReceivableController::class, 'reverseImport'])
-                    ->whereNumber('operation')->name('reverse-import');
                 Route::post('simular', [CardSaleController::class, 'simulate'])->name('simulate');
                 Route::post('{id}/agenda', [CardSaleController::class, 'reschedule'])->whereNumber('id')->name('reschedule');
             });

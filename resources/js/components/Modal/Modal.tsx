@@ -132,12 +132,17 @@ export default function Modal({ open, title, children, footer, size = 'default',
     }
 
     // Ao enviar, o botão é desabilitado e o foco cai na página. Com a resposta, ele volta ao campo recusado ou ao botão.
+    // Se foi só um controle que saiu da tela, o foco fica na janela: no botão de envio, um Enter gravaria sem querer.
+    let sent = false;
+    const markSent = () => { sent = true; };
+    dialog.addEventListener('submit', markSent);
     const restore = new MutationObserver(() => {
       const layers = document.querySelectorAll('.modalLayer');
       const submit = dialog.querySelector<HTMLElement>('button[type="submit"]');
       if (document.activeElement !== document.body || !submit || submit.matches(':disabled')
         || layers[layers.length - 1] !== dialog.parentElement) return;
-      quietFocus(dialog.querySelector<HTMLElement>('[aria-invalid="true"]') ?? submit);
+      quietFocus(sent ? dialog.querySelector<HTMLElement>('[aria-invalid="true"]') ?? submit : dialog);
+      sent = false;
     });
     restore.observe(dialog, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
 
@@ -159,6 +164,7 @@ export default function Modal({ open, title, children, footer, size = 'default',
     dialog.addEventListener('keydown', trapTab);
     return () => {
       restore.disconnect();
+      dialog.removeEventListener('submit', markSent);
       dialog.removeEventListener('keydown', trapTab);
     };
   }, [isDialogVisible, manageFocus, form]);
@@ -422,6 +428,7 @@ export default function Modal({ open, title, children, footer, size = 'default',
       <div
         className={`modalLayer__dialog modalLayer__dialog--${size} ${className ?? ''}`}
         ref={dialogRef}
+        tabIndex={-1}
         {...watch}
         style={customWidth ? { width: customWidth } : undefined}
         role="dialog"

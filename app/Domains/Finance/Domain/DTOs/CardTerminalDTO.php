@@ -11,8 +11,9 @@ final readonly class CardTerminalDTO
     /** @param list<array{modality:string,from:int,to:int,points:int}> $rates */
     public function __construct(
         public string $name,
-        public ?string $number,
-        public int $settlementAccountId,
+        public string $number,
+        /** Só no cadastro. Depois, muda pela ação própria, com motivo. */
+        public ?int $settlementAccountId,
         public ?int $planId,
         public int $debitDays,
         public string $firstUnit,
@@ -23,13 +24,7 @@ final readonly class CardTerminalDTO
         public Money $fixedFee,
         public array $rates,
         public ?int $supplierId,
-        public ?int $feeItemId,
-        public ?int $feeMethodId,
+        public ?int $feePlanId,
+        public ?int $feeCenterId,
     ) {}
-
-    public function hasFee(): bool
-    {
-        return $this->feesEnabled
-            && ($this->fixedFee->isPositive() || array_any($this->rates, static fn (array $rate): bool => $rate['points'] > 0));
-    }
 }

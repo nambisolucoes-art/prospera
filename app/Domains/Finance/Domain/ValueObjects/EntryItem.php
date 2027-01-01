@@ -17,7 +17,8 @@ final readonly class EntryItem
     /** @param list<EntryLine> $lines */
     public function __construct(
         public ?int $id,
-        public int $itemId,
+        /** Nulo na taxa da operadora, classificada pela maquineta. */
+        public ?int $itemId,
         public string $description,
         public string $unit,
         public string $unitLabel,

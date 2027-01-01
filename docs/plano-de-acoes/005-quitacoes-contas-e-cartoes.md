@@ -136,7 +136,7 @@ O protótipo não prova segurança. Nele a permissão de saldo é uma simulaçã
 | E360: uma conta de cartões a receber para todas as maquinetas | Não copiar. Uma por maquineta [R] |
 | Supera: **Pagamento** e **Recebimento** são um tipo técnico por lado: cartão de crédito, cheque, dinheiro, adiantamento para fornecedor, adiantamento para cliente, boleto, crédito de devoluções, permuta, PIX e TED. Ao menos um é obrigatório, e nenhum muda após criar | Confirma o desenho da seção 5: descrição livre e comportamento por lado. Dinheiro, PIX, TED e boleto viram um só, `direct`, porque fazem a mesma coisa |
 | Supera: tipos de conta fixos: caixa, corrente, poupança, investimento, outros, adiantamento de fornecedor, adiantamento de cliente | Tipos livres com natureza técnica. Adiantamento não é conta, e sim crédito por pessoa (5.2) |
-| Supera: movimentação tem dois tipos, transferência entre contas e lançamento para saldo | Adotar, separando saldo inicial de ajuste |
+| Supera: movimentação tem dois tipos, transferência entre contas e lançamento para saldo | Adotar os dois, num cadastro só (10.3) |
 | Supera: cheque com situações aberto, compensado, devolvido, trocado, repassado a fornecedor e perdido | Referência para a F17 |
 | Supera: cartão a receber com situações aberto e compensado, e estorno de várias parcelas | Adotar, com estorno por depósito |
 | Supera: transferência com duas linhas na listagem | Não copiar. Uma linha [D] |
@@ -731,8 +731,7 @@ Usar uma conta e ver o saldo dela são permissões diferentes [D]. Quem só usa 
 | Cards, totais do topo e movimentação no período | Mascarados |
 | Seletores de conta | Só o nome, para todos |
 | Extrato, PDF e exportação | Exigem também a permissão de saldo. Somar as linhas desde o início revelaria o saldo |
-| Ajuste por contagem | Exige a permissão, porque mostra a diferença |
-| Movimentações entre contas | Saldo inicial e ajuste não entram na lista. Numa conta nova, a abertura é o próprio saldo |
+| Movimentações entre contas | Lançamento para saldo não entra na lista nem pode ser cadastrado. Numa conta nova, ele é o próprio saldo |
 | Aviso de ajuste posterior | Só a data, sem valores |
 | Cartões a receber e a pagar | Nenhum total de tela, de cartão ou de linhas selecionadas. As linhas continuam, pois são o trabalho do operador |
 | Totais de recebido por conta | Omitidos quando há filtro por conta |
@@ -763,18 +762,22 @@ Conta do sistema não aceita transferência, ajuste, saldo inicial nem exclusão
 
 ### 8.2 Maquinetas
 
-`card_terminals`, da empresa principal: descrição, número, operadora, conta intermediária, conta de liquidação, prazos, habilitar taxas, item de despesa, forma de pagamento da taxa (com comportamento `withheld`), situação. Conta intermediária e conta de liquidação são campos distintos.
+`card_terminals`, da empresa principal: nome, código de identificação, operadora, conta intermediária, conta de liquidação, prazos, controle de taxas, plano de contas e centro de custos das taxas, situação. Conta intermediária e conta de liquidação são campos distintos.
 
 - **Operadora é o fornecedor da taxa:** um só campo, para que um depósito nunca tenha duas contrapartes.
 - O **plano de contas** aparece na ficha da maquineta, mas é gravado só na conta intermediária.
-- Operadora, item de despesa, plano de contas e forma são **seleções dos cadastros**, nunca texto livre [D].
+- Operadora, planos de contas e centro de custos são **seleções dos cadastros**, nunca texto livre [D].
+- **Obrigatórios [D]:** nome, código, conta de destino, prazo do débito, prazo do primeiro repasse e periodicidade dos demais. O plano de contas dos recebíveis segue a exigência de Maquinetas na configuração contábil, ligada por padrão.
+- **Maquinetas anteriores** sem esses dados continuam funcionando, aparecem como Cadastro incompleto e são cobradas na próxima edição. Nada é preenchido pelo sistema.
+
+**Troca da conta de destino [D]** é uma ação própria, com motivo e auditoria. Recebíveis pendentes seguem a conta nova. Depósitos já compensados, e a correção deles, ficam na conta original.
 
 **Prazo ("bom para"):** primeiro repasse em dias corridos ou meses; demais mensais ou a cada N dias. Mensal calcula sempre pela primeira data: 29/11, 29/12, 29/01, 28/02. As datas sugeridas podem ser editadas na simulação, em ordem e nunca antes da venda. Não há ajuste por dia útil: no exemplo do Supera, 03/01/2027 é domingo.
 
 **Taxas** em `card_terminal_rates`: modalidade, parcelas de e até, percentual, valor fixo por operação. Quatro taxas: **débito**, **crédito à vista**, **crédito parcelado** e **fixa por operação** [D]. A fixa nunca é multiplicada pelos repasses.
 
-- Alguma taxa maior que zero exige operadora, item e forma. O item precisa ter classificação de despesa e, se exigido, rateio. Taxa zero não exige nada nem gera despesa [D].
-- Mudar a maquineta não altera vendas antigas: cada transação guarda percentuais, prazos, fornecedor, item e forma.
+- **Controle ligado exige tudo [D]:** operadora, plano de contas da despesa, centro de custos se Contas a pagar exigir, e cada taxa. Zero é uma taxa válida, e vazio é recusado. Item e forma de pagamento não são pedidos: a taxa é um lançamento sem item, quitado por retenção.
+- Mudar a maquineta não altera vendas antigas: cada transação guarda percentuais, prazos, fornecedor e classificação. Venda anterior sem classificação usa a atual da maquineta.
 - Inativa não recebe vendas novas e continua compensando até zerar.
 
 ### 8.3 Venda no cartão
@@ -801,13 +804,21 @@ Conta do sistema não aceita transferência, ajuste, saldo inicial nem exclusão
 
 **Um registro para cada depósito real [D].** Gera uma operação e **uma linha no banco**, que abre a composição. Todos os recebíveis de um depósito têm a mesma operadora e a mesma conta de destino.
 
-**O sistema não agrupa sozinho [D].** Com mais de um recebível selecionado, o operador escolhe antes de prosseguir, sem opção pré-marcada:
+**Duas operações distintas [D]:**
 
-- **Um só depósito** com todos;
-- **Um depósito para cada recebível**;
-- **Montar os depósitos**, distribuindo os recebíveis.
+| | Compensar | Conciliar depósito |
+| --- | --- | --- |
+| Para quê | O banco mostra o líquido previsto | O banco mostra outro valor |
+| Pede | Só a data | Data, valor depositado, taxa cobrada, referência, devoluções descontadas |
+| Seleção | Uma ou várias maquinetas | Recebíveis de um depósito |
+| Resultado | Sempre integral, com a taxa prevista | Integral, ou parcial com a natureza da diferença |
+| Depósitos | Um por maquineta, na conta cadastrada nela | Um |
 
-Cada depósito tem sua data, valor e referência. Dois depósitos no mesmo dia e na mesma conta são duas linhas. Estornar um não toca no outro.
+A conta nunca vem da requisição: o servidor usa a da maquineta, e conta inativa impede a operação. **Corrigir compensação** muda data e taxa de um depósito e pede motivo; outra divergência vai para a conciliação. Recebíveis parciais já gravados são preservados.
+
+**Quatro atos diferentes:** desfazer a compensação anula o depósito; estornar a baixa anula o recebimento; a devolução registra dinheiro que voltou ao cliente e nasce só no título; a devolução descontada é apenas vinculada na conciliação, sem novo movimento de devolução.
+
+Na conciliação:
 
 **O operador informa, o sistema não deduz [D]:**
 
@@ -840,9 +851,9 @@ Cada depósito tem sua data, valor e referência. Dois depósitos no mesmo dia e
 
 Depois das cinco: recebíveis 0, banco 254,80, despesa 5,20, receita 260,00.
 
-- **A taxa** é um `financial_entries` a pagar, `origin = card_fee`, um por depósito, com um item para cada item de despesa das maquinetas envolvidas, já quitado na mesma operação. Passa pela mesma classificação e rateio das demais despesas. Aparece em "Todas" e em "Quitadas", nunca em "Em aberto".
+- **A taxa** é um `financial_entries` a pagar, `origin = card_fee`, um por depósito, com uma linha por classificação, já quitado na mesma operação. Passa pela mesma classificação e rateio das demais despesas. Aparece em "Todas" e em "Quitadas", nunca em "Em aberto".
 - **Vários recebíveis no mesmo depósito:** taxa cobrada, desconto e diferença podem ser informados por recebível. Se o operador só tem o total, "Distribuir" reparte a taxa pelo maior resto, com peso na prevista, ou no bruto se a prevista for zero. A diferença **não** é distribuída: ele indica o recebível.
-- Líquido zero é aceito, sem linha no banco. Taxa cobrada em maquineta sem taxas configuradas é recusada no campo até informar operadora, item e forma.
+- Líquido zero é aceito, sem linha no banco. Taxa cobrada em maquineta sem taxas configuradas é recusada no campo até informar operadora e classificação.
 - **Momento contábil da taxa:** na compensação, conforme o pedido. Reconhecer na venda é questão C8.
 - Fornecedor ou item inativado depois da venda não impede compensar.
 
@@ -856,14 +867,15 @@ Depois das cinco: recebíveis 0, banco 254,80, despesa 5,20, receita 260,00.
 
 **Estornar** desfaz aquele depósito inteiro: recebíveis voltam, o banco devolve, as quitações da taxa e das devoluções descontadas são desfeitas. O lançamento da taxa fica **Cancelado e consultável** (6.7). "Corrigir depósito" estorna e refaz sem o item errado, em uma transação.
 
-**Fora desta entrega:** fluxo próprio de contestação, antecipação e dia útil. Para vendas anteriores ao uso do sistema haverá carga de recebíveis em aberto (`card_opening`), que cria agenda e movimento juntos, sem receita. Nesse caso `card_transactions` aponta para a operação de carga, e não para um pagamento. Um CHECK exige exatamente um dos dois.
+**Fora desta entrega:** fluxo próprio de contestação, antecipação e dia útil. A carga de repasses de vendas anteriores ao sistema existiu e foi **retirada a pedido** em 01/01/2027: não há mais tela, rota nem permissão. Cargas já gravadas (`card_opening`) continuam no histórico e podem ser compensadas. Nelas, `card_transactions` aponta para a operação de carga, e não para um pagamento. Um CHECK exige exatamente um dos dois.
 
 ### 8.5 Tela
 
 - **Filtros:** maquineta, conta de compensação, número do recibo, situação, com pendência, tipo de data (prevista, compensação ou venda), período com data inicial e final, contraparte.
 - **Indicadores do filtro:** total a receber, previsto até hoje, total compensado.
 - **Colunas:** prevista para, contraparte, maquineta, recibo e parcela, bruto, taxa, líquido, situação. Em telas largas, também data do recebimento original, data da compensação e conta. A diferença entre previsto e cobrado só aparece quando existe.
-- **Ações:** compensar uma ou várias, ajustar agenda, ver o recebimento de origem, ver a composição do depósito, estornar o depósito.
+- **Ordem:** data do pagamento, da mais recente à mais antiga, com os recebíveis da mesma venda juntos. Situação não muda a posição, e compensar, corrigir ou desfazer preserva página, filtros e ordem. "Previsão mais próxima" é opcional.
+- **Ações:** compensar uma ou várias, conciliar depósito, abrir o título com dois cliques, ajustar agenda, ver o recebimento de origem, ver a composição do depósito, corrigir e desfazer a compensação. Compensar fica no alto da tabela, e as outras, no menu Ações. As janelas do recebível e do depósito só informam, também no extrato e na ficha [D]. Não há botão de compensar por linha.
 
 ## 9. Cartões a pagar
 
@@ -1023,23 +1035,24 @@ Caixa **"Registrar recebimento agora"** (ou pagamento), no mesmo padrão da seç
 
 ### 10.3 Movimentações entre contas
 
-**Transferência [D]:** tipo, conta de origem, conta de destino, data, número do documento, descrição, valor. Sem Histórico.
+> Refeita em 01/01/2027, por determinação do responsável (T108 do 006). Saldo inicial e ajuste por contagem deixaram de existir como operações próprias.
 
-- Uma operação, duas pontas, tudo ou nada. Uma linha na listagem, e uma em cada extrato.
-- Origem diferente do destino. Contas ativas. Naturezas `cash`, `institution`, `investment` e `transit`. O motor recusa contas de empresas diferentes, mesmo que hoje só exista a principal.
-- **Tipo** separa transferência de lançamento para saldo, como na referência. Depósito, sangria e aplicação são sugestões da descrição.
-- **Colunas da listagem:** data, tipo, origem, destino, documento, descrição, valor, situação.
+O botão **Transferir** abre a aba **Cadastro**, sem janela. O primeiro campo é o **Tipo de lançamento [D]**:
 
-**Lançamento para saldo.** Campos [D]: tipo, conta, data, documento, descrição, crédito ou débito, valor. Justificativa e as regras abaixo são [R].
+| Tipo | Campos, todos obrigatórios |
+| --- | --- |
+| Transferência entre contas | Conta de origem, conta de destino, data, número do documento, descrição, valor |
+| Lançamento para saldo | Conta, data, número do documento, descrição, tipo de movimentação (crédito ou débito), valor |
 
-| Tipo | Para quê | Regras |
-| --- | --- | --- |
-| Saldo inicial | Posição ao fim do dia D | Um vigente por conta. Movimentos só depois de D. Zero grava só a data |
-| Ajuste autorizado | Diferença sem origem identificada | Justificativa obrigatória. O operador informa o saldo contado, e o servidor calcula valor e sentido, crédito ou débito, e guarda os dois saldos (4.2) |
-| Correção | Registro errado | Não é lançamento livre: estorno mais novo registro ligado |
-| Estorno | Anular operação | Seção 4.6 |
+Sem Histórico nos dois.
 
-**Tipo, sentido e justificativa aparecem na listagem e no extrato [D].** Não é receita nem despesa. Aparece em "Ajustes", fora do resultado, até o contador definir a contrapartida [C9].
+- **Transferência:** uma operação, duas pontas, tudo ou nada. Uma linha na listagem, e uma em cada extrato. Origem diferente do destino. Contas ativas da empresa principal.
+- **Lançamento para saldo:** uma conta só. Saldo inicial é um crédito na conta nova. Sangria ou retirada é um débito. Não há limite de um por conta nem data-base. Exige também a permissão de ver saldo.
+- Nenhum dos dois é receita nem despesa. O lançamento para saldo fica fora do resultado até o contador definir a contrapartida [C9].
+- Conta que não aceita saldo negativo recusa o débito que a deixaria negativa em qualquer dia.
+- **Corrigir** e **Estornar** ficam na coluna Ações. Corrigir usa a mesma aba Cadastro e grava estorno e registro novo juntos. A janela de detalhes só informa, também no extrato.
+- **Registros antigos** de saldo inicial e ajuste por contagem continuam no histórico, com o nome Lançamento para saldo, e seguem as regras em que nasceram: conta com saldo inicial antigo só aceita movimento depois dele, e registro anterior a uma contagem pede confirmação. Corrigir um deles gera um lançamento para saldo comum.
+- **Colunas da listagem:** data, tipo, origem, destino, documento, descrição, valor, situação, ações.
 
 **Filtros:** texto, documento, datas, conta, tipo, incluir contas inativas.
 
@@ -1094,20 +1107,22 @@ O operador diário usa só o primeiro grupo. Cada item aparece por permissão, e
 
 - **Filtros [D]:** conta, data inicial, data final, exibir estornos, só movimentações entre contas.
 - **Indicadores:** saldo anterior, créditos, débitos, saldo final. Bloqueado e disponível não aparecem, porque não há regra que os produza.
-- **Linhas** agrupadas por dia: documento, descrição, tipo, valor, saldo acumulado e acesso à origem. Cada dia fecha com entradas, saídas e saldo do dia.
+- **Linhas** agrupadas por dia: tipo, descrição, contraparte, documento, valor, saldo acumulado e acesso à origem. A linha do dia traz a quantidade de movimentos visíveis e ocultos, os créditos, os débitos e o saldo do dia, e abre ou recolhe as movimentações.
 - **Ordem:** data e sequência de registro. Lançamento com data passada mostra "registrado em".
 - **Uma quitação com várias parcelas na mesma conta é uma linha**, como no banco. Um depósito de cartão também, com expansão para os recebíveis.
-- **Dia dividido entre páginas** aparece como continuação, e o fechamento só na última parte.
+- **Dia dividido entre páginas** aparece como continuação, sempre com os totais do dia inteiro.
 
 **Só movimentações entre contas** inclui os estornos de transferências.
 
 **Filtro nunca falseia saldo [D].** O saldo acumulado é calculado sobre todos os movimentos e só depois as linhas são ocultadas. Com filtro ativo a tela mostra três coisas distintas: saldo real da conta, total das linhas visíveis e aviso de linhas ocultas. Ocultar estornos esconde só pares completos dentro do período.
 
-**Nomenclatura por natureza:** banco e caixa usam entradas, saídas e saldo; cartões a receber usam vendido, repassado e a receber; cartão corporativo usa compras, pagamentos e a pagar.
+**Nomenclatura por natureza:** banco e caixa usam créditos, débitos e saldo; cartões a receber usam vendido, compensado e a receber; cartão corporativo usa compras, pagamentos e a pagar.
 
 **Sem a permissão de saldo, o extrato não abre** (7.4).
 
-**PDF [D]:** traz os mesmos filtros, totais e avisos da tela, inclusive **quantas linhas estão ocultas, o total das visíveis e a frase de que o saldo é o real da conta**. Usa a mesma consulta da tela, o gerador que já existe em `app/Support/Pdf` e traz empresa, conta, período, filtros, saldos, agrupamento diário e data de emissão. Respeita filtros e permissões. Limite inicial de 5.000 linhas, cerca de 95 páginas, a confirmar por medição. Acima disso recusa e pede período menor, sem cortar. A exportação é registrada na auditoria.
+**PDF e CSV [D]:** o CSV traz uma linha por movimentação, com os filtros da tela e o mesmo limite. O PDF traz os mesmos filtros, totais e avisos da tela, inclusive **quantas linhas estão ocultas, o total das visíveis e a frase de que o saldo é o real da conta**. Usa a mesma consulta da tela, o gerador que já existe em `app/Support/Pdf` e traz empresa, conta, período, filtros, saldos, agrupamento diário e data de emissão. Respeita filtros e permissões. Limite de 5.000 linhas, que em PDF podem passar de 280 páginas em pé e 370 deitadas quando há muita composição. Acima disso recusa e pede período menor, sem cortar. A exportação é registrada na auditoria.
+
+**Formatos do PDF [D]:** o botão abre o menu com **Retrato** (data em cada linha, um só valor com C ou D) e **Paisagem** (agrupado por dia, com créditos e débitos em colunas). Os dois abrem com o saldo anterior e fecham com dois quadros: a movimentação do período por forma de pagamento ou operação, cuja soma fecha com créditos e débitos reais, e os saldos. A composição do depósito e da fatura sai recuada, dentro do histórico e sem saldo, só para quem pode ver recebíveis ou faturas. Na conta de cartão a receber ela mostra o bruto, que é o que sai da conta. No cartão da empresa, só as faturas dele.
 
 ### 11.1 Recibos e demonstrativos
 
@@ -1196,12 +1211,10 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `account.financial-periods`: `view`, `close`, `reopen` | Bloqueio financeiro por data (4.7) |
 | **`account.financial-balances.view`** | Ver saldo. Independe de usar a conta (7.4) |
 | `account.financial-statements`: `view`, `export` | Exigem também ver saldo |
-| `account.financial-transfers`: `list`, `create`, `reverse` | Sem exigir saldo |
-| `account.opening-balances`: `create`, `reverse` | |
-| `account.balance-adjustments`: `create`, `reverse` | Exigem também ver saldo |
+| `account.financial-transfers`: `list`, `export`, `create`, `reverse` | Sem exigir saldo |
+| `account.balance-adjustments`: `create`, `reverse` | Lançamento para saldo. Exigem também ver saldo |
 | `account.card-terminals`: `list`, `view`, `create`, `update`, `activate`, `deactivate` | |
 | `account.card-receivables`: `list`, `view`, `reschedule`, `clear`, `reverse` | `reschedule` é Ajustar agenda |
-| `account.card-receivables.import` | Carga de recebíveis antigos |
 | `account.corporate-cards`, `account.card-brands`: `list`, `create`, `update`, `activate`, `deactivate` | |
 | `account.card-bills`: `list`, `view`, `reschedule`, **`close`**, **`reopen`**, **`pay`**, **`reverse`**, **`refund-credit`**, `import` | Fechar, desfazer, pagar, estornar e registrar reembolso do emissor são separadas. `reverse` estorna pagamento e reembolso |
 | `account.companies.promote` | Trocar a empresa principal (2.2) |

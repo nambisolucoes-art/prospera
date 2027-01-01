@@ -10,9 +10,12 @@ final readonly class CreateCardTerminalData
 {
     private function __construct(public CardTerminalDTO $terminal) {}
 
-    /** @param array<string,mixed> $input */
-    public static function fromInput(array $input): self
+    /**
+     * @param  array<string,mixed>  $input
+     * @param  array{plan:bool,center:bool}  $required
+     */
+    public static function fromInput(array $input, array $required): self
     {
-        return new self(CardTerminalInput::from($input));
+        return new self(CardTerminalInput::from($input, $required, creating: true));
     }
 }

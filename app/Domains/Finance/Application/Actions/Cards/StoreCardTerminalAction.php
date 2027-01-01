@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Actions\Cards;
 
-use App\Domains\Accounting\Domain\Enums\AccountingModule;
+use App\Domains\Finance\Application\Queries\Cards\CardTerminalRequirementsQuery;
+use App\Domains\Finance\Application\Queries\Cards\SettlementDestinationQuery;
 use App\Domains\Finance\Domain\DTOs\CardTerminalDTO;
 use App\Domains\Finance\Domain\DTOs\FinancialAccountDTO;
 use App\Domains\Finance\Domain\DTOs\FinancialAccountTypeDTO;
 use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
-use App\Domains\Finance\Domain\Enums\SettlementBehavior;
 use App\Domains\Finance\Domain\Models\CardTerminal;
 use App\Domains\Finance\Domain\Models\FinancialAccount;
 use App\Domains\Finance\Domain\Models\FinancialAccountType;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Domains\Items\Domain\Models\ItemFinancialReference;
-use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,13 +26,18 @@ final readonly class StoreCardTerminalAction
 {
     private const TYPE = 'card_receivable';
 
+    public function __construct(private CardTerminalRequirementsQuery $requirements) {}
+
     public function execute(FinanceContext $context, CardTerminalDTO $data, ?CardTerminal $terminal): CardTerminal
     {
         $plan = $data->planId === null ? null : ItemFinancialReference::query()
             ->where('account_id', $context->accountId)->find($data->planId);
+        // A entrada já foi cobrada. Aqui vale a exigência do momento em que a conta está travada.
+        $required = $this->requirements->execute($context->accountId);
         $errors = [
-            ...($data->planId !== null && $plan === null ? ['plan_id' => 'Selecione um plano de contas válido.'] : []),
-            ...$this->settlementAccount($context, $data, $terminal), ...$this->fee($context, $data, $terminal),
+            ...($plan === null && ($required['plan'] || $data->planId !== null) ? ['plan_id' => 'Selecione o plano de contas dos recebíveis.'] : []),
+            ...$this->settlementAccount($context, $data, $terminal),
+            ...($data->feesEnabled ? $this->fee($context, $data, $terminal, $required['center']) : []),
         ];
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
@@ -91,61 +95,44 @@ final readonly class StoreCardTerminalAction
     /** @return array<string,string> */
     private function settlementAccount(FinanceContext $context, CardTerminalDTO $data, ?CardTerminal $terminal): array
     {
-        $account = DB::table('financial_accounts as account')
-            ->join('financial_account_types as type', 'type.id', '=', 'account.type_id')
-            ->where('account.company_id', $context->companyId)->where('account.system_managed', false)
-            ->where('account.id', $data->settlementAccountId)->where('type.nature', FinancialAccountNature::Institution->value)
-            ->first(['account.id', 'account.active']);
-        $kept = $terminal?->settlement_account_id === $data->settlementAccountId;
+        if ($terminal !== null) {
+            return in_array($data->settlementAccountId, [null, $terminal->settlement_account_id], true) ? []
+                : ['settlement_account_id' => 'Use Alterar conta de depósito, que pede o motivo.'];
+        }
 
-        return $account !== null && ($account->active || $kept) ? []
+        return SettlementDestinationQuery::active($context, (int) $data->settlementAccountId)->exists() ? []
             : ['settlement_account_id' => 'Selecione uma conta de banco ativa.'];
     }
 
     /**
-     * Taxa maior que zero vira despesa na compensação: precisa dizer de quem, com qual item e por qual forma.
+     * A taxa vira despesa sozinha na compensação: tudo o que ela precisa é definido aqui.
      *
      * @return array<string,string>
      */
-    private function fee(FinanceContext $context, CardTerminalDTO $data, ?CardTerminal $terminal): array
+    private function fee(FinanceContext $context, CardTerminalDTO $data, ?CardTerminal $terminal, bool $centerRequired): array
     {
-        if (! $data->hasFee()) {
-            return [];
-        }
         $errors = [];
         $supplier = DB::table('suppliers')->where('company_id', $context->companyId)->where('id', $data->supplierId)
             ->first(['active']);
         if ($supplier === null || (! $supplier->active && $terminal?->supplier_id !== $data->supplierId)) {
             $errors['supplier_id'] = 'Selecione a operadora que cobra a taxa.';
         }
-        $method = DB::table('payment_methods')->where('account_id', $context->accountId)->where('id', $data->feeMethodId)
-            ->where('payment_behavior', SettlementBehavior::Withheld->value)->first(['active']);
-        if ($method === null || (! $method->active && $terminal?->fee_method_id !== $data->feeMethodId)) {
-            $errors['fee_method_id'] = 'Selecione uma forma que seja retida no repasse do cartão.';
+        $reference = static fn (string $kind, ?int $id, ?int $kept): bool => DB::table('item_financial_references')
+            ->where('account_id', $context->accountId)->where('kind', $kind)->where('analytical', true)->where('id', $id)
+            ->when($kind === 'plan', fn ($query) => $query->where('result_classification', 'expense'))
+            ->where(fn ($query) => $query->where('active', true)->orWhere('id', $kept))->exists();
+        if (! $reference('plan', $data->feePlanId, $terminal?->fee_plan_id)) {
+            $errors['fee_plan_id'] = 'Selecione um plano de contas de despesa.';
         }
-
-        $item = DB::table('items')
-            ->leftJoin('item_financial_references as plan', fn ($join) => $join->on('plan.id', '=', 'items.expense_plan_id')
-                ->where('plan.active', true))
-            ->where('items.account_id', $context->accountId)->where('items.id', $data->feeItemId)
-            ->where('items.expense', true)->first(['items.id', 'items.active', 'plan.id as plan_id']);
-        if ($item === null || (! $item->active && $terminal?->fee_item_id !== $data->feeItemId)) {
-            $errors['fee_item_id'] = 'Selecione o item de despesa da taxa.';
-        } elseif ($item->plan_id === null) {
-            $errors['fee_item_id'] = 'Este item não tem plano de contas de despesa ativo. Complete o cadastro dele.';
-        } elseif (Client::query()->findOrFail($context->accountId)
-            ->accountingRequirements(AccountingModule::Payables)->costCenterRequired && $this->unallocated((int) $item->id)) {
-            $errors['fee_item_id'] = 'Este item não tem centro de custos de despesa ativo, que a conta exige.';
+        if ($data->feeCenterId === null) {
+            // A taxa é uma conta a pagar, e segue a exigência dela.
+            if ($centerRequired) {
+                $errors['fee_center_id'] = 'Selecione o centro de custos da despesa com taxas.';
+            }
+        } elseif (! $reference('center', $data->feeCenterId, $terminal?->fee_center_id)) {
+            $errors['fee_center_id'] = 'Selecione um centro de custos válido.';
         }
 
         return $errors;
-    }
-
-    private function unallocated(int $itemId): bool
-    {
-        $centers = DB::table('item_allocations')->where('item_id', $itemId)->where('kind', 'expense')
-            ->join('item_financial_references as center', 'center.id', '=', 'item_allocations.center_id')->pluck('center.active');
-
-        return $centers->isEmpty() || $centers->contains(static fn ($active): bool => ! $active);
     }
 }

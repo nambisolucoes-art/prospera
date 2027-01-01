@@ -44,11 +44,16 @@ final readonly class PrepareCardClearingQuery
                 // Mesma operadora e mesma conta podem dividir um depósito.
                 'group' => CardReceivableSourceQuery::operatorKey($row).'-'.$row->settlement_account_id,
                 'operator_key' => CardReceivableSourceQuery::operatorKey($row),
-                'operator' => $row->operator ?? $row->terminal_name, 'financial_account_id' => (string) $row->settlement_account_id,
-                'account' => $row->settlement_account,
+                // Na compensação, cada maquineta é um depósito.
+                'terminal_key' => $row->terminal_id.'-'.CardReceivableSourceQuery::operatorKey($row),
+                'operator' => $row->operator ?? $row->terminal_name,
+                'account' => $row->settlement_account, 'account_id' => (int) $row->settlement_account_id,
                 'impediment' => match (true) {
                     $row->reversal_operation_id !== null => 'A venda foi estornada.',
                     ! $balance->open->isPositive() => 'Já foi compensado ou cancelado.',
+                    // A correção fica na conta original, e quem a confere é a gravação.
+                    $restored === null && ! $row->settlement_active => 'A conta '.$row->settlement_account.' está inativa. Troque a conta de '
+                        .'depósito da maquineta '.$row->terminal_name.', em Maquinetas.',
                     default => null,
                 },
             ];
@@ -57,11 +62,6 @@ final readonly class PrepareCardClearingQuery
         return [
             'receivables' => $receivables->all(),
             'refunds' => $this->refunds($context, array_values($receivables->pluck('operator_key')->unique()->all()), $correcting),
-            'accounts' => DB::table('financial_accounts as account')
-                ->join('financial_account_types as type', 'type.id', '=', 'account.type_id')
-                ->where('account.company_id', $context->companyId)->where('account.active', true)
-                ->where('type.nature', 'institution')->orderBy('account.name')->get(['account.id', 'account.name'])
-                ->map(static fn (\stdClass $row): array => ['value' => (string) $row->id, 'label' => $row->name])->all(),
             'natures' => CardPendingNature::options(), 'today' => $context->today->toDateString(),
         ];
     }

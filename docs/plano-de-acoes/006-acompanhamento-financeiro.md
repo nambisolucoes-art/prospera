@@ -7,10 +7,10 @@ Fonte persistente de contexto para a execução dos planos [004](004-modulo-fina
 | Campo | Valor |
 | --- | --- |
 | F0 | Encerrada em 01/01/2027 |
-| Em desenvolvimento | Cartões a receber e Extrato de contas: revisão visual e de uso |
+| Em desenvolvimento | Cartões a receber, Maquinetas, Extrato e Movimentações entre contas: revisão visual e de uso |
 | Próxima | Conferência com a pessoa do financeiro e questões contábeis, antes de dados reais |
 | Último lote aprovado | Operações em lote e ajustes finais, em 01/01/2027, para dados de teste |
-| Ramo | `feat/operacoes-financeiras-em-lote`, a partir da `main` em `2a9fc99` (PR nº 6). Sem deploy |
+| Ramo | `feat/cartoes-e-extrato`, local, a partir da `main` em `9db2e38` (PR nº 7). Sem commit nem envio |
 | Banco de homologação | `prospera`, no PostgreSQL local. Cópia anterior ao financeiro em arquivo temporário da sessão |
 
 ## Responsabilidades
@@ -147,6 +147,19 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o
 | T96 | Navegação que substitui a própria página, como recarregar a lista ou seguir depois de gravar, não pergunta | O formulário continua montado, ou já foi gravado |
 | T97 | A última linha da tabela de formas acompanha a assinatura do recibo | Assinatura nunca fica sozinha na folha |
 | T98 | Toda `Modal` com campos entra na proteção de alterações não salvas, sem nada a configurar | Uma regra só, em vez de um aviso em cada janela. X e Cancelar continuam fechando direto |
+| T99 | Compensar pede só a data e grava um depósito por maquineta, na conta dela. Divergência tem ação própria, Conciliar depósito. Substitui a janela única com "O valor do banco é outro" | Determinação do responsável em 01/01/2027: o fluxo misturava compensação, taxa, conciliação e devolução |
+| T100 | Previsões em dias diferentes no mesmo depósito geram um aviso, sem separar sozinho | Antecipação junta datas. Só o extrato do banco responde |
+| T101 | O extrato usa `MainTable`: o dia é a linha, e as movimentações abrem abaixo dele | Mesma animação, colunas ajustáveis e paginação das listagens |
+| T102 | A composição do depósito aparece recuada e sem saldo | Não é movimentação: o banco teve um só crédito |
+| T103 | Saldo bloqueado não aparece no extrato | O Prospera não tem bloqueio de saldo. O que a operadora deve fica na conta da maquineta |
+| T104 | A taxa de cartão é classificada na maquineta por plano e centro, e o lançamento dela não tem item | Item e forma só existiam porque o Supera pede. Vendas e maquinetas antigas continuam pela classificação anterior |
+| T105 | Exigência de plano para Maquinetas nasce ligada, e a de Cartões da empresa, desligada. Nenhuma das duas tem centro de custos | O pedido manda ligar a primeira. As duas classificam saldo patrimonial, que não tem centro |
+| T106 | Troca da conta de destino vale para os recebíveis pendentes, nunca para o que já foi compensado | O dinheiro que falta cair vai para o banco novo. O histórico não é reescrito |
+| T107 | Foco da janela só volta ao botão de envio depois de um envio | Um controle que sumia levava o foco ao botão, e o Enter gravava sem querer |
+| T108 | Movimentações tem um cadastro só, com transferência e lançamento para saldo a crédito ou a débito. Saldo inicial e ajuste por contagem saem das telas e das rotas | Determinação do responsável em 01/01/2027: a pessoa credita ou debita direto, como no Supera. Os registros antigos ficam no histórico |
+| T109 | A tela envia a conta que mostrou, só para conferência. Se a maquineta mudou de conta, a gravação é recusada | A conta continua vindo do cadastro. Sem isso, o depósito caía em conta diferente da exibida, sem aviso |
+| T110 | A correção só aceita recebíveis que já estavam no depósito | Um recebível de fora cairia na conta original do depósito, e não na da maquineta dele |
+| T111 | O PDF do extrato tem dois formatos, Retrato e Paisagem, escolhidos no botão, com quadros finais de resumo e saldo. Inclui a composição de depósitos e faturas, para quem pode vê-los | Determinação do responsável em 01/01/2027, no visual do Supera. Sem saldo bloqueado (T103), sem CPF ou CNPJ na linha e sem cheque compensado, que não existem aqui |
 
 ## Problemas e correções
 
@@ -265,6 +278,14 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o
 | 111 | Ajustes | Auditor e homologador | Data escolhida só com o mouse no calendário e opção criada pelo "+" de um seletor não contavam como alteração | `announceEdit` avisa a ficha; as janelas de unidade e de centro de custos ficam dentro dela | Sim |
 | 112 | Ajustes | Homologador e usabilidade | Acabamento: a quitação rápida pedia para atualizar sem oferecer o botão; o foco se perdia em Tentar novamente | Atualizar lista aparece na recusa e renova a chave do envio, também na devolução; o foco fica no botão ou vai para a ficha | Sim. Foco em Tentar novamente só pelo desenvolvedor |
 | 113 | Ajustes | Auditor | O aviso de recusa continuava na devolução, no cancelamento e no estorno depois de atualizar o saldo; falha ao atualizar a lista da quitação rápida não avisava | O aviso sai com o saldo novo, e a falha aparece na tela | Pelo desenvolvedor, na devolução e na quitação rápida |
+| 114 | Cartões | Auditor | Importante. Troca de conta com a janela aberta gravava o depósito na conta nova, sem avisar | Conferência da conta exibida, com conflito (T109) | Sim, por teste |
+| 115 | Cartões | Auditor | Importante. Requisição montada incluía na correção um recebível de fora do depósito | Recusa (T110) | Sim, por teste |
+| 116 | Cartões | Auditor e homologador | Importante. Taxa fixa vazia virava zero, e ligar o controle trazia débito e crédito em 0,00 | Todas são obrigatórias e começam vazias | Sim, por teste |
+| 117 | Cartões | Auditor | Importante. A reversão da migration 000022 não olhava vendas classificadas | Trava também pelas vendas | Não comprovado em PostgreSQL |
+| 118 | Cartões | Homologador | Importante. Em 768 px, as linhas de Cartões a receber ficavam iguais entre si | Previsão, parcela e maquineta sob o cliente | Sim |
+| 119 | Cartões | Homologador | Acabamento: resumo repetido em Compensar em 768 px, maquineta como operadora dela mesma, extrato com tudo oculto dizia não haver movimento, aviso de cadastro incompleto cortado, contas diferentes em Conciliar abriam uma janela só com erro | Ajustados | Sim |
+| 120 | Movimentações | Homologador | Importante. O aviso do campo de dinheiro continuava depois de preenchido, em todos os formulários comuns | O campo diz ao formulário qual é o erro dele | Sim |
+| 121 | Movimentações | Homologador | Acabamento: Estornar cortado em 320 px e rótulo quebrado nos detalhes | Valor sob o destino e largura do rótulo | Sim |
 
 ## Evidências
 
@@ -382,6 +403,8 @@ A `000017` também foi executada. Da renegociação, `2027_01_02_000018_create_f
 
 Das operações em lote, `2027_01_02_000020`, com a extensão `pg_trgm` e os índices da busca, e `2027_01_02_000021_create_document_settings`. O `permissions:sync` criou `account.document-settings.view` e `update`, não removeu nenhuma, e a chave `reschedule` manteve as concessões com o nome Renegociar. O requisito da extensão está no [README](../../README.md#rodar-com-docker).
 
+Da revisão de cartões, `2027_01_02_000022_classify_card_fees_on_terminals`. O `permissions:sync --prune` removeu `account.opening-balances.create` e `account.opening-balances.reverse`.
+
 A volta e a reaplicação da `000020` e da `000021` foram feitas num PostgreSQL 18 descartável, com usuário sem superpoderes: em banco vazio, com o esquema idêntico antes e depois, e sobre uma cópia dos dados locais (523 títulos, 1.209 movimentos), com `finance:check` sem divergência. A volta da `000021` apaga cabeçalho, texto e logo personalizados, que não são recuperados. A extensão permanece.
 
 ## Vereditos
@@ -402,6 +425,7 @@ A volta e a reaplicação da `000020` e da `000021` foram feitas num PostgreSQL 
 | Complementar, `2a9fc99` | Aprovado com ressalva, problema 83 | Aprovado com ressalvas, problemas 84 a 88 | Aprovado com ressalvas para dados de teste, problema 82 |
 | Lote, sem commit | Aprovado, com acabamentos | Reprovado na primeira rodada pelos problemas 86 e 93 a 95, aprovado na segunda | Aprovado com ressalvas na primeira e na segunda rodada, aprovado na terceira. Problemas 91, 92, 98 e 99 corrigidos |
 | Ajustes finais do lote | Reprovado na primeira rodada pelos problemas 106 a 108, aprovado na segunda | Reprovado na primeira rodada pelos problemas 106 e 109, aprovado na segunda | Reprovado na primeira rodada pelo problema 106, aprovado na terceira. Problema 113 corrigido depois |
+| Cartões, Maquinetas, Contábil e Extrato, sem commit | Reprovado na segunda rodada pelos problemas 116 e 118 e na terceira pelo 120, aprovado na quarta, com Movimentações. O PDF do extrato não foi avaliado por ele | Aprovado na segunda rodada | Reprovado na segunda rodada pelos problemas 114 a 117, aprovado na terceira, com Movimentações |
 
 ## Registro por cenário
 
@@ -449,6 +473,8 @@ Da renegociação ficaram os lançamentos `HG`, `H2`, `US teclado`, `Acordo homo
 Da homologação complementar ficaram os lançamentos `hc-`, `uc-` e `ac-`, o cartão `hc- Cartão`, o cargo `hc- Consulta` e um usuário de teste suspenso. A fatura 02/2027 do cartão de teste final 5151 foi paga com 60,00, incluindo 10,00 de uma compra anterior.
 
 Das operações em lote ficaram os lançamentos `hl-`, `h3-`, `u3-`, `a3-`, `h4-`, `u4-` e `a4-`, alguns com baixa, estorno, devolução ou acordo. O `u3- F enorme` foi cancelado para não inflar os totais. Bloqueio por data e configurações de documentos voltaram ao padrão.
+
+Da revisão de cartões e movimentações ficaram contas, maquinetas e vendas `h6-`, `u6-`, `a6-`, `h7-`, `u7-`, `a7-`, `a8-` e `H8-`, com depósitos compensados, corrigidos e desfeitos, e os lançamentos para saldo `m1-`, estornados.
 
 ## Pendências reais
 

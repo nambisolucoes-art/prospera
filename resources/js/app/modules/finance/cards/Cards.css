@@ -52,13 +52,7 @@
 .clearing__row { padding-block: 8px; border-bottom: 1px solid var(--bold-color-border); }
 .clearing__row > p { margin: 0 0 6px; font-size: 12px; }
 .clearing__impeded { margin-bottom: 12px; }
-.clearing__assign { margin-bottom: 14px; }
-.clearing__assigned { display: grid; grid-template-columns: minmax(0, 1fr) auto 150px; align-items: center; gap: 4px 12px; padding-block: 6px; border-bottom: 1px solid var(--bold-color-border); font-size: 13px; }
 
-@media (max-width: 560px) {
-  .clearing__assigned { grid-template-columns: minmax(0, 1fr) auto; }
-  .clearing__assigned > :last-child { grid-column: 1 / -1; }
-}
 .clearing__row > .clearing__fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 200px)); }
 
 .clearing__row > .compact-button { margin: 0 8px 4px 0; }
@@ -109,3 +103,11 @@
   .card-sale__row--cycle { grid-template-columns: 16px minmax(0, 1fr); }
   .card-sale__row--cycle > :nth-child(n + 3) { grid-column: 2; }
 }
+
+.card-account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding-top: 7px; }
+.card-missing { display: block; white-space: normal; }
+@media (max-width: 560px) { .business-list__table td[data-column="name"] .business-list__cell:has(> .card-missing) { display: block; overflow-wrap: anywhere; white-space: normal; } }
+
+/* O que sai das colunas no celular, nos mesmos limites delas. */
+.card-note { display: none; }
+@media (max-width: 560px) { .card-note { display: block; } }

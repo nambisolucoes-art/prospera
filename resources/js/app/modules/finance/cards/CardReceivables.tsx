@@ -11,15 +11,15 @@ import { receivableStatuses } from './CardClearing.types';
 import CardScheduleDialog from './CardScheduleDialog';
 import './Cards.css';
 
-// Repasses previstos de uma venda no cartão, com o histórico da agenda.
+// Recebíveis previstos de uma venda no cartão, com o histórico da agenda.
 export default function CardReceivables({ sale, writable, onSaved }: { sale: CardSale; writable: boolean; onSaved: () => Promise<unknown> }) {
   const { props: { auth } } = useApiPage();
   const [adjusting, setAdjusting] = useState(false);
   const adjustable = writable && auth.permissions.includes('account.card-receivables.reschedule') && sale.receivables.some(({ status }) => status === 'open');
   return <div className="card-receivables">
-    <FormTable label={`Repasses de ${sale.terminal}`} title="Repasses da operadora" columnCount={5}
+    <FormTable label={`Recebíveis de ${sale.terminal}`} title="Recebíveis da operadora" columnCount={5}
       aside={auth.permissions.includes('account.card-receivables.list') && <Button tone="warning" size="xs" labelIconClass="ti-arrow-top-right"
-        href={`@/financeiro/cartoes-a-receber?status=all&sale=${sale.id}`}>Ver cartões a receber</Button>} header={<>
+        href={`@/financeiro/cartoes-a-receber?sale=${sale.id}`}>Ver cartões a receber</Button>} header={<>
       <th scope="col">Data</th><th scope="col" className="entry-cell--end">Valor</th><th scope="col" className="entry-cell--end entry-cell--wide">Taxa prevista</th>
       <th scope="col" className="entry-cell--end entry-cell--wide">Líquido</th><th scope="col">Situação</th>
     </>}>{sale.receivables.map((row) => <tr key={row.id}>

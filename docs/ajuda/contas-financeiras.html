@@ -1,21 +1,24 @@
 <!--
 titulo: Contas financeiras e movimentações
-resumo: Controle caixas e contas em bancos, registre saldo inicial, transferências e ajustes.
+resumo: Controle caixas e contas em bancos, registre transferências e lançamentos para saldo, e exporte as movimentações.
 categoria: Financeiro
-palavras-chave: conta financeira, caixa, banco, saldo, saldo inicial, transferência, ajuste, estorno, fundo fixo, movimentação
+palavras-chave: conta financeira, caixa, banco, saldo, saldo inicial, transferência, lançamento para saldo, crédito, débito, sangria, estorno, fundo fixo, movimentação, PDF, CSV, padrão, analítico, sintético
 -->
 <p><span class="dropcap text-primary">A</span>bra <strong>Financeiro</strong> e depois <strong>Contas financeiras</strong>. Cada cartão mostra o saldo atual e as entradas e saídas do período escolhido. O <strong>Fundo Fixo</strong> já vem criado.</p>
 <h2 id="totais">Totais separados</h2>
 <p>Disponível, investimentos, direitos transitórios, cartões a receber e cartões a pagar aparecem lado a lado. <mark>Eles não são somados, porque só o disponível pode ser usado hoje.</mark></p>
 <h2 id="cadastro">Cadastrar uma conta</h2>
 <p>Em <strong>Cadastro</strong>, informe o nome e o tipo. Banco, agência e número aparecem quando o tipo pede. Depois do primeiro movimento, mudar esses dados pede o motivo.</p>
-<h2 id="saldo-inicial">Saldo inicial</h2>
-<p>Informe a posição da conta no fim de um dia. Os movimentos começam no dia seguinte. Cada conta tem um saldo inicial, anterior ao primeiro movimento, e a tela já sugere a data.</p>
 <h2 id="transferencia">Transferir</h2>
-<p>Escolha origem, destino, valor e data. As duas contas mudam juntas. Transferência não é receita nem despesa.</p>
-<h2 id="ajuste">Ajustar saldo</h2>
-<p>Conte o dinheiro ou confira o saldo no banco e informe o valor encontrado. O sistema calcula a diferença. O motivo é obrigatório. Se alguém registrar depois um movimento com data anterior, o ajuste ganha o selo <strong>Conferir</strong>.</p>
+<p>Em <strong>Movimentações</strong>, use <strong>Transferir</strong>. A aba <strong>Cadastro</strong> abre com o <strong>Tipo de lançamento</strong>. Em <strong>Transferência entre contas</strong>, informe a conta de origem, a de destino, a data, o número do documento, a descrição e o valor. As duas contas mudam juntas. Transferência não é receita nem despesa.</p>
+<h2 id="lancamento-para-saldo">Lançamento para saldo</h2>
+<p>No mesmo cadastro, escolha <strong>Lançamento para saldo</strong> para mudar uma conta só. <strong>Crédito</strong> soma ao saldo, como o saldo inicial de uma conta nova. <strong>Débito</strong> retira, como uma sangria. Ele também não é receita nem despesa, e exige permissão para ver saldos.</p>
 <h2 id="corrigir">Corrigir e estornar</h2>
-<p>Registro errado não é apagado. Em <strong>Movimentações</strong>, <strong>Corrigir</strong> estorna e registra de novo em um só passo. <strong>Estornar</strong> só desfaz. Os dois pedem motivo e valem na data original. Ao estornar algo anterior a um ajuste, você escolhe manter o ajuste ou estornar os dois.</p>
+<p>Registro errado não é apagado. Na coluna <strong>Ações</strong> de <strong>Movimentações</strong>, <strong>Corrigir</strong> estorna e registra de novo em um só passo. <strong>Estornar</strong> só desfaz. Os dois pedem motivo e valem na data original.</p>
+<h2 id="filtros">Filtrar as movimentações</h2>
+<p>Filtre por uma ou mais contas, tipo e período. A lista abre com tudo. Desmarque <strong>Incluir contas inativas</strong> ou <strong>Incluir estornos</strong> para esconder esses registros. Uma transferência com uma conta ativa em qualquer dos lados continua na lista.</p>
+<h2 id="exportar">Exportar as movimentações</h2>
+<p>O botão de PDF abre o arquivo em outra guia, em três formatos. <strong>Padrão</strong> agrupa por conta. <strong>Analítico</strong> mostra também a outra conta e os motivos. <strong>Sintético</strong> resume em folha em pé. O botão de CSV baixa a planilha com uma linha por movimentação. Todos seguem os filtros da tela, até 2.500 movimentações.</p>
+<p>O PDF traz o saldo anterior e o final de cada conta. <mark>O saldo é sempre o real e inclui recebimentos e pagamentos, que não aparecem nesta lista.</mark> Para ver todos, use o <strong>Extrato</strong>. Sem permissão para ver saldos, o arquivo sai só com os valores.</p>
 <h2 id="permissao">Saldo oculto</h2>
 <p>Quando o valor aparece como R$ ••••••, seu cargo pode usar a conta, mas não ver o saldo.</p>

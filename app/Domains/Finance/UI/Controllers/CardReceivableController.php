@@ -7,11 +7,10 @@ namespace App\Domains\Finance\UI\Controllers;
 use App\Domains\Access\Application\Context\OrganizationContext;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Finance\Application\Actions\Cards\ClearCardReceivablesAction;
-use App\Domains\Finance\Application\Actions\Cards\ImportCardReceivablesAction;
+use App\Domains\Finance\Application\Actions\Cards\CompensateCardReceivablesAction;
 use App\Domains\Finance\Application\Actions\Cards\ReverseCardClearingAction;
-use App\Domains\Finance\Application\Actions\Cards\ReverseCardOpeningAction;
+use App\Domains\Finance\Application\Data\Cards\CompensateCardReceivablesData;
 use App\Domains\Finance\Application\Data\Cards\CreateCardClearingsData;
-use App\Domains\Finance\Application\Data\Cards\ImportCardReceivablesData;
 use App\Domains\Finance\Application\Data\Cards\ListCardReceivablesData;
 use App\Domains\Finance\Application\Data\Cards\ReverseCardOperationData;
 use App\Domains\Finance\Application\Queries\Cards\CardClearingDetailsQuery;
@@ -51,13 +50,11 @@ final readonly class CardReceivableController
             'terminals' => $terminals->map(static fn (\stdClass $row): array => ['value' => (string) $row->id, 'label' => $row->name])->all(),
             'accounts' => $terminals->unique('account_id')->sortBy('account')
                 ->map(static fn (\stdClass $row): array => ['value' => (string) $row->account_id, 'label' => $row->account])->values()->all(),
-            'today' => $finance->today->toDateString(),
             'limit' => CreateCardClearingsData::LIMIT,
             'abilities' => [
                 'view' => Gate::allows('account.card-receivables.view', $node),
                 'clear' => Gate::allows('account.card-receivables.clear', $node),
                 'reverse' => Gate::allows('account.card-receivables.reverse', $node),
-                'import' => Gate::allows('account.card-receivables.import', $node),
             ],
         ]);
     }
@@ -100,29 +97,37 @@ final readonly class CardReceivableController
         $values = $request->validate([
             'ids' => ['required_without:filters', 'array', 'min:1', 'max:'.$limit], 'ids.*' => ['integer', 'min:1', 'distinct'],
             'filters' => ['sometimes', 'array'], 'count' => ['required_with:filters', 'integer', 'min:1'],
-        ], ['ids' => "Selecione de 1 a {$limit} repasses."]);
+        ], ['ids' => "Selecione de 1 a {$limit} recebíveis."]);
         $finance = $this->findContext->require($node->accountId);
         $ids = array_map(intval(...), $values['ids'] ?? []);
         if (isset($values['filters'])) {
             $ids = $list->openIds($finance, ListCardReceivablesData::fromInput((array) $request->input('filters')), $limit);
             if (count($ids) > $limit) {
-                throw ValidationException::withMessages(['_form' => "O filtro tem mais de {$limit} repasses em aberto. Reduza o período."]);
+                throw ValidationException::withMessages(['_form' => "O filtro tem mais de {$limit} recebíveis em aberto. Reduza o período."]);
             }
             if (count($ids) !== (int) $values['count']) {
-                throw new ConflictHttpException('Os repasses deste filtro mudaram. Atualize a listagem e selecione de novo.');
+                throw new ConflictHttpException('Os recebíveis deste filtro mudaram. Atualize a listagem e selecione de novo.');
             }
         }
 
         return response()->json($prepare->execute($finance, array_values($ids)));
     }
 
+    public function compensate(Request $request, OrganizationContext $context, CompensateCardReceivablesAction $compensate): JsonResponse
+    {
+        $data = CompensateCardReceivablesData::fromInput($request->all());
+        $result = $compensate->execute($data, AccessNode::tenant($context->accountId()), $request->all());
+        $count = count($data->receivables);
+        ApiPage::toast($count === 1 ? 'Recebível compensado.' : "{$count} recebíveis compensados.");
+
+        return response()->json($result);
+    }
+
     public function clear(Request $request, OrganizationContext $context, ClearCardReceivablesAction $clear): JsonResponse
     {
         $data = CreateCardClearingsData::fromInput($request->all());
         $result = $clear->execute($data, AccessNode::tenant($context->accountId()), $request->all());
-        $count = count($data->deposits);
-        ApiPage::toast($data->replacesId !== null ? 'Depósito corrigido.'
-            : ($count === 1 ? 'Depósito registrado.' : "{$count} depósitos registrados."));
+        ApiPage::toast($data->replacesId !== null ? 'Compensação corrigida.' : 'Depósito conciliado.');
 
         return response()->json($result);
     }
@@ -134,28 +139,7 @@ final readonly class CardReceivableController
             AccessNode::tenant($context->accountId()),
             $operation,
         );
-        ApiPage::toast('Depósito estornado.');
-
-        return response()->json($result);
-    }
-
-    public function import(Request $request, OrganizationContext $context, ImportCardReceivablesAction $import): JsonResponse
-    {
-        $data = ImportCardReceivablesData::fromInput($request->all());
-        $result = $import->execute($data, AccessNode::tenant($context->accountId()), $request->all());
-        ApiPage::toast('Repasses anteriores carregados.');
-
-        return response()->json($result);
-    }
-
-    public function reverseImport(Request $request, OrganizationContext $context, ReverseCardOpeningAction $reverse, int $operation): JsonResponse
-    {
-        $result = $reverse->execute(
-            ReverseCardOperationData::fromInput($request->all()),
-            AccessNode::tenant($context->accountId()),
-            $operation,
-        );
-        ApiPage::toast('Carga estornada.');
+        ApiPage::toast('Compensação desfeita.');
 
         return response()->json($result);
     }

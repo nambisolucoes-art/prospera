@@ -46,7 +46,8 @@ const relationLabels = { freight: 'Despesa de frete', purchase: 'Compra de orige
 function itemsOf(entry: EntryDetails): ItemState[] {
   return entry.items.map((row) => ({
     key: `i${row.id}`, id: row.id, description: row.description, quantity: row.quantity.replace('.', ','), unit_price: row.unit_price,
-    item: { value: row.item_id, label: row.description, unit: row.unit } as ItemState['item'],
+    // A taxa de cartão é lançada sem item do catálogo.
+    item: row.item_id ? { value: row.item_id, label: row.description, unit: row.unit } as ItemState['item'] : null,
     discount: row.discount, freight: row.freight, other_costs: row.other_costs, other_expenses: row.other_expenses,
     plan_id: String(row.plan_id ?? ''), allocation: row.allocation.map(({ center_id, percent }) => ({ center_id, percent })),
     document_number: row.document_number ?? '', complement: row.complement ?? '', seller_id: row.seller_id ?? '', removable: row.removable,
@@ -345,7 +346,7 @@ export default function EntryForm({ entry, charge, copy }: {
             title={touched ? 'Salve as alterações antes.' : undefined} onClick={(event) => settle(event.currentTarget, entry, focus)}>{text.settle}</Button>}
         </MainFormActions>}
       </form>
-      {depositOpened && feeDeposit && <DepositDialog operation={feeDeposit.operation_id} onSaved={refresh} onClose={() => setDepositOpened(false)} />}
+      {depositOpened && feeDeposit && <DepositDialog operation={feeDeposit.operation_id} onClose={() => setDepositOpened(false)} />}
       {entry && dialog === 'renegotiation' && <RenegotiationDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
       {entry && dialog === 'refund' && <RefundDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
       {entry && dialog === 'cancel' && <CancelEntryDialog entry={entry} linked={linked} onSaved={refresh} onClose={() => setDialog(undefined)} />}

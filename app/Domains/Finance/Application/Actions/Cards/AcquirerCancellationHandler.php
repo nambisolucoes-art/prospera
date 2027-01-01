@@ -35,7 +35,7 @@ final readonly class AcquirerCancellationHandler implements SettlementPaymentHan
             $row = $rows->get((int) $part['id']);
             abort_if($row === null, 404);
             if (isset($seen[(int) $part['id']])) {
-                $errors["{$field}.receivables.{$index}.amount"] = 'Este repasse já está nesta devolução.';
+                $errors["{$field}.receivables.{$index}.amount"] = 'Este recebível já está nesta devolução.';
             }
             $seen[(int) $part['id']] = true;
             $open = CardReceivableBalance::of($row)->open;
@@ -45,7 +45,7 @@ final readonly class AcquirerCancellationHandler implements SettlementPaymentHan
         }
         $sum = self::total($line);
         if ($errors === [] && $sum->cents !== $amount->cents) {
-            $errors[$field.'.amount'] = 'Os repasses somam '.$sum->formatted().', e o cancelamento é de '.$amount->formatted().'.';
+            $errors[$field.'.amount'] = 'Os recebíveis somam '.$sum->formatted().', e o cancelamento é de '.$amount->formatted().'.';
         }
         if ($on->toDateString() < substr((string) $sale->sold_on, 0, 10)) {
             $errors['effective_on'] = 'A devolução não pode ser anterior à venda no cartão.';

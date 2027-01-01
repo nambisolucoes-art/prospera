@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\CorporateCards;
 
+use App\Domains\Accounting\Domain\Enums\AccountingModule;
 use App\Domains\Finance\Application\Data\ListCatalogData;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
+use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -57,6 +59,7 @@ final readonly class ListCorporateCardsQuery
             'plans' => DB::table('item_financial_references')->where('account_id', $context->accountId)->where('kind', 'plan')
                 ->where('analytical', true)->where('active', true)->where('nature', 'liability')->orderBy('code')
                 ->get(['id', DB::raw("code || ' ' || name as label")])->map($option)->all(),
+            'plan_required' => Client::query()->findOrFail($context->accountId)->accountingRequirements(AccountingModule::CorporateCards)->planRequired,
             'brands' => DB::table('card_brands')->where('account_id', $context->accountId)->where('active', true)
                 ->orderBy('name')->get(['id', 'name as label'])->map($option)->all(),
         ];

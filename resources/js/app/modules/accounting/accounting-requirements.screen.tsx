@@ -9,6 +9,8 @@ import { useApiPage } from '@/hooks/useApiPage';
 type Requirement = {
   module: string;
   label: string;
+  // Maquineta e cartão da empresa classificam um saldo, que não tem centro de custos.
+  has_cost_center: boolean;
   plan_required: boolean;
   cost_center_required: boolean;
 };
@@ -22,12 +24,14 @@ function ModuleRequirements({ requirement, writable }: { requirement: Requiremen
   const id = useId();
   const [pending, setPending] = useState<Requirement>();
   const draft = pending ?? requirement;
+  const shown = fields.filter(({ name }) => name === 'plan_required' || requirement.has_cost_center);
   const path = '@/configuracoes/contabil/' + requirement.module;
 
   return <MainForm action={path} method="patch" onSuccess={() => setPending(undefined)}>
     {({ errors, processing }) => <>
       <MainFormSection title={requirement.label} tourTarget="accounting-requirements">
-        {fields.map(({ name, label }) => {
+        {!requirement.has_cost_center && <input type="hidden" name="cost_center_required" value="0" />}
+        {shown.map(({ name, label }) => {
           const fieldId = id + name;
           return <FormField key={name} id={fieldId} label={label} layout="horizontal" error={errors[name]} passiveLabel>
             <YesNoControl name={name} value={draft[name]} labelledBy={fieldId + '-label'}

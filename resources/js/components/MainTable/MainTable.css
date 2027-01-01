@@ -79,6 +79,9 @@
   background: var(--prospera-blue);
 }
 
+/* Em verde, o quadro do ícone é o dos botões com ícone do tema. */
+.business-list__create.button--success .button__label { background: rgba(0, 0, 0, 0.05); }
+
 .business-list__table {
   container-type: inline-size;
   overflow: auto hidden;

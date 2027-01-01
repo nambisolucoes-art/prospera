@@ -8,7 +8,7 @@ import Modal from '@/components/Modal/Modal';
 import PeriodFilter from '@/components/PeriodFilter/PeriodFilter';
 import { useApiPage } from '@/hooks/useApiPage';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
-import MovementDialog, { type MovementKind } from '@/app/modules/finance/movements/MovementDialog';
+import MovementForm from '@/app/modules/finance/movements/MovementForm';
 import type { AccountOption } from '@/app/modules/finance/shared/Finance.types';
 import FinancePending from '@/app/modules/finance/shared/FinancePending';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
@@ -18,7 +18,7 @@ import FinancialAccountForm from './FinancialAccountForm';
 import '@/components/MainTable/MainTable.css';
 import './FinancialAccounts.css';
 
-type Ability = 'create' | 'update' | 'activate' | 'deactivate' | 'delete' | 'statement' | 'transfer' | 'opening' | 'adjust' | 'balance';
+type Ability = 'create' | 'update' | 'activate' | 'deactivate' | 'delete' | 'statement' | 'transfer' | 'entry' | 'balance';
 type Props = { pending: true } | {
   pending: false;
   accounts: FinancialAccount[];
@@ -41,10 +41,11 @@ function Accounts({ accounts, options, totals, groups, filters, today, abilities
   const writable = auth.inspection_mode !== 'read-only';
   const record = useRecordDetails();
   const { apply } = useMainTableFilters('@/financeiro/contas', '');
-  const [movement, setMovement] = useState<{ kind: MovementKind; account: string }>();
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const edit = (account: FinancialAccount, control: HTMLElement) =>
     record.open(control, (close) => <FinancialAccountForm account={account} onClose={close} />);
+  const transfer = (account: FinancialAccount, control: HTMLElement) => record.open(control, (close) =>
+    <MovementForm abilities={abilities} accounts={options} today={today} account={String(account.id)} onClose={close} />);
   const settings = confirmation && confirmations[confirmation.action];
 
   return <ModuleLayout tenant title="Contas financeiras" records recordDetails={record.details} onCloseRecord={record.close}
@@ -67,14 +68,8 @@ function Accounts({ accounts, options, totals, groups, filters, today, abilities
           actions={<>
             {abilities.statement && abilities.balance && <Button tone="white" size="sm" onClick={() =>
               void navigate(`@/financeiro/extrato?account=${account.id}&from=${filters.from}&to=${filters.to}`)}>Extrato</Button>}
-            {writable && !account.system_managed && account.active && <>
-              {abilities.transfer && options.length > 1 && <Button tone="white" size="sm" aria-haspopup="dialog"
-                onClick={() => setMovement({ kind: 'transfer', account: String(account.id) })}>Transferir</Button>}
-              {abilities.opening && !account.opening_on && <Button tone="white" size="sm" aria-haspopup="dialog"
-                onClick={() => setMovement({ kind: 'opening_balance', account: String(account.id) })}>Saldo inicial</Button>}
-              {abilities.adjust && abilities.balance && account.opening_on && <Button tone="white" size="sm" aria-haspopup="dialog"
-                onClick={() => setMovement({ kind: 'adjustment', account: String(account.id) })}>Ajustar saldo</Button>}
-            </>}
+            {writable && !account.system_managed && account.active && (abilities.transfer || abilities.entry) &&
+              <Button tone="white" size="sm" aria-label={`Transferir de ${account.name}`} onClick={(event) => transfer(account, event.currentTarget)}>Transferir</Button>}
             {writable && !account.system_managed && <span className="financial-account__icons">
               {abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil" title="Editar"
                 aria-label={`Editar ${account.name}`} onClick={(event) => edit(account, event.currentTarget)} />}
@@ -89,8 +84,6 @@ function Accounts({ accounts, options, totals, groups, filters, today, abilities
           </>} />)}
       </div>
     </div>
-    {movement && <MovementDialog kind={movement.kind} account={movement.account} accounts={options} today={today}
-      onClose={() => setMovement(undefined)} />}
     {confirmation && settings && <Modal open bootstrap manageFocus title={`${settings.verb} conta`}
       onClose={() => setConfirmation(undefined)}>
       <MainForm action={`@/financeiro/contas/${confirmation.account.id}${settings.path}`} method={settings.method}

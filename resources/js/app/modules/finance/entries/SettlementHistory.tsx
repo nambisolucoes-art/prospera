@@ -120,7 +120,7 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
       })}
     </FormTable>
     {touched && canReverse && entry.settlements.length > 0 && <p className="formField__hint">Salve as alterações para corrigir ou estornar.</p>}
-    {depositOpened && <DepositDialog operation={depositOpened} onClose={() => setDepositOpened(undefined)} onSaved={onSaved} />}
+    {depositOpened && <DepositDialog operation={depositOpened} onClose={() => setDepositOpened(undefined)} />}
     {billOpened && <BillDialog id={billOpened} accounts={options.accounts} today={options.today} onClose={() => setBillOpened(undefined)} onSaved={onSaved} />}
     {dialog?.mode === 'correct' && <SettlementDialog details={entry} replaces={dialog.row}
       onClose={() => setDialog(undefined)} onSaved={onSaved} />}

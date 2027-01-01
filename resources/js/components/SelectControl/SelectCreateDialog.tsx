@@ -10,13 +10,20 @@ export default function SelectCreateDialog<Result>({ title, action, onClose, onS
   action: string;
   onClose: () => void;
   onSave: (result: Result) => void;
-  children: (errors: ApiErrors) => ReactNode;
+  // `corrected` tira o aviso de um campo que não é digitado, como um seletor.
+  children: (errors: ApiErrors, corrected: (name: string) => void) => ReactNode;
 }) {
   const formId = useId();
   const resolve = useContextUrl();
   const pending = useRef(false);
   const [processing, setProcessing] = useState(false);
   const [errors, setErrors] = useState<ApiErrors>({});
+
+  const corrected = (name: string) => setErrors((current) => {
+    if (!(name in current)) return current;
+    const { [name]: _, ...rest } = current;
+    return rest;
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,13 +50,14 @@ export default function SelectCreateDialog<Result>({ title, action, onClose, onS
     }
   }
 
-  return <Modal open bootstrap manageFocus title={title} onClose={onClose}
+  return <Modal open bootstrap manageFocus form title={title} onClose={onClose}
     closeOnBackdrop={!processing} footer={(close) => <>
       <Button tone="white" disabled={processing} onClick={() => void close()}>Cancelar</Button>
       <Button tone="success" disabled={processing} type="submit" form={formId}>Salvar</Button>
     </>}>
-    <form id={formId} className="business-form" noValidate onSubmit={(event) => void submit(event)}>
-      {children(errors)}
+    <form id={formId} className="business-form" noValidate onSubmit={(event) => void submit(event)}
+      onInput={(event) => corrected((event.target as HTMLInputElement).name)}>
+      {children(errors, corrected)}
       {errors._form && <p role="alert" className="formField__error">{errors._form}</p>}
     </form>
   </Modal>;

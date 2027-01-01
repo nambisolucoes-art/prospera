@@ -8,6 +8,8 @@ enum OperationKind: string
 {
     case Settlement = 'settlement';
     case Transfer = 'transfer';
+    case BalanceEntry = 'balance_entry';
+    // Registros antigos, de quando saldo inicial e ajuste por contagem eram operações próprias. Só histórico e estorno.
     case OpeningBalance = 'opening_balance';
     case Adjustment = 'adjustment';
     case Refund = 'refund';
@@ -22,8 +24,7 @@ enum OperationKind: string
         return match ($this) {
             self::Settlement => 'Baixa',
             self::Transfer => 'Transferência',
-            self::OpeningBalance => 'Saldo inicial',
-            self::Adjustment => 'Ajuste de saldo',
+            self::BalanceEntry, self::OpeningBalance, self::Adjustment => 'Lançamento para saldo',
             self::Refund => 'Devolução',
             self::CardClearing => 'Depósito de cartão',
             self::CardOpening => 'Carga inicial de cartão',
@@ -36,6 +37,12 @@ enum OperationKind: string
     /** @return list<string> Operações da tela Movimentações entre contas. */
     public static function betweenAccounts(): array
     {
-        return [self::Transfer->value, self::OpeningBalance->value, self::Adjustment->value];
+        return [self::Transfer->value, ...self::balanceEntries()];
+    }
+
+    /** @return list<string> Lançamentos para saldo, com os antigos. */
+    public static function balanceEntries(): array
+    {
+        return [self::BalanceEntry->value, self::OpeningBalance->value, self::Adjustment->value];
     }
 }

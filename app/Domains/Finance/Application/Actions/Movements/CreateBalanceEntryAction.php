@@ -9,17 +9,16 @@ use App\Domains\Finance\Application\Actions\Engine\EnsureFinancialBalancesAction
 use App\Domains\Finance\Application\Actions\Engine\LockFinancialResourcesAction;
 use App\Domains\Finance\Application\Actions\Engine\PostFinancialOperationAction;
 use App\Domains\Finance\Application\Actions\Engine\RunFinancialSubmissionAction;
-use App\Domains\Finance\Application\Data\Movements\CreateOpeningBalanceData;
+use App\Domains\Finance\Application\Data\Movements\CreateBalanceEntryData;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\Models\FinancialAccount;
 use App\Domains\Finance\Domain\ValueObjects\MovementDraft;
 use App\Domains\Finance\Domain\ValueObjects\OperationDraft;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final readonly class CreateOpeningBalanceAction
+final readonly class CreateBalanceEntryAction
 {
     public function __construct(
         private FindFinanceContextQuery $findContext,
@@ -31,9 +30,10 @@ final readonly class CreateOpeningBalanceAction
     ) {}
 
     /** @return array<string,mixed> */
-    public function execute(CreateOpeningBalanceData $data, AccessNode $node): array
+    public function execute(CreateBalanceEntryData $data, AccessNode $node): array
     {
-        Gate::authorize('account.opening-balances.create', $node);
+        Gate::authorize('account.balance-adjustments.create', $node);
+        Gate::authorize('account.financial-balances.view', $node);
         if ($data->replacesId !== null) {
             $this->undo->authorize($node, $data->replacesId);
         }
@@ -43,7 +43,7 @@ final readonly class CreateOpeningBalanceAction
             'description' => $data->description, 'replaces' => $data->replacesId,
         ];
 
-        return $this->submit->execute($node->accountId, $data->submissionKey, 'opening-balance', $payload,
+        return $this->submit->execute($node->accountId, $data->submissionKey, 'balance-entry', $payload,
             function (int $submissionId) use ($data, $node): array {
                 $context = $this->findContext->require($node->accountId);
                 $posted = [];
@@ -58,34 +58,18 @@ final readonly class CreateOpeningBalanceAction
                         submissionId: $submissionId,
                     )->id;
                 }
-                $account = FinancialAccount::query()->where('company_id', $context->companyId)
-                    ->where('system_managed', false)->lockForUpdate()->find($data->financialAccountId);
-                if ($account === null || ! $account->active) {
+                if ($data->amount->isZero()) {
+                    throw ValidationException::withMessages(['amount' => 'Informe um valor maior que zero.']);
+                }
+                $active = FinancialAccount::query()->where('company_id', $context->companyId)
+                    ->where('system_managed', false)->where('active', true)->whereKey($data->financialAccountId)->exists();
+                if (! $active) {
                     throw ValidationException::withMessages(['financial_account_id' => 'Selecione uma conta ativa.']);
                 }
-                if ($account->opening_operation_id !== null) {
-                    throw ValidationException::withMessages([
-                        'financial_account_id' => 'Esta conta já tem saldo inicial. Corrija o registro existente.',
-                    ]);
-                }
-                if ($data->amount->isNegative() && ! $account->allows_negative) {
-                    throw ValidationException::withMessages(['direction' => 'Esta conta não aceita saldo negativo.']);
-                }
-                $first = DB::table('financial_movements')->where('financial_account_id', $account->id)
-                    ->whereNull('reverses_movement_id')
-                    ->whereNotExists(fn ($query) => $query->from('financial_movements as reversed')
-                        ->whereColumn('reversed.reverses_movement_id', 'financial_movements.id'))
-                    ->min('effective_on');
-                if ($first !== null && $data->effectiveOn->toDateString() >= substr((string) $first, 0, 10)) {
-                    throw ValidationException::withMessages([
-                        'effective_on' => 'A data precisa ser anterior ao primeiro movimento, de '
-                            .date('d/m/Y', (int) strtotime((string) $first)).'.',
-                    ]);
-                }
                 $draft = new OperationDraft(
-                    kind: OperationKind::OpeningBalance,
+                    kind: OperationKind::BalanceEntry,
                     effectiveOn: $data->effectiveOn,
-                    movements: $data->amount->isZero() ? [] : [new MovementDraft($account->id, $data->amount)],
+                    movements: [new MovementDraft($data->financialAccountId, $data->amount)],
                     documentNumber: $data->documentNumber,
                     description: $data->description,
                     replacesId: $data->replacesId,
@@ -93,9 +77,7 @@ final readonly class CreateOpeningBalanceAction
                     acknowledged: $data->acknowledged,
                 );
                 $operation = $this->post->execute($context, $draft, checkBalances: false);
-                $account->openAt($operation->id, $data->effectiveOn->toDateString());
-                $account->saveOrFail();
-                $this->ensureBalances->execute([...$posted, $operation->id], 'amount', 'amount');
+                $this->ensureBalances->execute([...$posted, $operation->id], 'amount', 'effective_on');
 
                 return ['operation_id' => $operation->id];
             });

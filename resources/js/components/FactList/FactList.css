@@ -6,7 +6,7 @@
 
 @media (max-width: 480px) {
   .fact-list { gap: 3px; }
-  .fact-list > div { grid-template-columns: minmax(84px, 1fr) minmax(0, 2fr); gap: 12px; }
+  .fact-list > div { grid-template-columns: minmax(112px, 1fr) minmax(0, 2fr); gap: 12px; }
 }
 .fact-list a { color: inherit; text-decoration: none; }
 .fact-list a:is(:hover, :focus-visible) { color: var(--bold-color-primary); text-decoration: underline; }

@@ -15,17 +15,20 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Contas a receber e a pagar | `entry-settle` | Marque para dar baixa junto com o cadastro, no todo ou em parte. Cada forma tem a própria data. |
 | Contas a receber e a pagar | `entry-history` | Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico. |
 | Contas a receber e a pagar | `entry-attachments` | Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha. |
-| Cartões a receber | Lista padrão | Busque por cliente, recibo, documento ou lançamento e filtre por situação. Marque os repasses que caíram juntos e use Compensar. |
+| Cartões a receber | Lista padrão | Busque por cliente, recibo, documento ou lançamento e filtre por situação. Marque os recebíveis que caíram juntos e use Compensar, à direita. |
 | Cartões a receber | `business-more-filters` | Abra a faixa para filtrar por maquineta, conta e período. |
 | Cartões a receber | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir. |
 | Cartões a pagar | `card-bills-tabs` | Faturas reúne o que fechar e pagar em cada cartão. Parcelas mostra cada compra e crédito. |
 | Cartões a pagar | Lista padrão | Filtre por situação, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco. |
 | Contas financeiras | `financial-accounts-totals` | Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje. |
-| Contas financeiras | `financial-accounts` | Cada cartão mostra o saldo e o movimento do período. Use os botões para abrir o extrato, transferir ou registrar o saldo inicial. |
+| Contas financeiras | `financial-accounts` | Cada cartão mostra o saldo e o movimento do período. Use os botões para abrir o extrato ou transferir. |
 | Contas financeiras | `financial-account-form` | Informe o nome e o tipo. Banco, agência e número aparecem quando o tipo pede. |
-| Movimentações entre contas | Lista padrão | Busque por número, documento ou descrição e filtre por conta, tipo e período. |
-| Extrato | `business-filters` | Escolha a conta e as datas. O PDF segue os mesmos filtros. |
-| Extrato | `statement-summary` | Saldo anterior, entradas, saídas e saldo final são sempre os reais da conta, mesmo com linhas ocultas. |
+| Movimentações entre contas | Lista padrão | Busque por número, documento ou descrição e filtre por contas, tipo e período. Desmarque contas inativas ou estornos para escondê-los. |
+| Movimentações entre contas | `movement-form` | Escolha o tipo de lançamento. Transferência muda duas contas. Lançamento para saldo credita ou debita uma só. |
+| Movimentações entre contas | `movements-export` | O botão de PDF abre o menu com Padrão, Analítico e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela. |
+| Extrato | `business-filters` | Escolha a conta e as datas. Os arquivos exportados seguem os mesmos filtros. |
+| Extrato | `business-overview` | Saldo anterior, créditos, débitos e saldo final são sempre os reais da conta, mesmo com linhas ocultas. |
+| Extrato | `statement-export` | O botão de PDF abre o menu com Retrato e Paisagem. O de CSV baixa a planilha. Todos seguem os filtros da tela. |
 | Formas de pagamento | Lista padrão | Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia. |
 | Cartões da empresa | Lista padrão | Busque pelo nome, pelo final, pela bandeira ou pelo emissor. |
 | Bandeiras de cartão | Lista padrão | Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia. |

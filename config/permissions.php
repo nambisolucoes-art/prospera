@@ -33,8 +33,7 @@ return [
         'financial-balances' => 'Saldos financeiros',
         'financial-statements' => 'Extrato financeiro',
         'financial-transfers' => 'Movimentações entre contas',
-        'opening-balances' => 'Saldo inicial',
-        'balance-adjustments' => 'Ajuste de saldo',
+        'balance-adjustments' => 'Lançamento para saldo',
         'financial-periods' => 'Bloqueio financeiro',
         'departments' => 'Departamentos',
         'job-titles' => 'Funções',
@@ -92,8 +91,7 @@ return [
     // Nome próprio quando a ação tem outro sentido no recurso.
     'resource_actions' => [
         'card-receivables' => [
-            'reschedule' => 'Ajustar agenda', 'clear' => 'Compensar depósitos', 'reverse' => 'Estornar depósito',
-            'import' => 'Carregar repasses anteriores',
+            'reschedule' => 'Ajustar agenda', 'clear' => 'Compensar depósitos', 'reverse' => 'Desfazer compensação',
         ],
         'card-bills' => [
             'reschedule' => 'Ajustar agenda', 'close' => 'Fechar fatura', 'reopen' => 'Desfazer fechamento', 'pay' => 'Pagar fatura',
@@ -199,7 +197,6 @@ return [
         'account.card-receivables.reschedule' => ['tenant'],
         'account.card-receivables.clear' => ['tenant'],
         'account.card-receivables.reverse' => ['tenant'],
-        'account.card-receivables.import' => ['tenant'],
         'account.card-bills.list' => ['tenant'],
         'account.card-bills.view' => ['tenant'],
         'account.card-bills.reschedule' => ['tenant'],
@@ -229,10 +226,9 @@ return [
         'account.financial-statements.view' => ['tenant'],
         'account.financial-statements.export' => ['tenant'],
         'account.financial-transfers.list' => ['tenant'],
+        'account.financial-transfers.export' => ['tenant'],
         'account.financial-transfers.create' => ['tenant'],
         'account.financial-transfers.reverse' => ['tenant'],
-        'account.opening-balances.create' => ['tenant'],
-        'account.opening-balances.reverse' => ['tenant'],
         'account.balance-adjustments.create' => ['tenant'],
         'account.balance-adjustments.reverse' => ['tenant'],
         'account.financial-periods.view' => ['tenant'],

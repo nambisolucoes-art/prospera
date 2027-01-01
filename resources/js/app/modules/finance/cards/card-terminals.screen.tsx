@@ -24,9 +24,10 @@ export default function CardTerminals(props: Props) {
   if (props.pending) return <FinancePending title="Maquinetas" />;
   const { detailed, options, ...page } = props;
   return <FinancialCatalog page={page} title="Maquinetas" singular="maquineta" tour="card-terminals" path="@/financeiro/maquinetas"
-    searchPlaceholder="Buscar por nome, número ou operadora" columns={[
-      { id: 'name', label: 'Nome', width: 190, compact: true, render: (row) => row.name },
-      { id: 'number', label: 'Número', width: 120, hideBelow: 800, render: (row) => row.number },
+    searchPlaceholder="Buscar por nome, código ou operadora" columns={[
+      { id: 'name', label: 'Nome', width: 190, compact: true, render: (row) => <>{row.name}
+        {row.missing?.length > 0 && <small className="card-missing" title={`Falta: ${row.missing.join(', ')}`}>Cadastro incompleto</small>}</> },
+      { id: 'number', label: 'Código', width: 120, hideBelow: 800, render: (row) => row.number },
       { id: 'settlement_account', label: 'Deposita em', width: 180, render: (row) => row.settlement_account },
       ...(detailed ? [
         { id: 'term', label: 'Prazo do crédito', width: 250, hideBelow: 800, render: term },
@@ -34,8 +35,8 @@ export default function CardTerminals(props: Props) {
       ] : []),
     ]} fields={(errors, entry) => options && <CardTerminalFields errors={errors} entry={entry} options={options} />}
     details={detailed ? (row) => <FactList facts={[
-      ['Número', row.number], ['Deposita em', row.settlement_account], ['Plano de contas', row.plan],
+      ['Falta no cadastro', row.missing.length > 0 && row.missing.join(', ')], ['Código de identificação', row.number], ['Deposita em', row.settlement_account], ['Plano de contas', row.plan],
       ['Prazo do débito', row.debit_days === 0 ? 'No mesmo dia' : unit('days', row.debit_days)], ['Prazo do crédito', term(row)], ['Taxas', fees(row)],
-      ['Operadora', row.supplier?.label ?? null], ['Item de despesa', row.fee_item?.label ?? null], ['Forma que quita a taxa', row.fee_method],
+      ['Operadora', row.supplier?.label ?? null], ['Plano de contas das taxas', row.fee_plan], ['Centro de custos das taxas', row.fee_center],
     ]} /> : undefined} />;
 }

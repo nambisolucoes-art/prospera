@@ -11,12 +11,14 @@ use App\Domains\Finance\Application\Data\Statements\StatementFilterData;
 use App\Domains\Finance\Application\Queries\Accounts\ListFinancialAccountOptionsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Application\Queries\Statements\FinancialStatementQuery;
+use App\Domains\Finance\Domain\Enums\FinancialStatementLayout;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class FinancialStatementController
 {
@@ -48,22 +50,33 @@ final readonly class FinancialStatementController
             'accounts' => $options,
             'filters' => [...$filters->filters(), 'account' => (string) $selected],
             'today' => $finance->today->toDateString(),
+            'export_limit' => ExportFinancialStatementAction::LIMIT,
             'can_export' => Gate::allows('account.financial-statements.export', $node),
         ]);
     }
 
-    public function pdf(
+    public function export(
         Request $request,
         OrganizationContext $context,
         ExportFinancialStatementAction $export,
-    ): Response {
+        string $layout,
+    ): Response|StreamedResponse {
+        $format = FinancialStatementLayout::from($layout);
         $node = AccessNode::tenant($context->accountId());
-
-        return response($export->execute($node, $request->query(), (string) $request->user()?->name), headers: [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="extrato.pdf"',
+        $content = $export->execute($node, $request->query(), (string) $request->user()?->name, $format);
+        $csv = $format === FinancialStatementLayout::Csv;
+        $name = 'extrato'.($csv ? '.csv' : '-'.$layout.'.pdf');
+        $headers = [
+            'Content-Type' => $csv ? 'text/csv; charset=UTF-8' : 'application/pdf',
+            // O PDF abre no leitor do navegador, de onde a pessoa imprime ou baixa.
+            'Content-Disposition' => ($csv ? 'attachment' : 'inline').'; filename="'.$name.'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ];
+
+        return is_string($content) ? response($content, headers: $headers)
+            : response()->stream(static function () use ($content): void {
+                fpassthru($content);
+            }, headers: $headers);
     }
 }

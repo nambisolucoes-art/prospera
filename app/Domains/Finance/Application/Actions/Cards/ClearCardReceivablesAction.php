@@ -14,6 +14,7 @@ use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Registra os depósitos montados pelo operador, todos ou nenhum. Com `replaces_id`, corrige: estorna o anterior e registra
@@ -47,20 +48,31 @@ final readonly class ClearCardReceivablesAction
                 $context = $this->findContext->require($node->accountId);
                 $operation = $data->replacesId === null ? null : $this->undo->find($context, $data->replacesId);
                 // Na correção, o repasse retirado do depósito também volta a ter saldo.
-                $receivables = array_merge(
-                    $operation === null ? [] : DB::table('card_clearing_items as item')
-                        ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
-                        ->where('clearing.operation_id', $operation->id)->pluck('item.receivable_id')->all(),
-                    ...array_map(
-                        static fn (array $deposit): array => array_column($deposit['items'], 'receivable_id'),
-                        $data->deposits,
-                    ),
-                );
+                $original = $operation === null ? [] : DB::table('card_clearing_items as item')
+                    ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
+                    ->where('clearing.operation_id', $operation->id)->pluck('item.receivable_id')->map(intval(...))->all();
+                $requested = array_merge(...array_map(
+                    static fn (array $deposit): array => array_column($deposit['items'], 'receivable_id'),
+                    $data->deposits,
+                ));
+                if ($operation !== null && array_diff($requested, $original) !== []) {
+                    throw ValidationException::withMessages([
+                        '_form' => 'A correção só aceita recebíveis que já estavam neste depósito.',
+                    ]);
+                }
+                $receivables = [...$original, ...$requested];
                 $sales = DB::table('card_receivables')->where('company_id', $context->companyId)->whereIn('id', $receivables)
                     ->distinct()->pluck('transaction_id')->map(intval(...))->all();
                 DB::table('card_terminals')->where('company_id', $context->companyId)
                     ->whereIn('id', DB::table('card_transactions')->whereIn('id', $sales)->select('terminal_id'))
                     ->orderBy('id')->sharedLock()->pluck('id');
+
+                // Com a maquineta travada, a conta de depósito não muda até o fim. A correção fica na conta original.
+                $originalAccount = $operation === null ? null : (int) DB::table('card_clearings')->where('operation_id', $operation->id)
+                    ->value('financial_account_id');
+                $accounts = $originalAccount !== null ? [$originalAccount] : DB::table('card_terminals')
+                    ->whereIn('id', DB::table('card_transactions')->whereIn('id', $sales)->select('terminal_id'))
+                    ->pluck('settlement_account_id')->map(intval(...))->all();
 
                 $entries = array_merge(
                     $operation === null ? [] : $this->undo->entryIds($operation->id),
@@ -72,7 +84,7 @@ final readonly class ClearCardReceivablesAction
                     $context,
                     $operation === null ? [] : [$operation->id],
                     array_values(array_unique([
-                        ...array_column($data->deposits, 'financial_account_id'),
+                        ...$accounts,
                         ...DB::table('card_transactions')->whereIn('id', $sales)->distinct()->pluck('financial_account_id')
                             ->map(intval(...))->all(),
                     ])),
@@ -98,6 +110,7 @@ final readonly class ClearCardReceivablesAction
                         $submissionId,
                         $data->acknowledged,
                         $operation?->id,
+                        $originalAccount,
                     );
                     $posted[] = $new->id;
                     $numbers[] = $new->number;

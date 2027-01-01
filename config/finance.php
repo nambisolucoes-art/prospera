@@ -11,6 +11,6 @@ return [
     'modules' => [
         'receivables', 'payables', 'card-terminals', 'card-receivables', 'card-bills', 'corporate-cards', 'card-brands',
         'payment-methods', 'banks', 'financial-account-types', 'financial-settings', 'financial-accounts', 'financial-balances',
-        'financial-statements', 'financial-transfers', 'opening-balances', 'balance-adjustments', 'financial-periods',
+        'financial-statements', 'financial-transfers', 'balance-adjustments', 'financial-periods',
     ],
 ];

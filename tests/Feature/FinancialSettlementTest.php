@@ -251,7 +251,7 @@ final class FinancialSettlementTest extends TestCase
         $this->postJson($settle, $sale(['modality' => 'debit', 'installments' => 1], 'e'))
             ->assertUnprocessable()->assertJsonValidationErrors('settlement.payments.0.card.modality');
         $this->patchJson($this->url.'/financeiro/maquinetas/'.$terminal, [
-            'name' => 'Balcão', 'settlement_account_id' => DB::table('card_terminals')->value('settlement_account_id'),
+            'name' => 'Balcão', 'number' => 'POS-1', 'plan_id' => DB::table('item_financial_references')->where('nature', 'asset')->where('analytical', true)->value('id'),
             'debit_days' => 1, 'first_unit' => 'days', 'first_count' => 30, 'next_unit' => 'months', 'fees_enabled' => false,
             'revision' => 'antiga',
         ])->assertConflict();
@@ -291,9 +291,9 @@ final class FinancialSettlementTest extends TestCase
         $clear = fn (string $amount, array $item = [], array $deposit = [], ?string $key = null, ?int $replaces = null): TestResponse => $this->postJson(
             $this->url.'/financeiro/cartoes-a-receber/depositos',
             ['replaces_id' => $replaces, 'replace_reason' => $replaces === null ? null : 'Valor trocado', 'submission_key' => $key ?? 'deposito-'.(++$this->keys), 'deposits' => [[
-                'financial_account_id' => $bank, 'effective_on' => '2027-01-10', 'reference' => 'DEP', 'amount' => $amount,
+                'financial_account_id' => 999, 'effective_on' => '2027-01-10', 'reference' => 'DEP', 'amount' => $amount,
                 'refunds' => [], ...$deposit,
-                'items' => [['receivable_id' => $receivable, 'open' => '300.00', 'expected_fee' => '6.00', 'fee' => '6.00',
+                'items' => [['receivable_id' => $receivable, 'account_id' => $bank, 'open' => '300.00', 'expected_fee' => '6.00', 'fee' => '6.00',
                     'refund' => '0.00', 'pending' => '0.00', ...$item]],
             ]]],
         );
@@ -313,6 +313,29 @@ final class FinancialSettlementTest extends TestCase
         $this->artisan('finance:check')->assertSuccessful();
         $clear('94.00', ['open' => '94.00', 'expected_fee' => '0.00', 'fee' => '0.00'])->assertOk();
         $this->assertSame(29400, $position());
+
+        // No extrato, cada depósito é uma linha com a operadora, e o arquivo sai igual à tela.
+        $statement = $this->url."/financeiro/extrato?account={$bank}&from=2027-01-01&to=2027-01-31";
+        $line = ['type' => 'Depósito de cartão', 'amount' => '200.00', 'document' => 'DEP'];
+        $page = $this->getJson($statement)->assertOk()->assertJsonCount(2, 'rows.data')->assertJsonPath('days.2027-01-10.count', 2);
+        $this->assertEquals($line, array_intersect_key($page->json('rows.data.0'), $line));
+        $this->assertSame(DB::table('card_clearings')->value('operator_name'), $page->json('rows.data.0.counterparty'));
+        $csv = $this->get(str_replace('extrato?', 'extrato/csv?', $statement))->assertOk()->streamedContent();
+        $this->assertCount(3, explode("\r\n", trim($csv)));
+        $this->assertStringContainsString(';94,00;;294,00;', $csv);
+        foreach (['retrato', 'paisagem'] as $layout) {
+            $pdf = $this->get(str_replace('extrato?', "extrato/{$layout}?", $statement))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $text = $this->pdfText((string) $pdf->getContent());
+            foreach (['Saldo anterior em 31/12/2026', 'Saldo final em 31/01/2027', '294,00', 'Ana Cliente, 1/1', 'Bruto 206,00; taxa 6,00', 'Depósito de cartão, entradas:'] as $expected) {
+                $this->assertStringContainsString($expected, $text, $layout);
+            }
+        }
+        $limited = $this->operator($this->account, [[$this->role($this->account, 'Extrato', ['account.financial-statements.view',
+            'account.financial-statements.export', 'account.financial-balances.view']), AccessNode::tenant($this->account->id)]]);
+        $administrator = auth()->user();
+        $hidden = $this->actingAs($limited)->get(str_replace('extrato?', 'extrato/retrato?', $statement))->assertOk();
+        $this->assertStringNotContainsString('Bruto', $this->pdfText((string) $hidden->getContent()));
+        $this->actingAs($administrator);
         $settlement = DB::table('financial_operations')->where('kind', 'settlement')->value('id');
         $this->reverse('receber', $entry, (int) $settlement, 'baixas')->assertUnprocessable();
         $undo()->assertOk();
@@ -369,16 +392,94 @@ final class FinancialSettlementTest extends TestCase
         $this->reverse('receber', $entry, (int) DB::table('financial_operations')->where('kind', 'refund')->max('id'))->assertOk();
         $this->reverse('receber', $entry, (int) $settlement, 'baixas')->assertOk();
         $this->assertSame(0, $position());
+    }
 
-        // Repasse anterior ao sistema: agenda e saldo, sem receita.
-        $entries = DB::table('financial_entries')->count();
-        $this->postJson($this->url.'/financeiro/cartoes-a-receber/cargas', [
-            'terminal_id' => $terminal, 'effective_on' => '2027-01-10', 'modality' => 'credit', 'submission_key' => 'carga',
-            'rows' => [['description' => 'Dezembro', 'sold_on' => '2026-12-20', 'due_on' => '2027-01-20', 'gross' => '80.00', 'fee' => '1.60']],
-        ])->assertOk();
-        $this->assertDatabaseCount('financial_entries', $entries);
-        $this->getJson($this->url.'/financeiro/cartoes-a-receber', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+    /** A compensação só recebe a data: conta, taxa e líquido vêm do cadastro, e cada maquineta é um depósito. */
+    public function test_compensation_follows_the_terminal_and_keeps_history(): void
+    {
+        $terminal = $this->terminal(fees: true);
+        $entry = $this->receivable('300.00');
+        $this->postJson($this->url."/financeiro/contas-a-receber/{$entry}/baixas", ['settlement' => ['effective_on' => '2027-01-10',
+            'installments' => [['id' => $this->installment($entry), 'principal' => '300.00']],
+            'payments' => [['payment_method_id' => DB::table('payment_methods')->where('receipt_behavior', 'acquirer')->value('id'),
+                'amount' => '300.00', 'card' => ['terminal_id' => $terminal, 'modality' => 'installments', 'installments' => 3]]]],
+            ...$this->submission($entry)])->assertOk();
+        $ids = DB::table('card_receivables')->orderBy('sequence')->pluck('id')->all();
+        $shown = (int) DB::table('card_terminals')->value('settlement_account_id');
+        $row = function (int $id, string $fee = '2.00') use (&$shown): array {
+            return ['id' => $id, 'open' => '100.00', 'fee' => $fee, 'account_id' => $shown];
+        };
+        $compensate = fn (array $rows, string $key): TestResponse => $this->postJson($this->url.'/financeiro/cartoes-a-receber/compensar',
+            ['effective_on' => '2027-01-10', 'receivables' => $rows, 'submission_key' => $key, 'financial_account_id' => 999]);
+        $compensate([$row($ids[0], '1.00')], 'a')->assertConflict();
+        $compensate([$row($ids[0]), $row($ids[1])], 'b')->assertOk();
+        $compensate([$row($ids[0]), $row($ids[1])], 'b')->assertOk();
+        $compensate([$row($ids[1]), $row($ids[2])], 'c')->assertUnprocessable();
+        $this->assertDatabaseCount('card_clearings', 1);
+        $this->assertSame('196.00', number_format((float) DB::table('card_clearings')->value('deposited'), 2));
+        $this->assertDatabaseHas('financial_entry_items', ['item_id' => null, 'plan_name' => 'Taxas', 'net_amount' => '4.00']);
+        $listed = fn (): array => $this->getJson($this->url.'/financeiro/cartoes-a-receber')->assertOk()->json('rows.data.*.id');
+        $this->assertSame($ids, $listed());
+
+        // A edição não troca a conta. A ação própria pede motivo e só vale para o que está pendente.
+        $old = (int) DB::table('card_terminals')->value('settlement_account_id');
+        $new = (int) DB::table('financial_accounts')->insertGetId([...(array) DB::table('financial_accounts')->find($old), 'id' => null, 'name' => 'Banco 2', 'normalized_name' => 'banco 2']);
+        $page = $this->getJson($this->url.'/financeiro/maquinetas')->assertOk()->assertJsonPath('rows.data.0.pending', 1)->assertJsonPath('rows.data.0.missing', []);
+        $change = ['settlement_account_id' => $new, 'revision' => $page->json('rows.data.0.revision')];
+        $url = $this->url.'/financeiro/maquinetas/'.$terminal;
+        $this->patchJson($url, [...$change, 'name' => 'Balcão', 'number' => 'POS-1', 'plan_id' => $page->json('rows.data.0.plan_id'), 'debit_days' => 1,
+            'first_unit' => 'days', 'first_count' => 30, 'next_unit' => 'months', 'fees_enabled' => false])->assertUnprocessable()->assertJsonValidationErrors('settlement_account_id');
+        $this->postJson($url.'/conta-de-deposito', $change)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->postJson($url.'/conta-de-deposito', [...$change, 'reason' => 'Trocou de banco'])->assertOk();
+        // A janela aberta antes da troca mostrava a conta antiga.
+        $compensate([$row($ids[2])], 'velha')->assertConflict();
+        $shown = $new;
+        // A correção não recebe o que não estava no depósito.
+        $this->postJson($this->url.'/financeiro/cartoes-a-receber/depositos', ['replaces_id' => DB::table('card_clearings')->value('operation_id'),
+            'replace_reason' => 'Trocar recebível', 'submission_key' => 'alheio', 'deposits' => [['effective_on' => '2027-01-10', 'amount' => '98.00', 'items' => [[
+                'receivable_id' => $ids[2], 'open' => '100.00', 'expected_fee' => '2.00', 'fee' => '2.00', 'refund' => '0.00', 'pending' => '0.00']]]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('_form');
+        $compensate([$row($ids[2])], 'd')->assertOk();
+        $this->assertSame([$old, $new], DB::table('card_clearings')->orderBy('id')->pluck('financial_account_id')->map(intval(...))->all());
+        $this->assertSame($ids, $listed());
         $this->artisan('finance:check')->assertSuccessful();
+
+        // Taxa vazia é configuração que falta, e zero é uma taxa.
+        $form = ['name' => 'Link', 'number' => 'LINK', 'plan_id' => $page->json('rows.data.0.plan_id'), 'settlement_account_id' => $new, 'debit_days' => 1,
+            'first_unit' => 'days', 'first_count' => 30, 'next_unit' => 'months', 'fees_enabled' => true, 'credit_rate' => '0', 'rates' => [['to' => 12, 'percent' => '0']],
+            'supplier_id' => DB::table('card_terminals')->value('supplier_id'), 'fee_plan_id' => DB::table('card_terminals')->value('fee_plan_id')];
+        $this->postJson($this->url.'/financeiro/maquinetas', [...$form, 'plan_id' => null, 'debit_rate' => '0'])->assertUnprocessable()->assertJsonValidationErrors('plan_id');
+        $this->postJson($this->url.'/financeiro/maquinetas', [...$form, 'number' => ''])->assertUnprocessable()->assertJsonValidationErrors(['number', 'debit_rate', 'fixed_fee']);
+        $this->postJson($this->url.'/financeiro/maquinetas', [...$form, 'debit_rate' => '0', 'fixed_fee' => '0'])->assertOk();
+    }
+
+    public function test_statement_files_keep_the_real_balance_and_respect_permission(): void
+    {
+        $entry = $this->receivable();
+        $this->settle($entry, '50.00')->assertOk();
+        $this->reverse('receber', $entry, (int) DB::table('financial_operations')->max('id'), 'baixas')->assertOk();
+        $this->settle($entry, '60.00')->assertOk();
+        $url = fn (string $layout, string $query = ''): string => $this->url."/financeiro/extrato/{$layout}?account={$this->cash}{$query}";
+        foreach (['retrato', 'paisagem'] as $layout) {
+            $text = $this->pdfText((string) $this->get($url($layout))->assertOk()->getContent());
+            foreach (['Os filtros ocultam 2 movimentos', 'O saldo mostrado é o real da conta.', 'Recebimentos em Pix: 110,00', 'Estorno, saídas: 50,00', 'Saldo final em 10/01/2027: 60,00'] as $expected) {
+                $this->assertStringContainsString($expected, $text, $layout);
+            }
+            $text = $this->pdfText((string) $this->get($url($layout, '&reversals=1'))->assertOk()->getContent());
+            $this->assertStringContainsString('Estorno de baixa', $text);
+            $this->assertStringNotContainsString('Os filtros ocultam', $text);
+            $empty = $this->pdfText((string) $this->get($url($layout, '&from=2026-01-01&to=2026-01-31'))->assertOk()->getContent());
+            $this->assertStringContainsString('Nenhum movimento no período.', $empty);
+        }
+        $this->getJson($url('pdf'))->assertNotFound();
+        $this->getJson($url('outro'))->assertNotFound();
+
+        foreach (['account.financial-statements.export', 'account.financial-balances.view'] as $only) {
+            $operator = $this->operator($this->account, [[$this->role($this->account, $only, ['account.financial-statements.view', $only]), AccessNode::tenant($this->account->id)]]);
+            foreach (['retrato', 'paisagem', 'csv'] as $layout) {
+                $this->actingAs($operator)->getJson($url($layout))->assertForbidden();
+            }
+        }
     }
 
     public function test_corporate_card_bill_moves_money_once_and_is_undone_in_order(): void
@@ -436,6 +537,13 @@ final class FinancialSettlementTest extends TestCase
 
         $undo = ['reason' => 'Registro errado', 'submission_key' => 'desfazer'];
         $this->postJson("{$side}/cartoes-a-pagar/faturas/{$bill}/desfazer", $undo)->assertUnprocessable();
+        foreach (['retrato', 'paisagem'] as $layout) {
+            $file = fn (int $account): string => $this->pdfText((string) $this->get("{$side}/extrato/{$layout}?account={$account}")->assertOk()->getContent());
+            $this->assertStringContainsString('Fatura 02/2027', $file($this->cash), $layout);
+            $position = $file((int) DB::table('corporate_cards')->where('id', $card)->value('financial_account_id'));
+            $this->assertStringContainsString('A pagar final em 10/01/2027: 66,66', $position, $layout);
+            $this->assertStringNotContainsString('-66,66', $position);
+        }
         $payment = (int) DB::table('corporate_card_bill_payments')->value('operation_id');
         $this->postJson("{$side}/cartoes-a-pagar/pagamentos/{$payment}/estornar", ['reason' => 'Registro errado', 'submission_key' => 'estorno'])->assertOk();
         $this->postJson("{$side}/cartoes-a-pagar/faturas/{$bill}/desfazer", $undo)->assertOk();
@@ -736,7 +844,8 @@ final class FinancialSettlementTest extends TestCase
             'type_id' => DB::table('financial_account_types')->where('name', 'Carteira digital')->value('id'),
         ])->assertOk();
         $this->postJson($this->url.'/financeiro/maquinetas', [
-            'name' => 'Balcão', 'settlement_account_id' => DB::table('financial_accounts')->where('name', 'Banco')->value('id'),
+            'name' => 'Balcão', 'number' => 'POS-1', 'plan_id' => $this->plan('Cartões', 'asset'),
+            'settlement_account_id' => DB::table('financial_accounts')->where('name', 'Banco')->value('id'),
             'debit_days' => 1, 'first_unit' => 'days', 'first_count' => 30, 'next_unit' => 'months', 'fees_enabled' => false,
             ...($fees ? $this->fees() : []),
         ])->assertOk();
@@ -747,11 +856,6 @@ final class FinancialSettlementTest extends TestCase
     /** @return array<string,mixed> Taxa de 2% cobrada pela operadora */
     private function fees(): array
     {
-        $this->postJson($this->url.'/itens', [
-            'description' => 'Taxa de cartão', 'unit' => DB::table('item_units')->where('account_id', $this->account->id)->value('code'),
-            'sale_price' => '0.00', 'reference_cost' => '0.00', 'revenue' => false, 'expense' => true, 'active' => true,
-            'expense_plan_id' => $this->plan('Taxas', 'expense'),
-        ])->assertOk();
         $customer = DB::table('customers')->find($this->customer);
         $person = DB::table('people')->insertGetId([
             'account_id' => $this->account->id, 'name' => 'Operadora', 'document' => '11222333000181',
@@ -759,20 +863,19 @@ final class FinancialSettlementTest extends TestCase
         ]);
 
         return [
-            'fees_enabled' => true, 'credit_rate' => '2', 'rates' => [['to' => 12, 'percent' => '2']],
+            'fees_enabled' => true, 'debit_rate' => '0', 'credit_rate' => '2', 'fixed_fee' => '0', 'rates' => [['to' => 12, 'percent' => '2']],
             'supplier_id' => DB::table('suppliers')->insertGetId([
                 'account_id' => $this->account->id, 'company_id' => $customer->company_id, 'person_id' => $person, 'active' => true,
                 'created_at' => now(), 'updated_at' => now(),
             ]),
-            'fee_item_id' => DB::table('items')->where('description', 'Taxa de cartão')->value('id'),
-            'fee_method_id' => DB::table('payment_methods')->where('payment_behavior', 'withheld')->value('id'),
+            'fee_plan_id' => $this->plan('Taxas', 'expense'),
         ];
     }
 
     private function plan(string $name, string $result): int
     {
         $this->postJson($this->url.'/plano-de-contas', [
-            'name' => $name, 'analytical' => true, 'nature' => 'result', 'result_classification' => $result,
+            'name' => $name, 'analytical' => true, ...($result === 'asset' ? ['nature' => 'asset'] : ['nature' => 'result', 'result_classification' => $result]),
         ])->assertOk();
 
         return (int) DB::table('item_financial_references')->where('name', $name)->value('id');
