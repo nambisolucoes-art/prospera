@@ -32,8 +32,8 @@ export default function FlashLayout({ children }: { children: ReactNode }) {
       autoHideDelay: 5000,
       clickToHide: false,
     };
-    // Uma confirmação nova toma o lugar da anterior, para não cobrir a tela em gravações seguidas.
-    setNotifications((items) => [...items.filter((item) => item.tone !== 'success'), notification]);
+    // Uma confirmação nova toma o lugar da anterior, e o mesmo aviso não se repete, para não cobrir a tela.
+    setNotifications((items) => [...items.filter((item) => item.tone !== 'success' && item.text !== notification.text), notification]);
   }, []);
 
   useEffect(() => show(toast), [show, toast]);

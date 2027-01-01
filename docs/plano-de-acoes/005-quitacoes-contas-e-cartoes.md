@@ -23,7 +23,7 @@ Este documento complementa o [plano 004](004-modulo-financeiro.md) e forma com e
 4. **`settlement_effect` deixa de existir.** Cada forma passa a ter um comportamento ao receber e outro ao pagar, porque "Cartão de crédito" não faz a mesma coisa nos dois lados [R].
 5. **Saldo nunca é digitado.** É a soma dos movimentos, que não podem ser alterados nem apagados. Corrigir é estornar [R]. Ver o saldo tem permissão própria, separada de usar a conta [D].
 6. **Taxa de cartão é despesa comum**, criada na compensação pelo valor que o operador identificou. Diferença sem explicação fica pendente no recebível e nunca vira taxa [D].
-7. **Quatro operações que não se confundem:** estorno corrige registro errado; devolução restitui dinheiro; reparcelamento muda só o vencimento; cancelamento encerra o título [D].
+7. **Quatro operações que não se confundem:** estorno corrige registro errado; devolução restitui dinheiro; renegociação encerra o saldo e gera um título novo; cancelamento encerra o título [D].
 8. **Cartão da empresa quita o fornecedor e cria dívida com o emissor.** Fechar a fatura só agrupa o que já existe. Pagar a fatura reduz banco e dívida. Nenhum dos dois cria despesa [D].
 9. **Contas a pagar usa o mesmo motor e a mesma ficha de contas a receber**, com a seção Outros valores para frete, custos, despesas e desconto geral [D].
 
@@ -37,7 +37,7 @@ As decisões de produto estão encerradas na seção 18. As contábeis continuam
 | --- | --- | --- | --- |
 | 5.2 | `establishment_id` obrigatório | Não existe. `company_id` é preenchido pelo servidor. Seção 2.2 | Decisão P1 |
 | 5.2 e 5.5 | Sem competência | `competence`, mês e ano. Seção 6.6 | Decisão P4 |
-| 5.4 | `due_on` | `due_on` é o vencimento vigente, e `original_due_on` guarda o primeiro. Seção 6.8 | Reparcelamento |
+| 5.4 | `due_on` | `due_on` é o vencimento vigente, e `original_due_on` guarda o primeiro. Seção 6.4 | Edição do vencimento |
 | 5.4 e 5.5 | Forma prevista | Rótulo **Forma de cobrança prevista**, opcional | Decisão P3 |
 | 5.2 | `idempotency_key` e `request_hash` no lançamento | Tabela `financial_submissions`, única para o motor | Um lote gera várias operações com uma só chave |
 | 5.2 | Sem origem | `origin`: `manual`, `card_fee` ou `refund`. Técnico. Contraparte cruzada só em `refund` | Taxa não pode ser editada à mão. Devolução usa a mesma pessoa (6.10) |
@@ -47,7 +47,7 @@ As decisões de produto estão encerradas na seção 18. As contábeis continuam
 | 6.3 | Juros e multa sem campo na tela | Campos na quitação | A quitação entrou no escopo |
 | 6.6 | Situação da parcela | Situação financeira separada de indicadores. Seção 6.7. Fuso do estabelecimento principal da empresa principal | Máquina de estados |
 | 7.1 | Quitada e parcial como contrato futuro | Valem já. Seção 6.4 | Idem |
-| 8 | Renegociação futura | Reagendar o saldo entra agora (6.8). Renegociar com acréscimo ou consolidar dívidas continua fora | Pedido de 01/01/2027 |
+| 8 | Renegociação futura | Mudar a data é edição da parcela (6.4). Renegociar as parcelas escolhidas, com acréscimos e novos itens, entra na 6.8. Juntar vários títulos continua fora | Pedido de 01/01/2027 |
 | 7.3 | Quatro travas | Ordem global com oito posições. Seção 4.5 | Contas financeiras e recebíveis |
 | 8 | Quitação e cadastro rápido futuros | Substituída pelas seções 6 e 10 | Idem |
 | 9 | Seções da ficha | Acrescenta quitação. Uma linha de item na própria página | Operação simples precisa ser rápida |
@@ -97,7 +97,7 @@ O lançamento ganha `origin`, `refund_of_entry_id` e `competence`, perde `establ
 | Competência | Dependia do contador | Campo mês e ano (6.6) |
 | Baixa | Histórico com formas em texto corrido | Cada linha com sua conta, referência e repasses (6.9) |
 | Devolução | Lançamento oposto | Dois efeitos e três caminhos para cartão (6.10) |
-| Reparcelamento | Bloqueado | Muda o vencimento, com histórico imutável (6.8) |
+| Reparcelamento | Bloqueado | Substituído em 01/01/2027: a data é editada na parcela (6.4), e a renegociação gera um título novo com as parcelas escolhidas (6.8) |
 | Cartão | Simulação só de leitura | Datas e valores editáveis antes de salvar (8.3) |
 | Diferença no depósito | Virava taxa | Fica pendente. Taxa é informada à parte (8.4) |
 | Depósitos | Agrupados por operadora, conta e data | O operador monta cada depósito (8.4) |
@@ -403,7 +403,9 @@ Substitui as linhas correspondentes da matriz 7.1 do 004. As demais linhas de l�
 | Quitada | Não | Não | Não | Não | Não, antes estornar |
 | Em aberto, com outra quitada | Sim, mantido o líquido | Sim, no lápis | Sim, redistribuindo | Não | Não, antes estornar |
 | Em aberto, com tudo estornado | Sim | Sim, no lápis | Não, há histórico | Editar e acrescentar itens sim; **remover** item que já teve apropriação não; contraparte não | Sim |
-| Em aberto, já renegociada | Sim | Sim, no lápis | Não, há histórico | Sim | Sim |
+| Com vencimento já editado | Sim | Sim, no lápis | Não, há histórico | Sim | Sim |
+| Título com todas as parcelas encerradas e alguma renegociada | Não | Não | Não | Não, só observações | Não, antes estornar a renegociação |
+| Título gerado por renegociação, sem baixa | Sim, mantido o líquido | Sim, no lápis | Sim | Não. Descrição, documento, complemento e vendedor sim | Não. O caminho é estornar a renegociação |
 | Com devolução registrada | Não | Sim, no lápis, se houver saldo | Não | Não | Não |
 | Lançamento de taxa ou devolução | Não | Não | Não | Não | Só pelo estorno da operação que o criou |
 | Devolução a descontar, ainda não descontada | Não | Não | Não | Não | Sim, com motivo, **só sem baixa em dinheiro vigente**. Se parte já foi paga por caixa, estornar antes. Desfaz também o abatimento, na mesma transação |
@@ -429,7 +431,7 @@ Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto 
 `financial_entries.competence`, inteiro no formato AAAAMM, como `202612`, com CHECK de mês entre 1 e 12 [R]. Não há dia guardado, portanto não há dia a interpretar. Ordena, filtra por intervalo e agrupa igual nos dois bancos. Na API, `"2026-12"`. Na tela, `12/2026` [D].
 
 - Obrigatória. Sugerida pela emissão. Mudar a emissão atualiza a sugestão só enquanto o operador não a alterou.
-- Independente de vencimento e baixa. Baixa, estorno, devolução e reparcelamento **nunca** a alteram [D].
+- Independente de vencimento e baixa. Baixa, estorno, devolução, mudança de vencimento e renegociação **nunca** a alteram [D].
 - Aparece na ficha, nos filtros (de e até) e como coluna opcional da listagem.
 - Taxa de cartão nasce com o mês do depósito. Devolução nasce com o mês em que ocorreu, e o operador pode ajustar antes de salvar.
 - As regras de relatório por competência continuam sujeitas ao contador [C3]. O campo não depende disso.
@@ -442,13 +444,14 @@ Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto 
 | --- | --- |
 | Em aberto | Nada quitado |
 | Parcial | Quitado maior que zero e menor que o valor |
-| Quitado | Saldo zero |
+| Quitado | Saldo zero, sem valor renegociado |
+| Renegociado | Saldo zero, com parte transferida para outro título por renegociação vigente |
 | Cancelado | O lançamento foi cancelado |
 
 | Indicador | Regra |
 | --- | --- |
 | Vencido | Há saldo e o vencimento **vigente** é anterior a hoje. Vencer hoje não é vencido |
-| Reparcelado | Há reagendamento não desfeito. Correção de digitação não conta |
+| Gerado por renegociação | O lançamento nasceu de uma renegociação vigente |
 | Possui baixa estornada | Há baixa com estorno |
 | Possui devolução | Há devolução não estornada |
 
@@ -461,29 +464,70 @@ Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto 
 | Parcial ou Quitado | Estorno de baixa | Em aberto ou Parcial, conforme o que restou |
 | Parcial ou Quitado | Devolução em que a obrigação continua | Em aberto ou Parcial |
 | Parcial ou Quitado | Devolução por venda cancelada ou reduzida | Não muda. Com abatimento do saldo, Parcial passa a Quitado |
-| Qualquer, com saldo | Reparcelamento | Não muda |
+| Em aberto ou Parcial | Renegociação do título | Renegociado |
+| Renegociado | Estorno da renegociação | Em aberto ou Parcial, como estava |
+| Qualquer, com saldo | Mudança de vencimento | Não muda |
 | Em aberto, sem baixa válida | Cancelamento | Cancelado, final |
 
-**Lançamento pai**, nesta ordem: cancelado, se `canceled_at`; quitado, se todas as parcelas têm saldo zero; em aberto, se nada foi quitado em nenhuma; parcial, nos demais casos. Uma de cinco quitada é lançamento Parcial com quatro parcelas Em aberto. Cada indicador aparece no pai se alguma parcela o tiver.
+**Lançamento pai**, nesta ordem: cancelado, se `canceled_at`; renegociado, se não há saldo e alguma parcela foi renegociada; quitado, se todas as parcelas têm saldo zero; em aberto, se nada foi quitado em nenhuma; parcial, nos demais casos. Uma de cinco quitada é lançamento Parcial com quatro parcelas Em aberto. Cada indicador aparece no pai se alguma parcela o tiver.
 
-**Na listagem:** "Todas as situações" inclui canceladas, que ficam **fora dos totais**. Há filtro Canceladas e filtros por indicador. Reparcelado continua na carteira. Taxa cancelada por estorno de compensação segue a mesma regra e continua consultável [D].
+**Na listagem:** "Todas as situações" inclui canceladas, que ficam **fora dos totais**. Há filtro Canceladas e filtros por indicador. O valor renegociado sai da carteira do título original e entra pela do novo, e nunca conta duas vezes. Taxa cancelada por estorno de compensação segue a mesma regra e continua consultável [D].
 
-### 6.8 Renegociar saldo
+### 6.8 Renegociação do título
 
-Ação explícita que leva o saldo a outro vencimento, na mesma parcela, e a marca como renegociada [D]. Não se confunde com acertar a data no lápis (6.4), que é edição comum. Vale para receitas e despesas, em aberto ou parciais. Quitada ou cancelada é recusada.
+Substitui, por decisão de 01/01/2027, o reparcelamento da mesma parcela. Mudar uma data é edição comum (6.4). **Renegociar encerra o saldo das parcelas escolhidas e gera um título novo** [D]. As demais parcelas continuam no original, que segue recebendo baixas e novas renegociações. Vale para receitas e despesas.
 
-`financial_installment_reschedules`, imutável: `installment_id`, `sequence`, `kind` (renegociação, vencimento editado, desfazer), `previous_due_on`, `new_due_on`, `balance`, `reason`, `user_id`, `created_at`, `undoes_id`.
+**O que o operador faz.** Na listagem, marca uma ou mais parcelas do mesmo título, abre Ações e escolhe Renegociar. A aba Renegociação se abre, e só por esse caminho: fora dele ela aparece desabilitada [D]. As opções do menu ficam sempre liberadas: seleção vazia ou inválida mostra um aviso no canto da tela [D]. Não há Cobrar na fatura nem Consumo mensal [D].
 
-- **Não cria** lançamento, parcela, receita, despesa nem movimento. **Não muda** emissão, competência, valor, baixas, número, juros ou multa.
-- **Formulário:** título e parcela, saldo em aberto, vencimento atual, novo vencimento, motivo e confirmação. O novo vencimento sugerido é o mesmo dia do mês seguinte, é hoje ou depois, e diferente do atual [R].
-- **Vencimento editado:** quando a data é acertada no lápis (6.4) sobre uma parcela que já foi renegociada, entra no mesmo histórico com esse rótulo, sem novo indicador de renegociação.
-- **Repetível.** Cada mudança é uma linha nova. `original_due_on` nunca muda e fica visível na ficha.
-- **Desfazer a última renegociação [R]:** volta ao vencimento anterior, com motivo e linha própria. Recusado se houve baixa, estorno, devolução ou cancelamento na parcela depois dela. Só a última não desfeita.
-- **Estornar uma baixa anterior** continua permitido: o saldo volta, e o vencimento vigente permanece.
-- **Boleto futuro:** parcela com boleto ou cobrança ativa bloqueia o reparcelamento até o boleto ser baixado ou ter o vencimento alterado no banco. Bloqueia também a edição da data no lápis. Usa o mesmo contrato `InstallmentLockSource` do 004. Hoje não há boleto, e nada é simulado.
-- **Fora:** acréscimos, divisão do saldo em novas parcelas, junção de títulos.
+**O que a tela mostra e pede**
 
-Exemplo: 60,00, recebidos 50,00, saldo 10,00 de 31/01/2027 para 28/02/2027. Resultado: Parcial e Renegociado, saldo 10,00, caixa igual.
+1. Título original, contraparte e as parcelas escolhidas, com vencimento, situação, recebido e saldo.
+2. Saldo transportado, por item, plano de contas e centro de custos.
+3. Ajustes: correção e desconto, em valor ou percentual; juros e multa, em valor. O percentual incide sobre o saldo transportado, arredondado uma vez, meio para cima.
+4. Novos itens, pela mesma janela do cadastro.
+5. Novas parcelas, pela mesma tabela do cadastro, somando o total.
+6. Data, competência, motivo e confirmação. Motivo e confirmação são obrigatórios.
+
+**Cálculo**
+
+| Parte | Exemplo | Regra |
+| --- | --- | --- |
+| Valor original | 600,00 | Não muda |
+| Recebido | 200,00 | Continua no original, com a baixa e o caixa como estavam |
+| Saldo transportado | 400,00 | Valor menos quitado, somando as parcelas com saldo |
+| Correção, juros e multa | 20,00 | Somam |
+| Desconto | 10,00 | Subtrai. Nunca passa do saldo transportado |
+| Novos itens | 50,00 | Somam |
+| **Novo título** | **460,00** | Precisa ser maior que zero |
+
+**Dados**
+
+- `financial_installments.renegotiated_amount`: parte encerrada por renegociação vigente. Saldo = valor - quitado - renegociado, e a soma nunca passa do valor. **Não há baixa, movimento nem forma de pagamento** [D].
+- `financial_renegotiations`: título original, título gerado, data, motivo, autor, as cinco composições (saldo, correção, juros, multa, desconto, novos itens) e o total. Os valores não mudam. O estorno só preenche quem, quando e por quê, uma vez.
+- `financial_renegotiation_installments`, imutável: parcela, vencimento, valor, recebido e transferido na data.
+- `financial_renegotiation_apportionments`, imutável: quanto saiu de cada linha (item, tipo e centro) do original. Com isso, as baixas seguintes do original se distribuem só sobre o que restou. A parte de cada linha é proporcional ao que faltava nela.
+- `financial_entry_items.nature`: `regular` ou `carried`. O item transportado guarda item, vendedor, plano e rateio do original.
+- O título novo tem `origin = renegotiated`, a mesma contraparte e número próprio. Nasce pelo mesmo motor do cadastro: itens, rateio, parcelas e numeração.
+
+**Classificação.** Cada item do original leva só a parte ainda não recebida de cada plano e centro, calculada pela apropriação das baixas (6.2). Juros e multa usam os parâmetros de 6.5. A correção usa o parâmetro de juros, em linha própria [R, C15]. O desconto usa o parâmetro de desconto financeiro [R, C16]. Sem parâmetro, o valor é recusado no campo.
+
+**Regras**
+
+- Só título ativo, com saldo, de origem manual, frete ou renegociação. Devolução e taxa de cartão são recusadas.
+- Parcela com cobrança ativa bloqueia, pelo mesmo contrato `InstallmentLockSource`.
+- A data não é futura, não é anterior à emissão nem à última baixa vigente das parcelas escolhidas, e respeita o bloqueio por período.
+- Desconto, correção, juros ou multa exigem também `adjust-charges`.
+- Contraparte inativa não impede: a dívida já existe.
+- A parcela renegociada não aceita baixa, estorno de baixa, edição nem outra renegociação. Com alguma parcela renegociada, o título inteiro não aceita devolução, estorno de devolução nem cancelamento, e os itens e o valor total não mudam. As parcelas livres seguem editáveis, mantido o total, e a numeração fica congelada. A contraparte não muda mais, nem depois do estorno. A recusa diz para estornar a renegociação antes.
+- Renegociar de novo parte do título gerado. Cada elo tem o próprio registro, e a tela mostra a cadeia inteira.
+- Uma renegociação vigente por parcela. O mesmo título pode ter várias, cada uma sobre as suas parcelas e estornável por si. Juntar parcelas de títulos diferentes não entra nesta entrega [R].
+- Novos itens exigem também a permissão `create`. Repetir o envio devolve o mesmo resultado.
+
+**Estorno da renegociação.** Exige motivo e usa a mesma permissão `reschedule`. Cancela o título gerado, devolve o saldo às parcelas do original e não toca em nenhuma baixa. É recusado, com a orientação do que fazer, se o título gerado tem baixa ou devolução vigente, cobrança vinculada ou outra renegociação vigente. Baixa já estornada não impede. Depois do estorno, o original pode ser renegociado de novo.
+
+**Informações da renegociação.** O original mostra Renegociado, com o recebido e o transferido. O novo mostra Gerado por renegociação. Os dois usam o mesmo ícone e abrem a mesma janela, com composição, parcelas, autor, motivo, cadeia e acesso ao outro título.
+
+`financial_installment_reschedules` continua como histórico imutável de vencimentos. Linhas antigas de reagendamento permanecem legíveis na ficha e não indicam renegociação.
 
 ### 6.9 Histórico das baixas
 
@@ -537,7 +581,7 @@ Exemplo do terceiro caso: bruto 300,00, taxa 6,00, devolução 100,00. Entram 19
 
 ### 6.11 Despesas: fornecedor e outros valores
 
-**Nada é duplicado [D].** Despesa e receita usam as mesmas tabelas, Actions e ficha. `direction` decide textos, contraparte, parâmetros e sinal. Baixa, estorno, devolução, reparcelamento, competência e histórico valem iguais nos dois lados.
+**Nada é duplicado [D].** Despesa e receita usam as mesmas tabelas, Actions e ficha. `direction` decide textos, contraparte, parâmetros e sinal. Baixa, estorno, devolução, renegociação, competência e histórico valem iguais nos dois lados.
 
 **Fornecedor.** O Prospera já resolve o compartilhamento: `people` guarda a identidade no tenant, e `customers` e `suppliers` são relações independentes. A mesma pessoa pode ter as duas. Não há tabela nova.
 
@@ -1041,7 +1085,9 @@ Substitui a seção 10 do 004. Continua a regra de nunca somar após juntar iten
 
 | Conceito | Fonte única | Data |
 | --- | --- | --- |
-| Receita, despesa e desconto comercial | Itens do lançamento e seus rateios | Competência |
+| Receita, despesa e desconto comercial | Itens `regular` do lançamento e seus rateios | Competência |
+| Saldo renegociado | Bruto de itens `carried`. **Não é receita nem despesa**: já foi reconhecido no título de origem [C17] | Não entra no resultado |
+| Ajustes da renegociação | Desconto e linhas `correction`, `interest` e `fine` dos itens `carried` | Competência do título novo |
 | Devolução | Itens de lançamentos `refund`, sempre com sinal oposto ao do original, qualquer que seja a classificação do plano. Receita de 500 com devolução de 100 resulta em 400, nunca 600 | Competência da devolução |
 | Devolução com obrigação mantida | `financial_settlements` com `purpose = refund`. Reduz quitação e caixa, nunca a receita | Data da devolução |
 | Vencimento e inadimplência | Saldo da parcela | Vencimento vigente |
@@ -1063,6 +1109,8 @@ Substitui a seção 10 do 004. Continua a regra de nunca somar após juntar iten
 - **Resultado em regime de caixa por plano e centro:** na venda com cartão, reconhecer na quitação ou no repasse? [C10]
 - O desconto comercial e o financeiro já nascem em fontes separadas.
 
+**Prova da renegociação:** original de 600,00 com 200,00 recebidos; novo título de 460,00. Resultado: 600,00 na competência original e 20,00 - 10,00 + 50,00 = 60,00 na competência nova, total de 660,00. Caixa: 200,00 + 460,00 = 660,00. Previsão: só os 460,00. O título gerado e estornado, cancelado, sai de todas as linhas.
+
 **Prova com 1.900,00 em 5 x 380,00**, primeira parcela recebida com 200,00 em dinheiro e 180,00 no cartão em 2x sem taxa: receita 1.900,00; título com saldo de 1.520,00; caixa 200,00; cartões a receber 180,00; previsão 1.520,00 + 180,00. Compensar move 180,00 para o banco, e a receita continua 1.900,00.
 
 ## 13. Fluxos operacionais
@@ -1072,7 +1120,7 @@ Substitui a seção 10 do 004. Continua a regra de nunca somar após juntar iten
 3. **Entrada mais parcelas:** ficha, gerar parcelas, marcar recebimento, escolher a primeira.
 4. **Cartão:** venda, recebíveis, compensação, banco.
 5. **Receber aos poucos:** uma baixa por data, até o saldo zerar.
-6. **Adiar o saldo:** Reparcelar, novo vencimento, motivo.
+6. **Adiar uma parcela:** editar o vencimento no lápis. **Refazer a dívida:** marcar as parcelas, Ações, Renegociar.
 7. **Devolver:** Registrar devolução, dizer se a venda acabou ou se a dívida continua, escolher conta e forma.
 8. **Dia do caixa:** contas financeiras, extrato do caixa, contagem, ajuste se autorizado, transferência ao banco.
 9. **Corrigir:** estornar com motivo, registrar de novo. Com cartão compensado, estornar antes a compensação.
@@ -1089,7 +1137,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `account.receivables` e `account.payables`: **`adjust-charges`** | Informar desconto financeiro, juros ou multa na baixa [D]. Sem ela, os campos não aparecem e o servidor recusa valor maior que zero |
 | `account.receivables` e `account.payables`: **`reverse`** | Estornar baixa |
 | `account.receivables` e `account.payables`: **`refund`** | Registrar devolução do que foi recebido ou pago. Dispensa `create` no lado oposto: é consequência autorizada |
-| `account.receivables` e `account.payables`: **`reschedule`** | Reparcelar e desfazer o último |
+| `account.receivables` e `account.payables`: **`reschedule`** | Renegociar o título e estornar a renegociação |
 | `account.payment-methods`, `account.financial-account-types`, `account.banks`: `list`, `create`, `update`, `activate`, `deactivate`, `delete` | |
 | `account.financial-settings`: `view`, `update` | Parâmetros |
 | `account.financial-accounts`: `list`, `create`, `update`, `activate`, `deactivate`, `delete` | Excluir só sem movimento |
@@ -1107,7 +1155,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `account.companies.promote` | Trocar a empresa principal (2.2) |
 | `platform.banks`: `list`, `sync` | Plataforma |
 
-- **Separação [D]:** quem só cadastra não recebe baixa, estorno, devolução, reparcelamento, compensação, transferência nem ajuste.
+- **Separação [D]:** quem só cadastra não recebe baixa, estorno, devolução, renegociação, compensação, transferência nem ajuste.
 - **Contrapartes [D]:** quem lança pesquisa por nome ou documento e vê só nome e documento, de relações ativas, em páginas de 30. O documento aparece mascarado para quem não pode consultar o cadastro (decisão T71 do 006). Não dá acesso à ficha nem a telefone, e-mail ou endereço. Limite de requisições por minuto evita cópia do cadastro.
 - Ao baixar, os seletores de conta e de maquineta trazem só nome, prazo e taxa prevista.
 - **Atenção:** a sincronização dá toda permissão nova ao Administrador em todos os tenants. Para ele o controle é auditoria e justificativa. Aprovação por duas pessoas é P20.
@@ -1118,7 +1166,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 
 **Proteção de referências:** forma, conta financeira, tipo, banco, maquineta, cartão da empresa, bandeira, plano de contas, centro de custos, fornecedor e item em uso não podem ser excluídos nem mudar o que altere o passado. Entram no contrato de uso da F1, com FK restritiva.
 
-**Auditoria:** um evento por operação e um por lançamento afetado, com o mesmo `operation_id`, totais e contagens. Estorno, devolução, reparcelamento e ajuste levam motivo. Movimentos, recebíveis e reagendamentos são linhas imutáveis, e a própria linha é o histórico. Nenhum evento grava saldo.
+**Auditoria:** um evento por operação e um por lançamento afetado, com o mesmo `operation_id`, totais e contagens. Estorno, devolução, renegociação e ajuste levam motivo. Movimentos, recebíveis e reagendamentos são linhas imutáveis, e a própria linha é o histórico. Nenhum evento grava saldo.
 
 ## 15. Etapas
 
@@ -1138,7 +1186,7 @@ Substitui a seção 12 do 004. A ordem efetivamente executada e a correspondênc
 | **F8. Baixas** | Forma direta, **mista, parcial e sucessiva**, encargos, apropriação, **histórico detalhado**, estorno com motivo | | F6, F7 |
 | **F9. Ficha única** | Cadastro, edição, Outros valores, seção de baixa e histórico expansível | E6 | F2, F7A, F8 |
 | **F10. Listagem** | Parcelas, competência, situações, indicadores, canceladas, totais, receber e pagar | E7 | F9 |
-| **F10A. Reparcelamento** | Reagendar, desfazer, histórico, indicador | | F10 |
+| **F10A. Renegociação do título** | Vencimento editável com histórico; novo título a partir do saldo, ajustes, novos itens, estorno, cadeia | | F10 |
 | **F10B. Devolução** | Dois efeitos, por caixa ou banco, integral e parcial, configuração | | F4, F10A |
 | **F11. Contas e extrato** | Cards, movimentações, lançamento para saldo, extrato, PDF com contexto dos filtros | | F2, F6. Homologação com baixas após a F9 |
 | **F12. Maquinetas e venda no cartão** | Cadastro, quatro taxas, agenda editável, Ajustar agenda | | F8, F9 |
@@ -1154,7 +1202,7 @@ Substitui a seção 12 do 004. A ordem efetivamente executada e a correspondênc
 - **Em paralelo:** F1, F2 e F3. Depois F4 com F5. Depois da F6, F11 corre ao lado de F7 a F10. A F10B vem depois da F10A, porque as duas mexem nas mesmas situações.
 - **Contratos antes das telas:** F6 entrega o contrato de operação, F7 o do lançamento e F8 o da quitação. A F9 só consome.
 - **Chave de configuração** mantém rotas e menus desligados. Há três pontos seguros para ligar: após a F11 com F10A e F10B prontas (dinheiro, Pix, banco), após a F13 (cartões a receber) e após a F16B (cartões a pagar).
-- Renegociação com acréscimo ou junção de dívidas, conciliação, boleto e relatórios continuam em planos próprios.
+- Renegociação que junta vários títulos, cobrança na fatura, conciliação, boleto e relatórios continuam em planos próprios.
 
 ### Migração e rollback
 
@@ -1255,7 +1303,7 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 111 | Caixas livres | Guanambi, Valença e Administrativo criados, usados em recebimento e transferência, sem estabelecimento | F, N | F11 |
 | 112 | Saldo protegido | Sem a permissão: recebe no Banco do Brasil, e card, totais, seletor, extrato, PDF, ajuste, saldo inicial, avisos e erros não trazem o valor. O teste procura o número em toda a resposta | F, N | F11 |
 | 113 | Competência | Sugerida `12/2026` pela emissão; alterada para `11/2026` e a emissão muda depois: continua `11/2026`; mês 13 recusado; filtro e coluna corretos | F, N | F10 |
-| 114 | Competência preservada | Baixa parcial, quitação, estorno, devolução e reparcelamento não a alteram | F | F10B |
+| 114 | Competência preservada | Baixa parcial, quitação, estorno, devolução e renegociação não a alteram | F | F10B |
 | 115 | Baixa mista de 55,00 | Dinheiro BB 10, dinheiro Caixa Econômica 15, cartão 30 em 2x: quitado, saldo 0, BB +10, Caixa Econômica +15, dois recebíveis de 15, receita 55 | F, N | F12 |
 | 116 | Formas repetidas | Duas linhas iguais de forma, conta e valor são aceitas e geram dois movimentos; repetir o envio não duplica | F, PG | F8 |
 | 117 | Baixa mista a pagar | Despesa de 55 paga de duas contas na mesma forma: duas saídas, fornecedor quitado | F, N | F9 |
@@ -1273,12 +1321,12 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 129 | Devolução descontada pela operadora | Bruto 300, taxa 6, devolução 100: banco +194, devolução quitada, sem pendência | F, N | F13 |
 | 130 | Devolução sem parâmetro | Recusada no campo; com obrigação mantida, aceita | F, N | F10B |
 | 131 | Virada do dia | "Vencido" muda à meia-noite do fuso da empresa principal, não em UTC | F | F10 |
-| 132 | Reparcelar | 60, recebidos 50: vencimento de 31/01 para 28/02/2027; saldo 10; mesma parcela; emissão, competência, caixa e receita iguais; Parcial e Reparcelado | F, N | F10A |
-| 133 | Recusas do reparcelamento | Sem motivo, mesma data, data passada, parcela quitada ou cancelada: recusados | F, N | F10A |
-| 134 | Reparcelar de novo e desfazer | Duas mudanças guardam as duas; desfazer volta à anterior e fica registrado; após nova baixa, desfazer é recusado | F, N | F10A |
-| 135 | Estorno após reparcelamento | Estornar os 50: saldo 60, Em aberto, vencimento 28/02/2027 mantido, original visível | F, N | F10A |
-| 136 | Reparcelar despesa | Igual em contas a pagar | F | F10A |
-| 137 | Boleto ativo | Com fonte simulada, reparcelar é recusado com a orientação | F | F10A |
+| 132 | ~~Reparcelar~~ Substituído por 212 a 227 | 60, recebidos 50: vencimento de 31/01 para 28/02/2027; saldo 10; mesma parcela; emissão, competência, caixa e receita iguais; Parcial e Reparcelado | F, N | F10A |
+| 133 | ~~Recusas do reparcelamento~~ Substituído por 212 a 227 | Sem motivo, mesma data, data passada, parcela quitada ou cancelada: recusados | F, N | F10A |
+| 134 | ~~Reparcelar de novo e desfazer~~ Substituído por 212 a 227 | Duas mudanças guardam as duas; desfazer volta à anterior e fica registrado; após nova baixa, desfazer é recusado | F, N | F10A |
+| 135 | ~~Estorno após reparcelamento~~ Substituído por 212 a 227 | Estornar os 50: saldo 60, Em aberto, vencimento 28/02/2027 mantido, original visível | F, N | F10A |
+| 136 | ~~Reparcelar despesa~~ Substituído por 212 a 227 | Igual em contas a pagar | F | F10A |
+| 137 | ~~Boleto ativo~~ Substituído por 212 a 227 | Com fonte simulada, reparcelar é recusado com a orientação | F | F10A |
 | 138 | Situações e indicadores | Tabelas da 6.7, com combinações e agregação ao lançamento; filtros por indicador | U, F | F10B |
 | 139 | Canceladas consultáveis | Lançamento e taxa cancelados em Todas e Canceladas, fora dos totais, com motivo | F, N | F10 |
 | 140 | Agenda do cartão editada | 30 em 2x mudada para 10 e 20, com datas novas: taxas recalculadas; soma diferente de 30 recusada | U, F, N | F12 |
@@ -1353,6 +1401,25 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 209 | Bloqueio por data | Bloqueado até 31/12: baixa, transferência, ajuste, estorno e lançamento com data até lá são recusados no campo; reabrir com motivo libera | F, N | F11 |
 | 210 | Ajuste exige origem | Diferença no depósito nunca vira taxa, despesa nem receita sem ação do operador | F, N | F13 |
 | 211 | Transporte independente | Compra cancelada com frete mantido: a despesa da transportadora continua em aberto e pode ser paga | F, N | F9 |
+| 212 | Editar o vencimento | No lápis, em aberto ou parcial: muda na hora, guarda data anterior, autor e hora; quitada é recusada; não vira renegociação | F, N | F10A |
+| 213 | Exemplo da 6.8 | 600, recebidos 200, juros 20, desconto 10, itens 50: título de 460; original Renegociado, com 200 recebidos e 400 transferidos | F, N | F10A |
+| 214 | Sem baixa fictícia | Renegociar não cria operação, movimento, baixa nem forma; saldo das contas e recebido iguais | F | F10A |
+| 215 | Classificação preservada | Dois itens, planos e rateios diferentes, com baixa parcial: cada centro leva exatamente o que faltava | F | F10A |
+| 216 | Percentual e valor | Correção de 2,5% e desconto de 1/3 arredondados uma vez; tela e servidor iguais | U, F, N | F10A |
+| 217 | Novos itens e parcelas | Item novo com plano e rateio; três parcelas geradas e editadas; soma diferente do total é recusada na tabela | F, N | F10A |
+| 218 | Recusas | Sem saldo, cancelado, devolução, taxa, sem motivo, sem confirmação, desconto maior que o saldo, data futura, período bloqueado | F, N | F10A |
+| 219 | Original protegido | Na parcela renegociada, baixa, estorno e edição recusados; no título, devolução e cancelamento recusados, com orientação | F, N | F10A |
+| 220 | Renegociação sucessiva | A, B e C: cada um com um elo; juros do primeiro acordo seguem no plano de juros; só o último tem saldo | F, N | F10A |
+| 221 | Estorno | Volta o saldo exato, cancela o novo, mantém as baixas; pode renegociar de novo | F, N | F10A |
+| 222 | Estorno impedido | Com baixa, devolução, cobrança ou outra renegociação no novo título: recusado, dizendo o que desfazer | F, N | F10A |
+| 223 | Sem duplicidade | Totais da listagem, relatórios e vencidos iguais antes e depois, salvo ajustes e itens novos | F, N | F10A |
+| 224 | Repetição e concorrência | Mesmo envio duas vezes gera um título; versão antiga é conflito | F | F10A |
+| 225 | Despesa | Igual em contas a pagar, com frete e outros valores no original | F, N | F10A |
+| 226 | Permissões | Sem `reschedule`, sem ação nem rota; sem `adjust-charges`, ajustes recusados; outra conta, 404 | F, N | F10A |
+| 227 | Aba Renegociação | Sempre visível e desabilitada; só ativa pelo fluxo; sair com dados digitados pede confirmação | N | F10A |
+| 228 | Só as parcelas escolhidas | Quatro de 100, renegociar a segunda: ela fica Renegociada, as outras seguem recebendo, mudando de vencimento e sendo renegociadas; cada acordo é estornado por si | F, N | F10A |
+| 229 | Rateio depois do acordo | Em cada linha do original, baixado mais transferido mais em aberto é igual ao valor dela. Estornar uma devolução fora de ordem pode deslocar 1 centavo entre linhas, sem mudar o total do título | F | F10A |
+| 230 | Avisos do menu Ações | Sem seleção, com títulos diferentes, sem saldo ou já renegociada: a opção fica liberada e um aviso diz o que falta | N | F10A |
 
 **Exercitados no protótipo, por teste automático de tela:** 41, 44, 45, 66, 70, 73, 74, 106, 112, 113, 115, 117, 118, 120, 121, 122, 126, 129, 132, 135, 139 a 146, 148 e 152. Na frente de contas a pagar e cartões: 76, 77, 158, 159, 163, 164, 165, 168, 170 a 175, 178, 180, 185, 186, 189 a 193, 196, 199 e 202 a 204. Os valores do exemplo podem diferir dos da tabela.
 
@@ -1379,7 +1446,7 @@ Metas serão fixadas após a primeira medição, como manda a convenção de des
 ## 17. Homologação integrada
 
 1. Dois tenants sintéticos: um com uma empresa; outro com duas empresas, para provar que só a principal aparece. Fundo Fixo, dois caixas livres e dois bancos.
-2. Dia completo: baixa mista; baixa parcial e sucessiva; reparcelar; pagar despesa; devolver; transferir; compensar com pendência; contar o caixa; ajustar; tirar o extrato e o PDF.
+2. Dia completo: baixa mista; baixa parcial e sucessiva; renegociar o título; pagar despesa; devolver; transferir; compensar com pendência; contar o caixa; ajustar; tirar o extrato e o PDF.
 3. Conferir saldos, taxas e extrato com planilha, com a pessoa do financeiro.
 4. Repetir com cada cargo: lançador, caixa sem saldo, tesouraria e consulta.
 5. 1440, 390 e 320 px, e percurso completo só com teclado.
@@ -1429,8 +1496,8 @@ O responsável do produto adotou as recomendações como premissas da primeira i
 | **P24** | Tenant com várias empresas: o financeiro usa só clientes e fornecedores da principal? | Sim. Os demais precisam de vínculo com ela | Busca de contrapartes |
 | **P25** | Venda cancelada com parte em aberto: abater o saldo na própria devolução? | Sim, sem dinheiro e reduzindo o resultado. Sem isso, o saldo fica cobrado para sempre | F10B |
 | P26 | Permissão de saldo vale para todas as contas? | Sim. Por conta específica, depois | Permissões |
-| P27 | Permitir desfazer o último reparcelamento? | Sim, sem operação posterior | F10A |
-| P28 | Novo vencimento pode ser no passado? | Não | F10A |
+| P27 | Permitir estornar a renegociação? | Sim, sem operação posterior no título gerado | F10A |
+| P28 | Vencimento editado pode ser no passado? | Sim, desde a emissão, para acertar digitação | F10A |
 | P29 | Compra no dia do fechamento entra na fatura seguinte? | Sim. Editável antes de salvar | Ciclo sugerido |
 | **P30** | Mês de referência da fatura é o do vencimento, editável? | Sim | Rótulo e filtro |
 | P31 | Recusar pagamento de fatura acima do saldo? | Sim, nesta versão | F16B |
@@ -1471,6 +1538,10 @@ Nenhuma foi validada. Não impedem o desenvolvimento com dados fictícios e **s�
 | C12 | Classificação de devolução a cliente, de fornecedor e de contestação de cartão. Competência no mês da devolução? | Uso real da 6.10 |
 | C13 | Frete, outros custos e outras despesas compõem o custo do item ou têm plano de contas próprio? | Uso real da 6.11. O padrão segue o item |
 | C14 | Classificação de anuidade, juros, multa e IOF do cartão | Uso real da 9.5 |
+| C15 | Correção monetária na renegociação: mesma conta dos juros ou conta própria? | Uso real da 6.8. Adotada a de juros, em linha separada |
+| C16 | Desconto negociado: financeiro, perdão de dívida ou redução da receita original? | Uso real da 6.8. Adotado o desconto financeiro, na competência nova |
+| C17 | Renegociação baixa o título antigo e reconhece outro, ou é a mesma obrigação modificada? | DRE e balanço. Adotada a mesma obrigação: o saldo não volta ao resultado |
+| C18 | Ajustes reconhecidos na data do acordo ou conforme o prazo das parcelas? | DRE por competência. Adotada a data do acordo |
 
 ## 19. Riscos
 
@@ -1484,7 +1555,7 @@ Nenhuma foi validada. Não impedem o desenvolvimento com dados fictícios e **s�
 | Acesso amplo demais: permissão no tenant inteiro | Cargo só com permissões financeiras |
 | Devolução usada no lugar de estorno, ou o contrário | Pergunta antes do estorno e escolha obrigatória na devolução |
 | Pendência de cartão esquecida | Indicador, filtro e total próprio |
-| Reparcelamento esconder inadimplência | Vencimento original visível, indicador e filtro |
+| Renegociação esconder inadimplência | Original continua consultável como Renegociado, com vencimentos e motivo; mudanças de data ficam no histórico |
 | Estorno altera extrato já entregue | PDF com data de emissão; aviso na tela; fechamento futuro |
 | Conta transitória vira depósito permanente | Total separado e visível |
 | Ajuste usado para esconder falta de caixa | Permissão própria, justificativa e relatório por autor |
@@ -1538,7 +1609,7 @@ Nenhuma foi validada. Não impedem o desenvolvimento com dados fictícios e **s�
 | 9. Histórico | 6.9 | F8, F9 | 120 |
 | 10. Estorno | 4.6, 4.7 | F8 | 87, 121 a 125, 135 |
 | 11. Devolução | 6.10 | F10B, F13 | 104, 126 a 130, 150 a 153 |
-| 12. Reparcelamento | 6.8 | F10A | 132 a 137, 154 |
+| 12. Renegociação | 6.4, 6.8 | F10A | 154, 212 a 230 |
 | 13. Situações | 6.7 | F7, F10 | 138, 139 |
 | 14. Maquinetas e taxas | 8.2, 8.3 | F12 | 61 a 63, 107 |
 | 15. Diferença na compensação | 8.4 | F13 | 64, 65, 142, 156 |

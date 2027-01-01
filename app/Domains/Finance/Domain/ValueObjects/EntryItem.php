@@ -9,6 +9,11 @@ use App\Support\Money;
 /** Item do lançamento já calculado e classificado, pronto para gravar. */
 final readonly class EntryItem
 {
+    public const REGULAR = 'regular';
+
+    /** Saldo de outro título, já reconhecido no resultado dele. */
+    public const CARRIED = 'carried';
+
     /** @param list<EntryLine> $lines */
     public function __construct(
         public ?int $id,
@@ -28,5 +33,6 @@ final readonly class EntryItem
         public ?Classification $plan,
         public ?Classification $discountPlan,
         public array $lines,
+        public string $nature = self::REGULAR,
     ) {}
 }

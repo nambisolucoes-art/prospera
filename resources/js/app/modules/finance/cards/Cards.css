@@ -98,3 +98,12 @@
   .bill-payments .form-table :is(th, td) { padding-inline: 4px; }
 }
 .card-digits { margin-inline-start: 10px; }
+
+/* A data cabe inteira na simulação em telas estreitas. */
+@media (max-width: 480px) {
+  .entry-simulation .form-table :is(th, td) { padding-inline: 3px; font-size: 11px; letter-spacing: -0.2px; overflow-wrap: normal; }
+}
+@media (max-width: 360px) {
+  .card-sale__row--cycle { grid-template-columns: 16px minmax(0, 1fr); }
+  .card-sale__row--cycle > :nth-child(n + 3) { grid-column: 2; }
+}

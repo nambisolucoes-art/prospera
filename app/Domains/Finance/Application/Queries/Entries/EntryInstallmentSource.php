@@ -6,6 +6,7 @@ namespace App\Domains\Finance\Application\Queries\Entries;
 
 use App\Domains\Finance\Application\Data\Entries\ListEntriesData;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
+use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -15,10 +16,18 @@ use Illuminate\Support\Facades\DB;
 /** Parcelas e baixas com os filtros da tela. A listagem e a exportação partem daqui, para nunca divergirem. */
 final readonly class EntryInstallmentSource
 {
-    /** Reagendamento não desfeito. Correção de digitação não conta. */
-    public const RESCHEDULED = "EXISTS (SELECT 1 FROM financial_installment_reschedules change
-        WHERE change.installment_id = installment.id AND change.kind = 'reschedule' AND NOT EXISTS (
-            SELECT 1 FROM financial_installment_reschedules undo WHERE undo.undoes_id = change.id))";
+    /** Saldo em aberto da parcela: o que foi para outro título não é mais devido neste. */
+    public const BALANCE = 'installment.amount - installment.settled_amount - installment.renegotiated_amount';
+
+    /** Renegociação vigente da parcela: a que a encerrou ou, sem essa, a que gerou o título dela. */
+    public const DEAL = 'COALESCE((SELECT leaving.id FROM financial_renegotiation_installments moved
+            JOIN financial_renegotiations leaving ON leaving.id = moved.renegotiation_id AND leaving.undone_at IS NULL
+            WHERE moved.installment_id = installment.id),
+        (SELECT arriving.id FROM financial_renegotiations arriving WHERE arriving.generated_entry_id = entry.id AND arriving.undone_at IS NULL))';
+
+    /** Parcela com saldo que pode ser renegociada. */
+    public const RENEGOTIABLE = "(entry.canceled_at IS NULL AND entry.origin IN ('manual', 'freight', 'renegotiated')
+        AND installment.amount - installment.settled_amount - installment.renegotiated_amount > 0)";
 
     /** Devolução que reabriu esta parcela, ou lançamento de devolução do título. */
     public const REFUNDED = "(EXISTS (SELECT 1 FROM financial_entries refund
@@ -99,7 +108,7 @@ final readonly class EntryInstallmentSource
 
     private function matching(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): Builder
     {
-        $balance = 'installment.amount - installment.settled_amount';
+        $balance = self::BALANCE;
         $needle = '%'.addcslashes($filters->search, '%_\\').'%';
         $digits = preg_replace('/\D/', '', $filters->search) ?? '';
         $dateColumn = ['due' => 'installment.due_on', 'issued' => 'entry.issued_on', 'settled' => 'settled.last_on'][$filters->dateType] ?? null;
@@ -124,7 +133,7 @@ final readonly class EntryInstallmentSource
                 }
             }))
             ->when($filters->marks !== [], fn (Builder $query) => $query->where(fn (Builder $match) => $match
-                ->when(in_array('rescheduled', $filters->marks, true), fn (Builder $mark) => $mark->orWhereRaw(self::RESCHEDULED))
+                ->when(in_array('generated', $filters->marks, true), fn (Builder $mark) => $mark->orWhere(fn (Builder $deal) => $deal->where('entry.origin', FinancialEntry::RENEGOTIATED)->whereNull('entry.canceled_at')))
                 ->when(in_array('refunded', $filters->marks, true), fn (Builder $mark) => $mark->orWhereRaw(self::REFUNDED))
                 ->when(in_array('reversed', $filters->marks, true), fn (Builder $mark) => $mark->orWhere('settled.reversals', '>', 0))))
             ->when($dateColumn !== null && $filters->from !== null, fn (Builder $query) => $query->where($dateColumn, '>=', $filters->from?->toDateString()))
@@ -142,11 +151,12 @@ final readonly class EntryInstallmentSource
                 ->from('financial_entry_lines')->whereColumn('financial_entry_lines.entry_id', 'entry.id')
                 ->where('financial_entry_lines.center_id', $filters->centerId)))
             ->when($filters->dateType === 'canceled', fn (Builder $query) => $this->instant($query, 'entry.canceled_at', $context, $filters))
-            ->when($filters->dateType === 'rescheduled' && $filters->hasPeriod(), fn (Builder $query) => $query
-                ->whereExists(fn (Builder $change) => $this->instant($change
-                    ->from('financial_installment_reschedules as moved')->whereColumn('moved.installment_id', 'installment.id')
-                    ->where('moved.kind', 'reschedule')->whereNotExists(fn (Builder $undo) => $undo
-                    ->from('financial_installment_reschedules as undo')->whereColumn('undo.undoes_id', 'moved.id')), 'moved.created_at', $context, $filters)))
+            ->when($filters->dateType === 'renegotiated' && $filters->hasPeriod(), fn (Builder $query) => $query
+                ->whereExists(fn (Builder $deal) => $deal->from('financial_renegotiations as deal')
+                    ->join('financial_renegotiation_installments as moved', 'moved.renegotiation_id', '=', 'deal.id')->whereColumn('moved.installment_id', 'installment.id')
+                    ->whereNull('deal.undone_at')
+                    ->when($filters->from !== null, fn (Builder $date) => $date->where('deal.renegotiated_on', '>=', $filters->from?->toDateString()))
+                    ->when($filters->to !== null, fn (Builder $date) => $date->where('deal.renegotiated_on', '<=', $filters->to?->toDateString()))))
             ->when($filters->counterpartyId !== null, fn (Builder $query) => $query->where($column, $filters->counterpartyId))
             ->when($filters->counterpartyStatus !== '', fn (Builder $query) => $query
                 ->where($relation.'.active', $filters->counterpartyStatus === 'active'))
@@ -179,8 +189,8 @@ final readonly class EntryInstallmentSource
             return $query->whereNotNull('entry.canceled_at');
         }
         $query->whereNull('entry.canceled_at');
-        if ($status === 'settled') {
-            return $query->whereRaw($balance.' = 0');
+        if ($status === 'settled' || $status === 'renegotiated') {
+            return $query->whereRaw($balance.' = 0')->where('installment.renegotiated_amount', $status === 'settled' ? '=' : '>', 0);
         }
 
         return $query->whereRaw($balance.' > 0')

@@ -8,13 +8,14 @@ import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import { cardModalities, useEntryScope, type CardKind } from '@/app/modules/finance/entries/Entry.types';
 import { cardPayload, type CardState, type ScheduleRow } from '@/app/modules/finance/entries/settlementMath';
+import InstallmentCount from '@/app/modules/finance/shared/InstallmentCount';
 import { useSimulation, type Simulation } from '@/app/modules/finance/shared/useSimulation';
 import './Cards.css';
 
 type Simulated = ScheduleRow & { fee: string; net: string };
 
 export function useCardSimulation(card: ReturnType<typeof cardPayload>, amount: number, soldOn: string) {
-  return useSimulation<Simulated>('@/financeiro/cartoes-a-receber/simular', card.terminal_id && card.modality && amount > 0 && soldOn
+  return useSimulation<Simulated>('@/financeiro/cartoes-a-receber/simular', card.terminal_id && card.modality && card.installments > 0 && amount > 0 && soldOn
     ? JSON.stringify({ card, amount: fromCents(amount), sold_on: soldOn }) : '', 'Não foi possível simular os repasses.');
 }
 
@@ -44,9 +45,8 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
       {kind !== 'debit' && <Select label="Modalidade" layout="stacked" required value={card.modality ?? ''} error={error('modality')}
         options={[{ value: '', label: 'Selecione' }, ...cardModalities.filter(({ value }) => !kind || value !== 'debit')]}
         onChange={(modality) => change({ modality, first_on: undefined })} />}
-      {card.modality === 'installments' && <Select label="Parcelas" layout="stacked" required value={String(payload.installments)} error={error('installments')}
-        options={Array.from({ length: Math.max(1, limit - 1) }, (_, index) => ({ value: String(index + 2), label: `${index + 2}x` }))}
-        onChange={(value) => change({ installments: Number(value) })} />}
+      {card.modality === 'installments' && <InstallmentCount label="Parcelas" min={2} max={Math.max(2, limit)} value={payload.installments} error={error('installments')}
+        onChange={(installments) => change({ installments })} />}
       {card.modality && <DateField label={payload.installments > 1 ? 'Primeiro repasse em' : 'Repasse em'} layout="stacked" required min={soldOn}
         value={rows[0]?.due_on ?? card.first_on ?? ''} error={error('first_on')} onChange={(first_on) => change({ first_on })} />}
       {children}
@@ -55,7 +55,7 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
       {simulation?.rows.length ? <span>{simulation.rows.length > 1 && `${simulation.rows.length} repasses, até ${formatDate(simulation.rows[simulation.rows.length - 1].due_on)}. `}
         Taxa prevista {sum('fee')}, líquido {sum('net')}</span>
         : <span>{failure ? 'A taxa aparece quando a soma fechar.' : loading ? 'Calculando a taxa.' : 'Informe o valor para simular.'}</span>}
-      {rows.length > 1 && <CompactButton icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar repasses'}</CompactButton>}
+      {rows.length > 1 && <CompactButton tone="edit" icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar repasses'}</CompactButton>}
     </div>}
     {(loading || (!open && !failure && rows.length > 1)) && <BusyRegion busy={loading} label="Atualizando os repasses">
       {!open && !failure && rows.length > 1 && <div className="entry-simulation"><FormTable label="Simulação dos repasses" title="Simulação" striped columnCount={5} header={<>

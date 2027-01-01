@@ -18,6 +18,8 @@ final readonly class UpdateEntryData
     {
         $values = Validator::make($input, [
             ...EntryInput::rules(),
+            // O título gerado por renegociação pode ter mais itens que a ficha aceita. Neles, a edição só anota.
+            'items' => ['required', 'array', 'min:1', 'max:1000'],
             'version' => ['required', 'integer', 'min:1'],
         ], [
             ...EntryInput::messages(),

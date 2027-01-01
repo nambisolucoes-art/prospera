@@ -66,6 +66,7 @@ final readonly class CreateRefundAction
                 $context = $this->findContext->require($node->accountId);
                 $entry = FinancialEntry::lockVersion($context->companyId, $direction, $entryId, $data->version);
                 $entry->ensureActive();
+                $entry->ensureNotRenegotiated();
                 if ($entry->origin === 'refund' || $entry->origin === 'card_fee') {
                     throw ValidationException::withMessages(['_form' => 'Este lançamento não aceita devolução.']);
                 }

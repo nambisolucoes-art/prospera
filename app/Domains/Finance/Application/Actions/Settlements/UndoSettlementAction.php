@@ -46,6 +46,8 @@ final readonly class UndoSettlementAction
         $settlement = DB::table('financial_settlements')->where('operation_id', $operation->id)
             ->where('entry_id', $entry->id)->first();
         abort_if($settlement === null, 404);
+        $entry->ensureInstallmentsFree(DB::table('financial_settlement_installments')->where('settlement_id', $settlement->id)
+            ->pluck('installment_id')->map(intval(...))->all());
         $this->ensureNotUndone($entry->id);
 
         $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlement->id)

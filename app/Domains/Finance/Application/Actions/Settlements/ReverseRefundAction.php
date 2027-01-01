@@ -60,6 +60,7 @@ final readonly class ReverseRefundAction
                 $entry = FinancialEntry::lockVersion($context->companyId, $direction, $entryId, $data->version);
                 // O estorno parte sempre do título: só ele desfaz o abatimento junto e confere a permissão do lado certo.
                 abort_if($entry->origin === 'refund', 404);
+                $entry->ensureNotRenegotiated();
                 $refunds = FinancialEntry::query()->where('refund_of_entry_id', $entry->id)->orderBy('id')->lockForUpdate()
                     ->get()->keyBy('id');
                 $operation = FinancialOperation::query()->where('company_id', $context->companyId)

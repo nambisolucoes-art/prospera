@@ -31,6 +31,7 @@ export default function ModuleLayout({
   records,
   registration,
   recordDetails,
+  recordProcess,
   onCloseRecord,
 }: {
   title: string;
@@ -43,6 +44,7 @@ export default function ModuleLayout({
   records?: boolean;
   registration?: RecordRegistration;
   recordDetails?: ReactNode;
+  recordProcess?: { label: string; active: boolean };
   onCloseRecord?: (restorePosition?: boolean) => void;
 }) {
   const embedded = useContext(RecordFormContext);
@@ -94,6 +96,7 @@ export default function ModuleLayout({
             label={title}
             registration={registration}
             details={recordDetails}
+            process={recordProcess}
             onCloseDetails={onCloseRecord}
           >
             {children}

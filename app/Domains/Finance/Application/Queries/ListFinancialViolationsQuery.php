@@ -190,6 +190,10 @@ final readonly class ListFinancialViolationsQuery
             $found[] = "Parcela #{$id}: o vencimento não confere com o histórico.";
         }
 
+        foreach ($this->renegotiations() as $message) {
+            $found[] = $message;
+        }
+
         $refunds = DB::table('financial_entries as refund')->where('refund.origin', 'refund')
             ->whereRaw("(refund.canceled_at IS NULL) <> EXISTS (SELECT 1 FROM financial_settlements settlement
                 WHERE settlement.entry_id = refund.id AND settlement.purpose = 'refund' AND NOT EXISTS (
@@ -210,6 +214,50 @@ final readonly class ListFinancialViolationsQuery
             if ($this->refundable->total((int) $id)->isNegative()) {
                 $found[] = "Lançamento #{$id}: devolvido mais do que o recebido ou pago.";
             }
+        }
+
+        return $found;
+    }
+
+    /**
+     * O saldo encerrado, o título gerado e a composição precisam contar a mesma história.
+     *
+     * @return list<string>
+     */
+    private function renegotiations(): array
+    {
+        $found = [];
+        $installments = DB::table('financial_installments as installment')
+            ->whereRaw('ROUND(installment.renegotiated_amount - COALESCE((SELECT SUM(part.carried_amount)
+                FROM financial_renegotiation_installments part
+                JOIN financial_renegotiations deal ON deal.id = part.renegotiation_id AND deal.undone_at IS NULL
+                WHERE part.installment_id = installment.id), 0), 2) <> 0')
+            ->orWhereRaw('ROUND(installment.amount - installment.settled_amount - installment.renegotiated_amount, 2) < 0')->pluck('installment.id');
+        foreach ($installments as $id) {
+            $found[] = "Parcela #{$id}: o valor renegociado não confere.";
+        }
+        $deals = DB::table('financial_renegotiations as deal')->join('financial_entries as generated', 'generated.id', '=', 'deal.generated_entry_id')
+            ->where(fn ($query) => $query->whereRaw('(deal.undone_at IS NULL) <> (generated.canceled_at IS NULL)')
+                ->orWhereRaw("generated.origin <> 'renegotiated' OR generated.direction <> deal.direction")
+                ->orWhereRaw('ROUND(generated.net_amount - deal.total_amount, 2) <> 0')
+                ->orWhereRaw('ROUND(deal.carried_amount - (SELECT SUM(carried_amount) FROM financial_renegotiation_installments
+                    WHERE renegotiation_id = deal.id), 2) <> 0')
+                ->orWhereRaw("ROUND(deal.carried_amount - (SELECT COALESCE(SUM(gross_amount), 0) FROM financial_entry_items
+                    WHERE entry_id = generated.id AND nature = 'carried'), 2) <> 0")
+                ->orWhereRaw("ROUND(deal.items_amount - (SELECT COALESCE(SUM(net_amount), 0) FROM financial_entry_items
+                    WHERE entry_id = generated.id AND nature = 'regular'), 2) <> 0"))->pluck('deal.id');
+        $shares = DB::table('financial_renegotiations as deal')->whereNull('deal.undone_at')
+            ->whereRaw('ROUND(deal.carried_amount - COALESCE((SELECT SUM(amount) FROM financial_renegotiation_apportionments
+                WHERE renegotiation_id = deal.id), 0), 2) <> 0')->pluck('deal.id');
+        foreach ($shares as $id) {
+            $found[] = "Renegociação #{$id}: o rateio do saldo transferido não confere.";
+        }
+        foreach ($deals as $id) {
+            $found[] = "Renegociação #{$id}: o novo título não confere com a composição.";
+        }
+        foreach (DB::table('financial_entries as entry')->where('entry.origin', 'renegotiated')->whereNotExists(fn ($query) => $query
+            ->from('financial_renegotiations')->whereColumn('generated_entry_id', 'entry.id'))->pluck('entry.id') as $id) {
+            $found[] = "Lançamento #{$id}: gerado por renegociação sem o registro dela.";
         }
 
         return $found;

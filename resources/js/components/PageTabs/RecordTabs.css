@@ -61,3 +61,8 @@
     padding: 12px;
   }
 }
+
+/* Três abas no menor celular. */
+@media (max-width: 360px) {
+  .record-tabs .tabs__nav:has(li:nth-child(3)) .tabs__button { padding-inline: 10px; font-size: 13px; }
+}

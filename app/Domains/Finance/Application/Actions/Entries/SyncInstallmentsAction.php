@@ -31,6 +31,8 @@ final readonly class SyncInstallmentsAction
         $history = DB::table('financial_settlement_installments')->whereIn('installment_id', $existing->keys())
             ->distinct()->pluck('installment_id')
             ->merge(DB::table('financial_installment_reschedules')->whereIn('installment_id', $existing->keys())
+                ->distinct()->pluck('installment_id'))
+            ->merge(DB::table('financial_renegotiation_installments')->whereIn('installment_id', $existing->keys())
                 ->distinct()->pluck('installment_id'))->map(intval(...))->all();
         $reasons = [];
         foreach ($this->locks as $source) {
@@ -71,13 +73,17 @@ final readonly class SyncInstallmentsAction
                 || $methodId !== (int) $current->payment_method_id
                 || (string) ($row['document_number'] ?? '') !== (string) $current->document_number;
             if (substr((string) $current->due_on, 0, 10) !== $row['due_on']) {
-                if (Money::of($current->settled_amount)->cents >= Money::of($current->amount)->cents) {
+                if (Money::of($current->renegotiated_amount)->isPositive()) {
+                    $errors[$prefix.'due_on'] = 'Parcela renegociada não muda. Estorne a renegociação antes.';
+                } elseif (Money::of($current->settled_amount)->cents >= Money::of($current->amount)->cents) {
                     $errors[$prefix.'due_on'] = 'Parcela quitada não muda de vencimento. Estorne a baixa antes.';
                 } elseif (isset($reasons[(int) $current->id])) {
                     $errors[$prefix.'due_on'] = $reasons[(int) $current->id];
                 }
             }
-            if ($changed && ! Money::of($current->settled_amount)->isZero()) {
+            if ($changed && Money::of($current->renegotiated_amount)->isPositive()) {
+                $errors[$prefix.'amount'] = 'Parcela renegociada não muda. Estorne a renegociação antes.';
+            } elseif ($changed && ! Money::of($current->settled_amount)->isZero()) {
                 $errors[$prefix.'amount'] = 'Parcela com baixa não pode ser alterada. Estorne a baixa antes.';
             }
             if ($changed && isset($reasons[(int) $current->id])) {

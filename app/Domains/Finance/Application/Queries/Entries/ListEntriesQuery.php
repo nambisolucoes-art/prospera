@@ -25,10 +25,10 @@ final readonly class ListEntriesQuery
         // Contagem e totais na mesma passagem: a contagem inclui os cancelados, os valores não.
         $live = 'CASE WHEN entry.canceled_at IS NULL';
         $totals = (clone $query)->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM({$live} THEN installment.amount ELSE 0 END) as forecast")
+            ->selectRaw("SUM({$live} THEN installment.amount - installment.renegotiated_amount ELSE 0 END) as forecast")
             ->selectRaw("SUM({$live} THEN installment.settled_amount ELSE 0 END) as settled")
             ->selectRaw(
-                "SUM({$live} AND installment.due_on < ? THEN installment.amount - installment.settled_amount ELSE 0 END) as overdue",
+                "SUM({$live} AND installment.due_on < ? THEN ".EntryInstallmentSource::BALANCE.' ELSE 0 END) as overdue',
                 [$context->today->toDateString()],
             )->first();
         $moved = $this->source->settled($context, $direction, totalsOnly: true)
@@ -41,12 +41,13 @@ final readonly class ListEntriesQuery
         $page->setCollection(self::recent($this->source->source()->whereIn('installment.id', $ids))
             ->select([
                 'installment.id', 'installment.entry_id', 'installment.sequence', 'installment.due_on',
-                'installment.original_due_on', 'installment.amount', 'installment.settled_amount',
+                'installment.original_due_on', 'installment.amount', 'installment.settled_amount', 'installment.renegotiated_amount',
                 'installment.description', 'installment.document_number as installment_document', 'entry.number',
                 'installment.changed_at', 'entry.description as title', 'entry.document_number', 'entry.issued_on', 'entry.competence', 'entry.canceled_at', 'entry.origin',
                 'entry.version', 'entry.card_transaction_id', 'entry.last_sequence as installment_count', 'person.name as counterparty', 'method.name as method',
             ])
-            ->selectRaw('CASE WHEN '.EntryInstallmentSource::RESCHEDULED.' THEN 1 ELSE 0 END as rescheduled')
+            ->selectRaw('CASE WHEN '.EntryInstallmentSource::RENEGOTIABLE.' THEN 1 ELSE 0 END as renegotiable, '
+                .EntryInstallmentSource::DEAL.' as deal_id')
             ->selectRaw('CASE WHEN '.EntryInstallmentSource::REFUNDED.' THEN 1 ELSE 0 END as refunded')
             ->selectRaw('CASE WHEN '.EntryInstallmentSource::UNDONE.' THEN 1 ELSE 0 END as undone')->get());
 
@@ -71,7 +72,8 @@ final readonly class ListEntriesQuery
             $sum = $sums->get($row->id);
             $amount = Money::of($row->amount);
             $settled = Money::of($row->settled_amount);
-            $balance = $amount->minus($settled);
+            $renegotiated = Money::of($row->renegotiated_amount);
+            $balance = $amount->minus($settled)->minus($renegotiated);
             $used = $accounts->get($row->id, collect());
 
             return [
@@ -85,10 +87,10 @@ final readonly class ListEntriesQuery
                 'balance' => $row->canceled_at === null ? $balance->decimal() : '0.00',
                 'paid' => Money::of($sum?->paid)->decimal(), 'charges' => Money::of($sum?->charges)->decimal(),
                 'discount' => Money::of($sum?->discount)->decimal(),
-                'status' => self::status($row->canceled_at !== null, $amount, $settled),
+                'status' => self::status($row->canceled_at !== null, $amount, $settled, $renegotiated),
                 'overdue' => $row->canceled_at === null && $balance->isPositive()
                     && substr((string) $row->due_on, 0, 10) < $today,
-                'rescheduled' => (bool) $row->rescheduled, 'refunded' => (bool) $row->refunded,
+                'renegotiated' => $renegotiated->decimal(), 'renegotiable' => (bool) $row->renegotiable, 'deal_id' => $row->deal_id === null ? null : (int) $row->deal_id, 'refunded' => (bool) $row->refunded,
                 'undone' => (bool) $row->undone,
                 'withheld' => $row->canceled_at === null && $row->card_transaction_id !== null && $balance->isPositive(),
                 'reversed' => (int) $sum?->reversals > 0,
@@ -116,10 +118,11 @@ final readonly class ListEntriesQuery
     }
 
     /** Situação única, calculada pelos valores. */
-    public static function status(bool $canceled, Money $amount, Money $settled): string
+    public static function status(bool $canceled, Money $amount, Money $settled, Money $renegotiated): string
     {
         return match (true) {
             $canceled => 'canceled',
+            $renegotiated->isPositive() && $settled->plus($renegotiated)->cents >= $amount->cents => 'renegotiated',
             $settled->isZero() => 'open',
             $settled->cents >= $amount->cents => 'settled',
             default => 'partial',

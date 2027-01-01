@@ -65,19 +65,23 @@ function InstallmentDialog({ initial, position, readOnly, locked, settled, issue
   const { options } = useEntryScope();
   const [draft, setDraft] = useState(initial);
   const [adding] = useState(position < 0);
-  const [issues, setIssues] = useState<ApiErrors>({});
+  const [attempted, setAttempted] = useState(false);
   const change = (next: Partial<InstallmentState>) => setDraft({ ...draft, ...next });
-  const failed = { ...(position < 0 ? {} : rowErrors(errors, `installments.${position}.`)), ...issues };
+  const missing = (): ApiErrors => ({
+    ...(!draft.due_on ? { due_on: 'Informe o vencimento.' } : issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
+    ...(toCents(draft.amount) > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
+  });
+  // Corrigido o campo, o erro dele sai na hora.
+  const failed = { ...(position < 0 || draft !== initial ? {} : rowErrors(errors, `installments.${position}.`)), ...(attempted ? missing() : {}) };
 
   function save(again: boolean) {
-    const next: ApiErrors = {
-      ...(!draft.due_on ? { due_on: 'Informe o vencimento.' } : issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
-      ...(toCents(draft.amount) > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
-    };
-    setIssues(next);
-    if (Object.keys(next).length) return false;
+    setAttempted(true);
+    if (Object.keys(missing()).length) return false;
     onSave(draft);
-    if (again) setDraft(suggest(draft));
+    if (again) {
+      setDraft(suggest(draft));
+      setAttempted(false);
+    }
     return true;
   }
 
@@ -97,11 +101,11 @@ function InstallmentDialog({ initial, position, readOnly, locked, settled, issue
 }
 
 // Parcelas do lançamento. A soma precisa fechar com os itens, e a diferença fica sempre à vista no rodapé.
-export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, onChange }: {
+export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, label = 'Parcelas', onChange }: {
   installments: InstallmentState[]; net: number; issued: string;
   // Maior número já usado, quando a numeração está congelada.
   lastSequence?: number; details: InstallmentDetails[]; focus?: number; errors: ApiErrors;
-  canceled: boolean; onChange: (installments: InstallmentState[]) => void;
+  canceled: boolean; label?: string; onChange: (installments: InstallmentState[]) => void;
 }) {
   const { options } = useEntryScope();
   const [generating, setGenerating] = useState(false);
@@ -126,7 +130,7 @@ export default function EntryInstallments({ installments, net, issued, details, 
   }
 
   return <>
-    <EditableTable label="Parcelas" required={!canceled} error={errors.installments} rowInvalid={(index) => failure(index) !== undefined}
+    <EditableTable label={label} required={!canceled} error={errors.installments} rowInvalid={(index) => failure(index) !== undefined}
       rows={installments} rowKey={({ key }) => key} rowName={(row, index) => `parcela ${number(row, index)}`} readOnly={canceled}
       empty="Nenhuma parcela adicionada." addLabel="Adicionar parcela" editLabel="Editar"
       actions={(replaceable || rest > 0) && <Button tone="primary" iconOnly leftIconClass="fa fa-bolt" title="Gerar parcelas" aria-label="Gerar parcelas" aria-haspopup="dialog"
@@ -154,10 +158,11 @@ export default function EntryInstallments({ installments, net, issued, details, 
           return current ? <TableLabel tone={current.overdue ? 'danger' : statusLabels[current.status].tone}>{current.overdue ? 'Vencida' : statusLabels[current.status].label}</TableLabel> : 'Nova';
         } }] : []),
         { label: 'Valor', className: 'form-table__amount', render: (row) => <>{formatMoney(row.amount)}
+          {toCents(detail(row)?.renegotiated) > 0 && <small className="entry-marks">Renegociado {formatMoney(detail(row)?.renegotiated)}</small>}
           {detail(row)?.status === 'partial' && <small className="entry-marks">Saldo {formatMoney(detail(row)?.balance ?? '0')}</small>}</> },
       ]} />
-    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} readOnly={canceled} settled={saved?.status === 'settled'}
-      locked={canceled || (saved !== undefined && saved.settled !== '0.00')} issued={issued} errors={errors} onSave={save} onClose={() => setEditing(undefined)}
+    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} readOnly={canceled} settled={saved?.status === 'settled' || saved?.status === 'renegotiated'}
+      locked={canceled || (saved !== undefined && (saved.settled !== '0.00' || saved.renegotiated !== '0.00'))} issued={issued} errors={errors} onSave={save} onClose={() => setEditing(undefined)}
       suggest={(after) => emptyInstallment(nextDue(after.due_on > latest ? after.due_on : latest), fromCents(Math.max(0, rest - toCents(after.amount))))} />}
     {generating && <GenerateDialog due={installments[0]?.due_on ?? ''} next={nextDue(latest)} net={net} rest={rest} several={installments.length > 0} replaceable={replaceable}
       method={installments[0]?.payment_method_id ?? ''} onClose={() => setGenerating(false)} onGenerate={(rows, keep) => onChange(keep ? [...installments, ...rows] : rows)} />}

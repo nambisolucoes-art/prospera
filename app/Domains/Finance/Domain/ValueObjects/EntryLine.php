@@ -11,6 +11,13 @@ final readonly class EntryLine
 {
     public const ITEM = 'item';
 
+    /** Ajustes de uma renegociação, separados do item. */
+    public const CORRECTION = 'correction';
+
+    public const INTEREST = 'interest';
+
+    public const FINE = 'fine';
+
     public function __construct(
         public string $type,
         public ?Classification $plan,

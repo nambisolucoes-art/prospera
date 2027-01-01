@@ -37,7 +37,7 @@ final readonly class EntryReportQuery
             ->orderBy('person.name')->orderBy('person.id')->orderBy('installment.due_on')->orderBy('installment.id')
             ->select([
                 'installment.id', 'installment.entry_id', 'installment.sequence', 'installment.due_on', 'installment.amount',
-                'installment.settled_amount', 'installment.description', 'installment.document_number as installment_document',
+                'installment.settled_amount', 'installment.renegotiated_amount', 'installment.description', 'installment.document_number as installment_document',
                 'entry.number', 'entry.description as title', 'entry.document_number', 'entry.issued_on', 'entry.competence', 'entry.canceled_at',
                 'entry.last_sequence', 'person.id as person_id', 'person.name as counterparty', 'person.document',
                 'method.name as method',
@@ -57,7 +57,8 @@ final readonly class EntryReportQuery
                 $canceled = $row->canceled_at !== null;
                 $amount = Money::of($row->amount);
                 $settled = Money::of($row->settled_amount);
-                $balance = $canceled ? Money::zero() : $amount->minus($settled);
+                $renegotiated = Money::of($row->renegotiated_amount);
+                $balance = $canceled ? Money::zero() : $amount->minus($settled)->minus($renegotiated);
                 $due = substr((string) $row->due_on, 0, 10);
                 $contacts = json_decode((string) ($phones[$row->person_id] ?? ''), true);
                 $document = (string) $row->document;
@@ -81,9 +82,10 @@ final readonly class EntryReportQuery
                     charges: $canceled ? Money::zero() : Money::of($sum?->charges),
                     discount: $canceled ? Money::zero() : Money::of($sum?->discount),
                     paid: $canceled ? Money::zero() : Money::of($sum?->paid),
+                    renegotiated: $canceled ? Money::zero() : $renegotiated,
                     balance: $balance,
                     canceled: $canceled,
-                    status: ListEntriesQuery::status($canceled, $amount, $settled),
+                    status: ListEntriesQuery::status($canceled, $amount, $settled, $renegotiated),
                     overdue: $balance->isPositive() && $due < $today,
                 );
             }

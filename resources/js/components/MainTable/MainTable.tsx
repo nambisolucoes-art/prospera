@@ -72,11 +72,13 @@ function readPreferences(key: string): Preferences {
 }
 
 // Tabela principal de listagens com colunas configuráveis e paginação do servidor.
-export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions, moreFilters, overview, totalNote }: {
+export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions, rowActions, moreFilters, overview, totalNote }: {
   label: string; preferenceKey: string; filters?: ReactNode; page: PageSummary;
   rows: Row[]; columns: TableColumn<Row>[]; rowKey: (row: Row) => string | number; empty: string;
   expandRow?: (row: Row) => ExpandedRows<Row> | undefined;
   toolbarActions?: ReactNode;
+  // Menu das linhas marcadas, à direita de Colunas.
+  rowActions?: ReactNode;
   // Linhas de outra origem na mesma lista, fora da contagem paginada.
   totalNote?: string;
   // Filtros avançados, numa faixa recolhível acima dos totais. Use `CollapsePanel`.
@@ -268,6 +270,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
               }))}
                 onChange={setColumnVisibility} />
             </div>
+            {rowActions && <div className="business-list__columns">{rowActions}</div>}
             {create && <div data-tour="business-create">
               <Button className="business-list__create" tone="primary" labelIconClass="fa fa-plus" disabled={create.disabled}
                 onClick={(event) => create.open(event.currentTarget)}>Cadastrar</Button>

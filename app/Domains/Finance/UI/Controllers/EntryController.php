@@ -11,6 +11,8 @@ use App\Domains\Finance\Application\Actions\Entries\CancelEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateCounterpartyAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\ExportEntriesAction;
+use App\Domains\Finance\Application\Actions\Entries\RenegotiateEntryAction;
+use App\Domains\Finance\Application\Actions\Entries\UndoRenegotiationAction;
 use App\Domains\Finance\Application\Actions\Entries\UpdateEntryAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateRefundAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateSettlementAction;
@@ -19,22 +21,31 @@ use App\Domains\Finance\Application\Actions\Settlements\ReverseSettlementAction;
 use App\Domains\Finance\Application\Data\Entries\CancelEntryData;
 use App\Domains\Finance\Application\Data\Entries\CreateEntryData;
 use App\Domains\Finance\Application\Data\Entries\ListEntriesData;
+use App\Domains\Finance\Application\Data\Entries\RenegotiateEntryData;
+use App\Domains\Finance\Application\Data\Entries\UndoRenegotiationData;
 use App\Domains\Finance\Application\Data\Entries\UpdateEntryData;
 use App\Domains\Finance\Application\Data\Settlements\CreateRefundData;
 use App\Domains\Finance\Application\Data\Settlements\CreateSettlementData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseSettlementData;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListPayableBillsQuery;
+use App\Domains\Finance\Application\Queries\Entries\CarriedBalanceQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryDetailsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryFilterLabelsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryFormOptionsQuery;
+use App\Domains\Finance\Application\Queries\Entries\EntryLineBalanceQuery;
+use App\Domains\Finance\Application\Queries\Entries\EntryRenegotiationQuery;
 use App\Domains\Finance\Application\Queries\Entries\ListEntriesQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchCounterpartiesQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchEntryItemsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Enums\EntryReportLayout;
+use App\Domains\Finance\Domain\Models\FinancialEntry;
+use App\Domains\Finance\Domain\ValueObjects\EntryItem;
+use App\Domains\Finance\Domain\ValueObjects\EntryLine;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\ApiPage;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -232,6 +243,73 @@ final readonly class EntryController
         ApiPage::toast('Lançamento cancelado.');
 
         return response()->json([]);
+    }
+
+    /** Ficha da renegociação: as parcelas escolhidas, com o saldo que passa para o próximo título. */
+    public function renegotiation(
+        Request $request,
+        OrganizationContext $context,
+        EntryDetailsQuery $details,
+        EntryRenegotiationQuery $renegotiation,
+        EntryLineBalanceQuery $balances,
+        CarriedBalanceQuery $carried,
+        int $id,
+        string $direction,
+    ): JsonResponse {
+        $side = EntryDirection::from($direction);
+        $node = AccessNode::tenant($context->accountId());
+        $this->authorize->execute($side, 'view', $node);
+        $this->authorize->execute($side, 'reschedule', $node);
+        $finance = $this->findContext->require($node->accountId);
+        $entry = FinancialEntry::query()->where('company_id', $finance->companyId)->where('direction', $side)->findOrFail($id);
+        $ids = array_values(array_unique(array_map(intval(...), array_filter(explode(',', $request->string('parcelas')->toString()), ctype_digit(...)))));
+        $chosen = $renegotiation->ensureRenegotiable($entry, $ids);
+        $shares = $balances->share($entry->id, Money::sum($chosen->pluck('balance')->all()));
+
+        return response()->json([
+            'entry' => $details->execute($finance, $side, $id), 'installment_ids' => $ids, 'not_before' => $renegotiation->notBefore($entry, $ids),
+            'carried' => array_map(static fn (EntryItem $item): array => [
+                'description' => $item->description, 'amount' => $item->gross->decimal(),
+                'plan' => $item->plan === null ? null : $item->plan->code.' '.$item->plan->name,
+                'centers' => array_map(static fn (EntryLine $line): array => [
+                    'name' => $line->center === null ? null : $line->center->code.' '.$line->center->name, 'amount' => $line->net->decimal(),
+                ], $item->lines),
+            ], $carried->execute($entry, $shares)->items),
+        ]);
+    }
+
+    public function renegotiate(Request $request, OrganizationContext $context, RenegotiateEntryAction $renegotiate, int $id, string $direction): JsonResponse
+    {
+        $result = $renegotiate->execute(
+            RenegotiateEntryData::fromInput($request->all()),
+            AccessNode::tenant($context->accountId()),
+            EntryDirection::from($direction),
+            $id,
+            $request->all(),
+        );
+        ApiPage::toast('Lançamento '.$result['original_number'].' renegociado no lançamento '.$result['number'].'.');
+
+        return response()->json($result);
+    }
+
+    public function undoRenegotiation(
+        Request $request,
+        OrganizationContext $context,
+        UndoRenegotiationAction $undo,
+        int $id,
+        int $renegotiation,
+        string $direction,
+    ): JsonResponse {
+        $result = $undo->execute(
+            UndoRenegotiationData::fromInput($request->all()),
+            AccessNode::tenant($context->accountId()),
+            EntryDirection::from($direction),
+            $id,
+            $renegotiation,
+        );
+        ApiPage::toast('Renegociação estornada. O saldo voltou ao lançamento '.$result['number'].'.');
+
+        return response()->json($result);
     }
 
     public function settle(Request $request, OrganizationContext $context, CreateSettlementAction $settle, int $id, string $direction): JsonResponse

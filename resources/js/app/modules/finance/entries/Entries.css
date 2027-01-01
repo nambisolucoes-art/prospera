@@ -106,7 +106,15 @@ div.entry-details > * + * { margin-top: 12px; }
   .entry-party { display: block; }
 }
 @container (min-width: 741px) {
-  .entry-party > span { display: none; }
+  .entry-party__due { display: none; }
+}
+
+@container (min-width: 821px) {
+  .entry-party__number { display: none; }
+}
+
+@media (max-width: 360px) {
+  .form-table .entry-marks { font-size: 10px; letter-spacing: -0.3px; }
 }
 
 /* Itens, parcelas e formas em tabela. */
@@ -123,7 +131,7 @@ div.entry-details > * + * { margin-top: 12px; }
 .entry-event { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; background: none; color: var(--bold-color-primary); font-size: 14px; }
 button.entry-event:is(:hover, :focus-visible) { border-color: var(--bold-color-border); background: var(--bold-color-surface-alt); }
 .entry-event[data-event="paid"] { color: var(--bold-color-success); }
-.entry-event[data-event="rescheduled"] { color: var(--bold-color-warning); }
+.entry-event:is([data-event="renegotiated"], [data-event="generated"]) { color: var(--bold-color-warning); }
 .entry-event[data-event="refunded"] { color: var(--bold-color-info); }
 .entry-event[data-event="reversed"] { color: var(--bold-color-danger); }
 .entry-event__block + .entry-event__block { margin-top: 18px; }
@@ -131,3 +139,9 @@ button.entry-event:is(:hover, :focus-visible) { border-color: var(--bold-color-b
 /* Sem espaço para a coluna, os ícones ficam abaixo da descrição. */
 .entry-events--inline { display: none; }
 @container (min-width: 561px) and (max-width: 615px) { .entry-events--inline { display: block; } }
+
+.entry-deals > .form-table { margin-top: 18px; }
+.entry-deals .form-table + .entry-links, .entry-deals .form-table + form, .entry-deals .form-table + .formField__hint { margin-top: 12px; }
+/* Como nos detalhes da baixa: o link tem a cor do texto e se destaca ao passar o mouse. */
+.entry-deals .boldTable a { color: inherit; text-decoration: none; }
+.entry-deals .boldTable a:is(:hover, :focus-visible) { color: var(--bold-color-primary); text-decoration: underline; }

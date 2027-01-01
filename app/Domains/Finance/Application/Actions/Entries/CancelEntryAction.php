@@ -45,6 +45,12 @@ final readonly class CancelEntryAction
                     '_form' => 'Este lançamento é desfeito pelo estorno da operação que o criou.',
                 ]);
             }
+            $entry->ensureNotRenegotiated();
+            if ($entry->origin === FinancialEntry::RENEGOTIATED) {
+                throw ValidationException::withMessages([
+                    '_form' => 'Este lançamento nasceu de uma renegociação. Estorne a renegociação em vez de cancelar.',
+                ]);
+            }
             if ($entry->hasStandingRefund()) {
                 throw ValidationException::withMessages(['_form' => 'Há devolução registrada neste lançamento.']);
             }

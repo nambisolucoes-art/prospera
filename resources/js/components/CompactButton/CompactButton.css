@@ -23,3 +23,5 @@
 .compact-button:enabled:active { box-shadow: var(--bold-button-pressed-shadow); }
 .compact-button:focus-visible { outline: 2px solid var(--bold-color-primary); outline-offset: 1px; }
 .compact-button:disabled { opacity: .65; cursor: not-allowed; }
+.compact-button[data-tone="edit"] { border-color: var(--bold-color-list-action); background: var(--bold-color-list-action); color: #fff; }
+.compact-button[data-tone="edit"] span { background: rgba(0, 0, 0, .12); }

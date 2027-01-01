@@ -5,7 +5,7 @@ import type { BillRow, CorporatePurchase } from '@/app/modules/finance/corporate
 import type { AccountOption, Option } from '@/app/modules/finance/shared/Finance.types';
 
 export type Direction = 'receivable' | 'payable';
-export type Status = 'open' | 'partial' | 'settled' | 'canceled';
+export type Status = 'open' | 'partial' | 'settled' | 'renegotiated' | 'canceled';
 export type EntryAbilities = Record<'list' | 'view' | 'export' | 'create' | 'update' | 'cancel' | 'classify' | 'settle' | 'adjust_charges'
   | 'reverse' | 'refund' | 'reschedule', boolean>;
 export type CounterpartyOption = Option & { document: string | null; overdue?: boolean; active?: boolean };
@@ -54,7 +54,9 @@ export type EntryRow = {
   id: number; entry_id: number; number: number; version: number; sequence: number; count: number;
   due_on: string; issued_on: string; competence: string; counterparty: string; document: string | null;
   description: string | null; method: string | null; origin: string; amount: string; balance: string; paid: string;
-  charges: string; discount: string; status: Status; overdue: boolean; rescheduled: boolean; reversed: boolean; refunded: boolean; undone: boolean; withheld: boolean;
+  charges: string; discount: string; status: Status; overdue: boolean; renegotiated: string;
+  // Saldo que pode ser renegociado, e título já encerrado por uma renegociação.
+  renegotiable: boolean; deal_id: number | null; reversed: boolean; refunded: boolean; undone: boolean; withheld: boolean;
   last_on: string | null; settlements: number; accounts: string;
 };
 export type EntryFilters = Record<'search' | 'status' | 'mark' | 'date_type' | 'from' | 'to' | 'competence_from' | 'competence_to'
@@ -82,11 +84,13 @@ export type EntriesPage = { pending: true; direction: Direction } | {
 export type EntryItemDetails = {
   id: number; item_id: string; description: string; unit: string; document_number: string | null; complement: string | null;
   seller_id: string | null; seller: string | null; quantity: string; unit_price: string; gross: string; discount: string;
+  // Saldo trazido de outro título, e o que o novo acordo somou a ele.
+  nature: 'regular' | 'carried'; correction: string; interest: string; fine: string;
   net: string; freight: string; other_costs: string; other_expenses: string; plan_id: number | null; plan: string | null;
   removable: boolean; allocation: (Rate & { center: string; amount: string })[];
 };
 export type InstallmentDetails = {
-  id: number; sequence: number; due_on: string; original_due_on: string; amount: string; settled: string; balance: string;
+  id: number; sequence: number; due_on: string; original_due_on: string; amount: string; settled: string; renegotiated: string; balance: string;
   description: string | null; document_number: string | null; payment_method_id: string | null; method: string | null;
   status: Status; has_history: boolean; overdue: boolean; refundable: string;
   changes: {
@@ -110,6 +114,23 @@ export type SettlementDetails = {
 };
 export type Attachment = { id: number; name: string; bytes: number; user: string; at: string };
 
+type RenegotiatedTitle = { id: number; number: number; version: number; net: string; installment_id: number };
+export type Renegotiation = {
+  id: number; original: RenegotiatedTitle; generated: RenegotiatedTitle; on: string; reason: string; user: string; at: string;
+  settled: string; carried: string; correction: string; correction_percent: string | null; interest: string; fine: string;
+  discount: string; discount_percent: string | null; items: string; total: string;
+  installments: { id: number; installment_id: number; sequence: number; due_on: string; amount: string; settled: string; carried: string }[];
+  undone: { at: string; by: string | null; reason: string } | null;
+  // O que precisa ser desfeito no título gerado antes do estorno.
+  impediment: string | null;
+};
+export type RenegotiationPage = {
+  // Parcelas escolhidas na listagem.
+  installment_ids: number[];
+  entry: EntryDetails; not_before: string;
+  carried: { description: string; amount: string; plan: string | null; centers: { name: string | null; amount: string }[] }[];
+};
+
 export type EntryDetails = {
   id: number; number: number; version: number; origin: string; counterparty: CounterpartyOption;
   description: string | null; document_number: string | null; issued_on: string; competence: string; notes: string | null; gross: string; discount: string;
@@ -123,6 +144,10 @@ export type EntryDetails = {
   card_sales: (CardSale & { limit: string })[];
   // Compras no cartão da empresa que ainda aceitam cancelamento ou crédito.
   corporate_purchases: (CorporatePurchase & { limit: string })[];
+  // A cadeia inteira da dívida, da primeira renegociação à última, com as estornadas.
+  // Alguma parcela está em uma renegociação vigente.
+  renegotiated: boolean;
+  renegotiations: Renegotiation[];
   attachments: Attachment[];
   related: {
     id: number; installment_id: number; number: number; direction: Direction; net: string; canceled: boolean; counterparty: string | null;
@@ -172,6 +197,7 @@ export const wording = {
 export const statusLabels: Record<Status, { label: string; tone: string }> = {
   open: { label: 'Em aberto', tone: 'primary' }, partial: { label: 'Parcial', tone: 'warning' },
   settled: { label: 'Quitado', tone: 'success' }, canceled: { label: 'Cancelado', tone: 'inverse' },
+  renegotiated: { label: 'Renegociado', tone: 'purple' },
 };
 
 type EntryScope = {

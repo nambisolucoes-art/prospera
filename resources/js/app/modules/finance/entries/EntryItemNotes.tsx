@@ -25,7 +25,8 @@ export default function EntryItemNotes({ entry, items, readOnly, errors, onChang
   const facts = row && <FactList facts={[
     ['Quantidade', `${row.quantity.replace('.', ',')} ${row.unit}`], ['Valor unitário', formatMoney(row.unit_price)],
     ['Desconto', money(row.discount)], ['Frete', money(row.freight)], ['Outros custos', money(row.other_costs)],
-    ['Outras despesas', money(row.other_expenses)], ['Total', formatMoney(row.net)], ['Plano de contas', row.plan],
+    ['Outras despesas', money(row.other_expenses)],
+    ['Correção', money(row.correction)], ['Juros', money(row.interest)], ['Multa', money(row.fine)], ['Total', formatMoney(row.net)], ['Plano de contas', row.plan],
     ['Centro de custos', row.allocation.map((rate) => `${rate.center}, ${formatMoney(rate.amount)}`).join('; ')],
     ['Documento', row.document_number], ['Complemento', readOnly && row.complement], [person, readOnly && row.seller],
   ]} />;

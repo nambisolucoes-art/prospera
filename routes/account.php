@@ -144,6 +144,12 @@ Route::middleware(['auth', 'verified', 'account'])
                         Route::patch('{id}', 'update')->whereNumber('id')->name('update')->defaults('direction', $direction);
                         Route::post('{id}/cancelar', 'cancel')->whereNumber('id')->name('cancel')
                             ->defaults('direction', $direction);
+                        Route::get('{id}/renegociacao', 'renegotiation')->whereNumber('id')->name('renegotiation')
+                            ->defaults('direction', $direction);
+                        Route::post('{id}/renegociacao', 'renegotiate')->whereNumber('id')->name('renegotiate')
+                            ->defaults('direction', $direction);
+                        Route::post('{id}/renegociacao/{renegotiation}/estornar', 'undoRenegotiation')->whereNumber(['id', 'renegotiation'])
+                            ->name('undo-renegotiation')->defaults('direction', $direction);
                         Route::post('{id}/baixas', 'settle')->whereNumber('id')->name('settle')
                             ->defaults('direction', $direction);
                         Route::post('{id}/baixas/{operation}/estornar', 'reverse')->whereNumber(['id', 'operation'])

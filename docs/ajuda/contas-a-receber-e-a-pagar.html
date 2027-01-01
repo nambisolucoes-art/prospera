@@ -6,8 +6,8 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 -->
 <p><span class="dropcap text-primary">A</span>bra <strong>Financeiro</strong> e escolha <strong>Contas a receber</strong> ou <strong>Contas a pagar</strong>. As duas telas funcionam do mesmo jeito. Cada linha da listagem é uma parcela, e a <strong>Visão geral</strong>, acima da tabela, soma o filtro inteiro, em todas as páginas. Clique no título dela para recolher ou abrir.</p>
 <h2 id="filtros">Filtrar</h2>
-<p>A lista abre com <mark>todas as situações</mark>. No campo <strong>Todas as situações</strong>, desmarque as que não quer ver ou desmarque <strong>Todas</strong> e escolha uma ou mais. Cada parcela está em uma só: A vencer, Vencida, Parcial, Parcial vencida, Quitada ou Cancelada.</p>
-<p>Filtre também por período de vencimento, emissão, recebimento ou pagamento, renegociação ou cancelamento. Abra a faixa <strong>Mais filtros</strong>, acima da Visão geral, para filtrar por contraparte, ocorrência (renegociadas, com devolução ou com baixa estornada), etiqueta, forma prevista, forma usada, caixa ou banco, faixa de valor, competência, descrição, item, plano de contas, centro de custos e, nas receitas, vendedor. Os filtros se somam.</p>
+<p>A lista abre com <mark>todas as situações</mark>. No campo <strong>Todas as situações</strong>, desmarque as que não quer ver ou desmarque <strong>Todas</strong> e escolha uma ou mais. Cada parcela está em uma só: A vencer, Vencida, Parcial, Parcial vencida, Quitada, Renegociada ou Cancelada.</p>
+<p>Filtre também por período de vencimento, emissão, recebimento ou pagamento, renegociação ou cancelamento. Abra a faixa <strong>Mais filtros</strong>, acima da Visão geral, para filtrar por contraparte, ocorrência (geradas por renegociação, com devolução ou com baixa estornada), etiqueta, forma prevista, forma usada, caixa ou banco, faixa de valor, competência, descrição, item, plano de contas, centro de custos e, nas receitas, vendedor. Os filtros se somam.</p>
 <p>A lista começa pelo que <mark>mudou por último</mark>: o que foi cadastrado, editado, quitado, estornado, renegociado ou cancelado volta para o topo. A <strong>Descrição</strong> é o nome do título. Quando fica em branco na ficha, vale o nome do item.</p>
 <p>A coluna <strong>Ocorrências</strong> mostra em ícones o que já aconteceu com a parcela: recebimento ou pagamento, renegociação, devolução e baixa estornada. Passe o mouse para ver o nome e <mark>clique para abrir os detalhes</mark> sem sair da listagem.</p>
 <h2 id="exportar">Exportar</h2>
@@ -45,6 +45,16 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 <p>As baixas ficam na ficha, com responsável, data e composição. <strong>Corrigir</strong> troca o registro errado pelo certo em um passo. <strong>Estornar</strong> desfaz a baixa e deixa o valor em aberto de novo. Os dois pedem motivo e continuam no histórico. Se você mudou algo na ficha, salve antes: eles ficam disponíveis em seguida.</p>
 <h2 id="reparcelar">Mudar o vencimento</h2>
 <p>Abra o lápis da parcela em aberto ou parcial, troque o <strong>Vencimento</strong> e salve a ficha. Cada data anterior fica em <strong>Mudanças de vencimento</strong>, com responsável e horário, e a original continua à vista. Uma parcela com mudança de data registrada não pode ser excluída. Parcela quitada não muda de data: estorne a baixa antes.</p>
+<h2 id="renegociar">Renegociar parcelas</h2>
+<p>Mudar só a data é no lápis da parcela. Renegociar é outro acordo: <mark>o saldo das parcelas marcadas passa para um título novo</mark>, com novas parcelas. As outras continuam no título original.</p>
+<ol>
+  <li>Na listagem, marque uma ou mais parcelas do mesmo lançamento e escolha <strong>Ações</strong>, <strong>Renegociar</strong>. A aba <strong>Renegociação</strong> abre. Ela só funciona por esse caminho.</li>
+  <li>Confira as parcelas escolhidas. O que já foi recebido ou pago nelas fica no título original. O saldo é somado.</li>
+  <li>Se precisar, informe correção ou desconto, em valor ou percentual, juros e multa, e acrescente novos itens.</li>
+  <li>Defina as novas parcelas, escreva o motivo, confirme e clique em <strong>Renegociar</strong>.</li>
+</ol>
+<p>As parcelas escolhidas ficam <strong>Renegociadas</strong>, e o novo título é <strong>Gerado por renegociação</strong>. O ícone em <strong>Ocorrências</strong> abre as informações e leva de um ao outro. Nenhum dinheiro é movimentado, e o saldo não conta como receita ou despesa nova: só os novos itens e os ajustes contam.</p>
+<p>Para desfazer, marque a parcela renegociada ou a gerada e escolha <strong>Ações</strong>, <strong>Estornar renegociação</strong>. O novo título é cancelado, e o saldo volta às parcelas de origem. Se o novo título já teve baixa, devolução ou outra renegociação, desfaça isso antes: a tela diz o que falta.</p>
 <h2 id="devolucao">Devolver dinheiro</h2>
 <p>Use <strong>Registrar devolução</strong> quando o dinheiro voltou de fato. Para erro de registro, use <strong>Estornar</strong>. Escolha o que aconteceu:</p>
 <ul>

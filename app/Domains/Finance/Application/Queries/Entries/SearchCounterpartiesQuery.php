@@ -43,7 +43,7 @@ final readonly class SearchCounterpartiesQuery
                     ->whereColumn('entry.customer_id', $table.'.id')->whereNull('entry.canceled_at')
                     ->where('installment.direction', 'receivable')
                     ->where('installment.due_on', '<', $context->today->toDateString())
-                    ->whereColumn('installment.settled_amount', '<', 'installment.amount')->selectRaw('COUNT(*)'), 'overdue'))
+                    ->whereRaw('installment.settled_amount + installment.renegotiated_amount < installment.amount')->selectRaw('COUNT(*)'), 'overdue'))
             ->get();
 
         return [
