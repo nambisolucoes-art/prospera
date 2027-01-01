@@ -136,7 +136,6 @@ class FinancialEntry extends Model implements Auditable
         }
     }
 
-    /** Número do título que recebeu o saldo deste, enquanto a renegociação vale. */
     /** Número do último título gerado por renegociação vigente de alguma parcela deste. */
     public function renegotiatedInto(): ?int
     {

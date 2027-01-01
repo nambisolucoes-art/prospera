@@ -8,7 +8,8 @@
 .checkbox input[type=checkbox]:checked + label::after { color: var(--choice-checkmark, #555); content: '\f00c'; }
 .checkbox input[type=checkbox]:disabled + label, .radio input:disabled + label { opacity: .65; }
 .checkbox input[type=checkbox]:disabled:not(:checked) + label::before { background: #eee; cursor: not-allowed; }
-.checkbox input[type=checkbox]:focus + label::before, .radio input:focus + label::before { outline: thin dotted; outline-offset: -2px; }
+/* Foco do teclado, separado da caixa por uma faixa branca para aparecer também com ela marcada. */
+.checkbox input[type=checkbox]:focus-visible + label::before, .radio input:focus-visible + label::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--bold-color-primary); }
 .checkbox.checkbox-circle label::before { border-radius: 50%; }
 .checkbox.checkbox-inline, .radio.radio-inline { display: inline-block; margin-top: 0; margin-bottom: 0; vertical-align: middle; }
 .checkbox-inline + .checkbox-inline, .radio-inline + .radio-inline { margin-top: 0; margin-left: 10px; }
@@ -63,8 +64,4 @@
 :is(.form-table__selection, .business-list__cell, .business-list__table th) .checkbox-single input[type="checkbox"] {
   width: 100%;
   height: 100%;
-}
-
-:is(.form-table__selection, .business-list__cell, .business-list__table th) .checkbox-single input:focus-visible + label::before {
-  box-shadow: 0 0 0 2px var(--bold-color-primary);
 }

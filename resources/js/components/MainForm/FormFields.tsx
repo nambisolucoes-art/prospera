@@ -62,13 +62,16 @@ export function DateField({ label, info, error, name, value, defaultValue = '', 
 }) {
   const id = useId();
   const [own, setOwn] = useState(defaultValue);
+  // Com data impossível, o aviso do calendário é o que vale: o do formulário diria só para informar a data.
+  const [impossible, setImpossible] = useState(false);
+  const shown = impossible ? undefined : error;
   const current = value ?? own;
 
   return (
-    <FormField id={id} label={label} info={info} error={error} layout={layout} requiredIndicator={required} passiveLabel>
+    <FormField id={id} label={label} info={info} error={shown} layout={layout} requiredIndicator={required} passiveLabel>
       <div className="business-form__short-control">
         <DatePicker id={id} label={label} month={month} name={name} value={current} min={min} max={max} required={required} disabled={disabled}
-          invalid={Boolean(error)} describedBy={error ? `${id}-error` : undefined}
+          invalid={Boolean(error)} describedBy={shown ? `${id}-error` : undefined} onImpossible={setImpossible}
           onChange={(next) => { setOwn(next); onChange?.(next); }} />
       </div>
     </FormField>

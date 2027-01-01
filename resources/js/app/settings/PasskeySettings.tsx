@@ -1,5 +1,6 @@
 import { useApiPage } from '@/hooks/useApiPage';
 import { MainFormActions, MainFormSection } from '@/components/MainForm/MainForm';
+import { useFormChanges } from '@/components/UnsavedChanges/useFormChanges';
 import { Field } from '@/components/MainForm/FormFields';
 
 import { usePasskeyRegister } from '@laravel/passkeys/react';
@@ -11,10 +12,12 @@ export type Passkey = { id: number | string; name: string };
 export default function PasskeySettings({ passkeys }: { passkeys: Passkey[] }) {
   const { navigate, url } = useApiPage();
   const [name, setName] = useState('');
+  const changes = useFormChanges();
   const [missingName, setMissingName] = useState(false);
   const { register, isLoading, isSupported, error } = usePasskeyRegister({
     onSuccess: () => {
       setName('');
+      changes.saved();
       void navigate(url, { preserveScroll: true });
     },
   });
@@ -24,7 +27,7 @@ export default function PasskeySettings({ passkeys }: { passkeys: Passkey[] }) {
   return (
     <MainFormSection as="section" title="Chaves de acesso" tourTarget="security-passkeys">
       {isSupported && (
-        <form className="business-form" noValidate onSubmit={(event) => {
+        <form className="business-form" noValidate {...changes.watch} onSubmit={(event) => {
           event.preventDefault();
           const keyName = name.trim();
           setMissingName(!keyName);

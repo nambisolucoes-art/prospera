@@ -11,6 +11,8 @@ final readonly class UpdateEntryData
     private function __construct(
         public EntryInput $entry,
         public int $version,
+        // A ficha foi aberta só com vencimento e observações liberados.
+        public bool $restricted,
     ) {}
 
     /** @param array<string,mixed> $input */
@@ -21,6 +23,7 @@ final readonly class UpdateEntryData
             // O título gerado por renegociação pode ter mais itens que a ficha aceita. Neles, a edição só anota.
             'items' => ['required', 'array', 'min:1', 'max:1000'],
             'version' => ['required', 'integer', 'min:1'],
+            'restricted' => ['sometimes', 'boolean'],
         ], [
             ...EntryInput::messages(),
         ])->validate();
@@ -28,6 +31,7 @@ final readonly class UpdateEntryData
         return new self(
             EntryInput::from($values),
             (int) $values['version'],
+            (bool) ($values['restricted'] ?? false),
         );
     }
 }

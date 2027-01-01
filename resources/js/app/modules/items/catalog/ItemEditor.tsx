@@ -98,9 +98,10 @@ export default function ItemEditor({
             </MainFormFooter>
             : <MainFormActions processing={processing} submitDisabled={unitOptions.length === 0}
               submitLoading={optionsLoading || processing} />}
+          {/* Dentro da ficha, para a unidade nova contar como alteração dela. */}
+          {creatingUnit && <ItemUnitDialog onClose={closeUnitDialog} onSave={addUnit} />}
         </>}
       </MainForm>
-      {creatingUnit && <ItemUnitDialog onClose={closeUnitDialog} onSave={addUnit} />}
     </CardBox>
   </section>;
 }

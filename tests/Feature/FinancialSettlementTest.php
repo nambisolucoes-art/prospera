@@ -6,6 +6,8 @@ namespace Tests\Feature;
 
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Finance\Domain\Models\FinancialEntryAttachment;
+use App\Domains\Organization\Domain\Models\DocumentSettings;
+use App\Domains\Organization\Domain\ValueObjects\ReceiptText;
 use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -575,6 +577,150 @@ final class FinancialSettlementTest extends TestCase
         $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
         $masked = (string) $this->getJson($base.'/contrapartes')->assertOk()->json('options.0.document');
         $this->assertSame('11.444.777/****-**', $masked);
+    }
+
+    public function test_quick_batch_settles_each_installment_on_its_own_or_none(): void
+    {
+        [$first, $second] = [$this->receivable('100.00', 'lote-1'), $this->receivable('250.00', 'lote-2')];
+        $batch = fn (string $key, array $balances) => $this->postJson($this->url.'/financeiro/contas-a-receber/lote/quitacao', [
+            'installments' => array_map(fn (int $entry, string $balance): array => ['id' => $this->installment($entry), 'balance' => $balance],
+                array_keys($balances), $balances),
+            'effective_on' => '2027-01-10', 'payment_method_id' => $this->method, 'financial_account_id' => $this->cash, 'submission_key' => $key,
+        ]);
+        $this->settle($second, '50.00')->assertOk();
+        $batch('lote', [$first => '100.00', $second => '250.00'])->assertJsonValidationErrors('installments.1');
+        $this->assertSame([5000, 0], [$this->balance(), $this->settled($first)]);
+
+        $batch('lote', [$first => '100.00', $second => '200.00'])->assertOk()->assertJson(['count' => 2, 'total' => '300.00']);
+        $batch('lote', [$first => '100.00', $second => '200.00'])->assertOk()->assertJson(['count' => 2]);
+        $batch('outro', [$first => '100.00'])->assertJsonValidationErrors('installments.0');
+        $this->assertSame([35000, 10000, 25000], [$this->balance(), $this->settled($first), $this->settled($second)]);
+        $this->assertSame([10000, 20000], DB::table('financial_movements')->orderByDesc('id')->limit(2)->pluck('amount')
+            ->map(fn ($amount): int => (int) round(100 * (float) $amount))->sort()->values()->all());
+        $this->artisan('finance:check')->assertSuccessful();
+    }
+
+    public function test_batch_reversal_shows_what_blocks_it_and_undoes_all_or_none(): void
+    {
+        [$first, $second] = [$this->receivable('100.00', 'lote-1'), $this->receivable('60.00', 'lote-2')];
+        $this->settle($first, '40.00')->assertOk();
+        $this->settle($first, '60.00')->assertOk();
+        $this->settle($second, '60.00')->assertOk();
+        $this->refund($second, 'owed', '20.00', '20.00')->assertOk();
+        $url = $this->url.'/financeiro/contas-a-receber/lote/estorno';
+        $rows = $this->getJson($url.'?parcelas='.$this->installment($first).','.$this->installment($second))->assertOk()->json('rows');
+        $this->assertCount(3, $rows);
+        $this->assertSame([true, true, false], array_map(static fn (array $row): bool => $row['block'] === null, $rows));
+        $reverse = fn (string $key, array $operations) => $this->postJson($url, [
+            'operations' => $operations, 'reason' => 'Registro errado', 'submission_key' => $key,
+        ]);
+        $ids = array_column($rows, 'operation_id');
+        $reverse('estorno', $ids)->assertJsonValidationErrors('operations.2');
+        $this->assertSame([14000, 10000], [$this->balance(), $this->settled($first)]);
+        $reverse('estorno', array_slice($ids, 0, 2))->assertOk()->assertJson(['count' => 2]);
+        $reverse('estorno', array_slice($ids, 0, 2))->assertOk();
+        $this->assertSame([4000, 0, 4000], [$this->balance(), $this->settled($first), $this->settled($second)]);
+
+        $this->settle($first, '30.00')->assertOk();
+        $this->travelTo('2027-02-10 12:00:00');
+        $this->postJson($this->url.'/configuracoes/financeiro/bloqueio', ['locked_through' => '2027-01-31', 'reason' => 'Mês conferido'])->assertOk();
+        $row = $this->getJson($url.'?parcelas='.$this->installment($first))->assertOk()->json('rows.0');
+        $this->assertSame('O financeiro está bloqueado até 31/01/2027.', $row['block']);
+        $reverse('fechado', [$row['operation_id']])->assertUnprocessable();
+        $role = $this->role($this->account, 'Recebimento', ['account.receivables.list', 'account.receivables.view', 'account.receivables.settle']);
+        $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
+        $this->getJson($url.'?parcelas='.$this->installment($first))->assertForbidden();
+        $reverse('sem-permissao', [$row['operation_id']])->assertForbidden();
+        $this->assertSame([7000, 3000], [$this->balance(), $this->settled($first)]);
+        $this->artisan('finance:check')->assertSuccessful();
+    }
+
+    public function test_closed_period_only_lets_the_due_date_move(): void
+    {
+        $entry = $this->receivable();
+        $base = $this->url.'/financeiro/contas-a-receber/'.$entry;
+        $this->travelTo('2027-02-10 12:00:00');
+        $this->postJson($this->url.'/configuracoes/financeiro/bloqueio', ['locked_through' => '2027-01-31', 'reason' => 'Mês conferido'])->assertOk();
+        $edit = fn (string $due, string $price = '60.00', bool $restricted = true): TestResponse => $this->patchJson($base, [
+            'restricted' => $restricted, 'counterparty_id' => $this->customer, 'issued_on' => '2027-01-10', 'competence' => '2027-01',
+            'items' => [['id' => (int) DB::table('financial_entry_items')->where('entry_id', $entry)->value('id'),
+                'item_id' => $this->item, 'quantity' => '1', 'unit_price' => $price, 'plan_id' => $this->plan]],
+            'installments' => [['id' => $this->installment($entry), 'due_on' => $due, 'amount' => $price]], ...$this->submission($entry),
+        ]);
+        // Ficha aberta antes do fechamento: nada do que foi digitado some em silêncio.
+        $edit('2027-02-20', '90.00', false)->assertJsonValidationErrors('_form');
+        $edit('2027-02-20', '90.00');
+        $this->assertEquals(60, $this->getJson($base)->json('net'));
+        $edit('2027-02-25')->assertOk();
+        $details = $this->getJson($base)->assertOk();
+        $this->assertEquals(['60', '2027-01-10', '2027-01', '2027-02-25'], [$details->json('net'), $details->json('issued_on'),
+            $details->json('competence'), $details->json('installments.0.due_on')]);
+        $this->assertSame('2027-02-25', $details->json('installments.0.changes.'.(count($details->json('installments.0.changes')) - 1).'.to'));
+        $this->postJson($base.'/cancelar', ['reason' => 'Erro de registro', ...$this->submission($entry)])->assertUnprocessable();
+    }
+
+    public function test_receipts_only_declare_money_received_and_follow_the_account_settings(): void
+    {
+        Storage::fake(DocumentSettings::DISK);
+        [$partial, $open, $undone] = [$this->receivable('100.00', 'um'), $this->receivable('60.00', 'dois'), $this->receivable('30.00', 'tres')];
+        $this->settle($partial, '40.00')->assertOk();
+        $this->settle($undone, '30.00')->assertOk();
+        $this->reverse('receber', $undone, (int) DB::table('financial_operations')->max('id'), 'baixas')->assertOk();
+        $print = fn (string $document, int ...$entries): TestResponse => $this->getJson($this->url."/financeiro/contas-a-receber/imprimir/{$document}?parcelas="
+            .implode(',', array_map($this->installment(...), $entries)));
+
+        $receipt = $this->pdfText($print('recibo', $partial)->assertOk()->getContent());
+        $this->assertStringContainsString('quarenta reais (R$ 40,00)', $receipt);
+        $this->assertStringContainsString('Guanambi', $receipt);
+        $print('recibo', $open)->assertUnprocessable();
+        $print('recibo', $partial, $undone)->assertUnprocessable();
+        DB::table('people')->update(['address' => json_encode(['street' => 'Rua Secreta'])]);
+        $both = $print('demonstrativo-duas-vias', $partial, $open)->assertOk()->getContent();
+        $this->assertStringContainsString('/Count 2', (string) $both);
+        $this->assertSame(2, substr_count($this->pdfText($both), '2ª via'));
+        $this->assertStringContainsString('mediante comprovante de pagamento', $this->pdfText($both));
+        $this->assertStringContainsString('Rua Secreta', $this->pdfText($both));
+
+        $settings = $this->url.'/configuracoes/documentos';
+        $this->patchJson($settings, ['header' => 'Loja da Ana', 'receipt_text' => 'Recebi {valor} de {cliente}'])->assertJsonValidationErrors('receipt_text');
+        $this->patchJson($settings, ['header' => 'Loja da Ana', 'receipt_text' => 'Recebi {valor} de {contraparte}.'])->assertOk();
+        $this->post($settings.'/logo', ['file' => UploadedFile::fake()->createWithContent('logo.png', '<svg/>')], ['Accept' => 'application/json'])
+            ->assertJsonValidationErrors('file');
+        $this->post($settings.'/logo', ['file' => UploadedFile::fake()->image('logo.jpg', 900, 300)])->assertOk();
+        $this->post($settings.'/logo', ['file' => UploadedFile::fake()->image('novo.png', 300, 200)])->assertOk();
+        $receipt = $this->pdfText($print('recibo', $partial)->assertOk()->getContent());
+        $this->assertStringContainsString('Recebi R$ 40,00 de Ana Cliente.', $receipt);
+        $this->assertStringContainsString('Loja da Ana', $receipt);
+
+        $this->patchJson($settings, ['header' => '', 'receipt_text' => ReceiptText::DEFAULT])->assertOk();
+        $this->deleteJson($settings.'/logo')->assertOk();
+        $this->getJson($settings)->assertOk()->assertJson(['header' => null, 'receipt_text' => null, 'logo' => null]);
+
+        $role = $this->role($this->account, 'Consulta', ['account.receivables.list', 'account.receivables.view']);
+        $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
+        $this->assertStringNotContainsString('11.444.777/0001-61', $this->pdfText($print('recibo', $partial)->assertOk()->getContent()));
+        $statement = $this->pdfText($print('demonstrativo', $partial)->assertOk()->getContent());
+        $this->assertStringNotContainsString('Rua Secreta', $statement);
+        $this->getJson($settings)->assertForbidden();
+        $this->deleteJson($settings.'/logo')->assertForbidden();
+        $other = $this->account();
+        $this->actingAs($this->administrator($other));
+        $this->getJson('/contas/'.$other->code.'/configuracoes/documentos')->assertOk()->assertJson(['header' => null]);
+        $this->getJson($settings)->assertStatus(404);
+    }
+
+    /** Texto das páginas, uma linha por trecho desenhado. */
+    private function pdfText(string|false $pdf): string
+    {
+        $text = '';
+        preg_match_all('/Length (\d+)>>\nstream\n/', (string) $pdf, $matches, PREG_OFFSET_CAPTURE);
+        foreach ($matches[0] as $index => $match) {
+            $stream = @gzuncompress(substr((string) $pdf, $match[1] + strlen($match[0]), (int) $matches[1][$index][0]));
+            preg_match_all('/\((.*)\) Tj/', $stream === false ? '' : $stream, $parts);
+            $text .= implode(' ', array_map(static fn (string $part): string => (string) preg_replace('/\\\\(.)/', '$1', $part), $parts[1]))."\n";
+        }
+
+        return mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
     }
 
     private function terminal(bool $fees = false): int

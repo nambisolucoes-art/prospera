@@ -56,6 +56,7 @@ Toda etapa ou módulo com consulta nova ou alterada registra, antes e depois:
 | Plano de execução | `EXPLAIN (ANALYZE, BUFFERS)` em PostgreSQL nos cenários grandes |
 
 - **Metas:** são fixadas depois da linha de base medida de cada cenário. As únicas metas fixadas antes são as estruturais: queries de autorização constantes e listagens sem N+1.
+- **Busca por parte do texto:** índice GIN com `pg_trgm`, requisito do banco descrito no [README](../../README.md#rodar-com-docker). Só com volume e plano medidos.
 - **Onde medir:** tempo, planos, seletividade e concorrência só valem em PostgreSQL, num ambiente isolado com banco próprio e `ANALYZE` após a carga. Nunca no banco da aplicação.
 - **Suíte padrão:** continua em SQLite em memória (`tests/bootstrap.php`), sem remover esse isolamento. O harness de performance fica fora dela, no grupo `performance`.
 - **Workers reais:** mudanças em contexto, autorização ou auditoria são verificadas com FrankenPHP e `--workers=1`, alternando centenas de requisições entre contas, inclusive com respostas 403, 404 e 422. Cada resposta contém só dados do próprio contexto, e o `AuditContext` de uma escrita não herda o autor da anterior.

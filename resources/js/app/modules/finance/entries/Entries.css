@@ -56,6 +56,10 @@
   .entry-line--installment[data-selected] > :first-child { grid-column: 1 / -1; margin: 6px 0; }
   .entry-line--installment:not([data-selected]) > :first-child { grid-column: 1 / -1; }
 }
+/* Os valores chegam aos milhões: no menor celular, cada campo ocupa a linha. */
+@container (max-width: 340px) {
+  .entry-line--installment[data-selected] > * { grid-column: 1 / -1; }
+}
 
 :is(.entry-cell--end, .form-table .entry-cell--end) { text-align: end; white-space: nowrap; }
 .form-table .entry-cell--actions { width: 84px; }
@@ -145,3 +149,17 @@ button.entry-event:is(:hover, :focus-visible) { border-color: var(--bold-color-b
 /* Como nos detalhes da baixa: o link tem a cor do texto e se destaca ao passar o mouse. */
 .entry-deals .boldTable a { color: inherit; text-decoration: none; }
 .entry-deals .boldTable a:is(:hover, :focus-visible) { color: var(--bold-color-primary); text-decoration: underline; }
+/* Dezenas de acordos da mesma dívida rolam por dentro da janela. */
+.entry-deals__scroll { overflow-y: auto; max-height: 300px; margin-top: 18px; }
+.entry-deals__scroll > .form-table { margin: 0; }
+.entry-deals > .collapse-panel { margin-top: 10px; }
+@media (max-width: 360px) { .form-table .entry-cell--number { width: 46px; } }
+
+/* Aba Quitação. */
+.settlement-progress { margin-inline-start: 8px; color: var(--bold-color-legacy-muted); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.settlement-title > .fact-list { margin-bottom: 14px; }
+.settlement-others { display: block; color: var(--bold-color-warning-text, #8a5a00); font-size: 12px; }
+.settlement-choice { display: grid; gap: 10px; }
+.settlement-choice > button { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--bold-color-border); background: var(--bold-color-surface); text-align: start; }
+.settlement-choice > button:is(:hover, :focus-visible) { border-color: var(--bold-color-primary); background: var(--bold-color-surface-alt); }
+.settlement-choice strong { color: var(--bold-color-heading); }

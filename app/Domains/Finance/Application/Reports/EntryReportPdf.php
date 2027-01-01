@@ -9,6 +9,7 @@ use App\Domains\Finance\Domain\Enums\EntryReportLayout;
 use App\Support\Money;
 use App\Support\Pdf\PdfDocument;
 use App\Support\Pdf\ReportHeader;
+use App\Support\Pdf\ReportIdentity;
 use Generator;
 
 /**
@@ -34,7 +35,6 @@ final readonly class EntryReportPdf
     ];
 
     /**
-     * @param  list<string>  $identification
      * @param  list<string>  $filters
      * @param  iterable<EntryReportRow>  $rows
      * @param  list<array<string,mixed>>  $bills
@@ -42,7 +42,7 @@ final readonly class EntryReportPdf
     public function render(
         EntryDirection $direction,
         EntryReportLayout $layout,
-        array $identification,
+        ReportIdentity $identity,
         array $filters,
         iterable $rows,
         array $bills,
@@ -52,7 +52,7 @@ final readonly class EntryReportPdf
             .($layout === EntryReportLayout::Summary ? ' - Sintético' : '');
         $pdf = new PdfDocument($title, $layout !== EntryReportLayout::Portrait);
         $pdf->addPage();
-        $baseline = ReportHeader::draw($pdf, $identification);
+        $baseline = ReportHeader::draw($pdf, $identity);
         $this->text($pdf, self::LEFT, $baseline + 6, $title, 12, true);
         $baseline += 22;
         foreach (PdfDocument::wrap(PdfDocument::encode(implode('', $filters)), $pdf->width - 40, 10) as $line) {

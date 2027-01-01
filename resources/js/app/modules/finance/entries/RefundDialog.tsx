@@ -6,7 +6,7 @@ import TotalCards from '@/components/TotalCards/TotalCards';
 import { useApiForm } from '@/hooks/useApiForm';
 import { formatCents, fromCents, toCents } from '@/utils/money';
 import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
-import { useSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
+import { newSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
 import ConflictReload, { useCurrentEntry } from './ConflictReload';
 import PaymentLines from './PaymentLines';
 import { cardRefunds, paymentAmounts, refundPayment, type PaymentState } from './settlementMath';
@@ -17,7 +17,7 @@ export default function RefundDialog({ entry: opened, onSaved, onClose }: {
   entry: EntryDetails; onSaved: () => Promise<unknown>; onClose: () => void;
 }) {
   const { text, options, direction } = useEntryScope();
-  const submission = useSubmissionKey();
+  const [submission, setSubmission] = useState(newSubmissionKey);
   const { entry, reload } = useCurrentEntry(opened);
   const form = useApiForm({});
   const { errors } = form;
@@ -101,7 +101,7 @@ export default function RefundDialog({ entry: opened, onSaved, onClose }: {
       ]} />}
       <AcknowledgeField errors={errors} />
       {errors._form && <p className="formField__error" role="alert">{errors._form}</p>}
-      <ConflictReload form={form} onReload={reload} />
+      <ConflictReload form={form} onReload={() => reload().then(() => setSubmission(newSubmissionKey()))} />
       <MainFormActions inline processing={form.processing} onCancel={onClose} />
     </form>
   </Modal>;

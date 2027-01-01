@@ -3,6 +3,7 @@ import InputGroup from '@/components/InputGroup/InputGroup';
 import TextInput from '@/components/TextInput/TextInput';
 import { loadExternalScript } from '@/utils/loadExternalScript';
 import { loadExternalStylesheet } from '@/utils/loadExternalStylesheet';
+import { announceEdit } from '@/utils/leaveGuard';
 import { maskTime, timeCaret } from './ClockPicker.utils';
 import './ClockPicker.css';
 
@@ -103,7 +104,9 @@ export default function ClockPicker({ id, label, value, onChange, required = fal
       picker.clockpicker({ twelvehour: false, autoclose: false, donetext: 'Concluir', 'default': lastValid.current || 'now' });
       widget.current = picker.data('clockpicker') ?? null;
       picker.on('change.prosperaClock', () => {
-        if (!cancelled) editRef.current(input.current?.value ?? '');
+        if (cancelled) return;
+        editRef.current(input.current?.value ?? '');
+        announceEdit(input.current);
       });
     }).catch(() => {
       if (!cancelled) setLoadFailed(true);

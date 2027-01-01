@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { askToLeave } from '@/utils/leaveGuard';
 import './Tabs.css';
 
 export interface TabItem {
@@ -23,7 +24,8 @@ export default function Tabs({ items, initialActiveId, variant = 'standard' }: T
   const hasMobileIcons = items.some((item: TabItem) => item.icon);
 
   function selectTab(id: string): void {
-    setActiveId(id);
+    // A aba que sai é desmontada, e o que foi digitado nela se perderia.
+    if (id !== activeId && !askToLeave(() => setActiveId(id))) setActiveId(id);
   }
 
   const navigation = (

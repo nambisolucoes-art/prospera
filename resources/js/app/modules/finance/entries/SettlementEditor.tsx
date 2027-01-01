@@ -46,8 +46,8 @@ export default function SettlementEditor({ installments, state, errors, onChange
         return <div key={row.ref} className="entry-line entry-line--installment" data-charges={charged || undefined} data-selected={index >= 0 || undefined}>
           {single ? <span>{label}</span>
             : <ChoiceControl type="checkbox" tone="primary" id={id + row.ref} checked={index >= 0} onChange={(checked) => toggle(row.ref, checked)} label={label} />}
-          {index >= 0 && <MoneyField label="Baixar agora" layout="stacked" required value={fromCents(numbers.rows[index].principal)}
-            error={errors[`settlement.installments.${index}.principal`]} onValueChange={(principal) => part(row.ref, { principal })} />}
+          {index >= 0 && <div data-initial-focus><MoneyField label="Baixar agora" layout="stacked" required value={fromCents(numbers.rows[index].principal)}
+            error={errors[`settlement.installments.${index}.principal`]} onValueChange={(principal) => part(row.ref, { principal })} /></div>}
           {index >= 0 && charged && charges.map((key) => <MoneyField key={key} label={chargeLabels[key]} layout="stacked"
             disabled={!options.configured[key]} value={fromCents(numbers.rows[index][key])}
             error={errors[`settlement.installments.${index}.${key}`]} onValueChange={(value) => part(row.ref, { [key]: value })} />)}

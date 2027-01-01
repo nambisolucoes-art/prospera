@@ -152,6 +152,25 @@ final readonly class SyncInstallmentsAction
         return $map;
     }
 
+    /**
+     * Só os vencimentos da ficha. O resto da parcela vale como está gravado.
+     *
+     * @param  list<array<string,mixed>>  $rows
+     */
+    public function dueDates(FinancialEntry $entry, array $rows): void
+    {
+        $due = array_column($rows, 'due_on', 'id');
+        $saved = DB::table('financial_installments')->where('entry_id', $entry->id)->orderBy('sequence')->get();
+        abort_if(array_diff(array_keys($due), $saved->pluck('id')->all()) !== [], 404);
+        // A posição identifica o campo do erro, e por isso segue a da ficha.
+        $order = array_flip(array_keys($due));
+        $this->execute($entry, array_values($saved->sortBy(static fn (\stdClass $row): int => $order[$row->id] ?? PHP_INT_MAX)
+            ->map(static fn (\stdClass $row): array => [
+                'id' => $row->id, 'due_on' => $due[$row->id] ?? substr((string) $row->due_on, 0, 10), 'amount' => (string) $row->amount,
+                'description' => $row->description, 'document_number' => $row->document_number, 'payment_method_id' => $row->payment_method_id,
+            ])->all()), Money::sum($saved->map(static fn (\stdClass $row): Money => Money::of($row->amount))->all()));
+    }
+
     /** A data editada vale na hora. A anterior fica no histórico da parcela, e a original nunca muda. */
     private function moveDueDate(FinancialEntry $entry, \stdClass $installment, string $amount, string $dueOn): void
     {

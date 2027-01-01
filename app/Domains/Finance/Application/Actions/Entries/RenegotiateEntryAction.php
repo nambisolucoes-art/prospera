@@ -93,6 +93,7 @@ final readonly class RenegotiateEntryAction
                 $entry->bringToTop();
                 $money = static fn (Money $value): array => ['before' => null, 'after' => $value->formatted()];
                 AuditLog::record('financial-entry', $entry->id, $entry->account_id, 'renegotiated', $entry->auditLabel(), array_filter([
+                    'on' => ['label' => 'Data da renegociação', 'before' => null, 'after' => $data->on->format('d/m/Y')],
                     'installments' => ['label' => 'Parcelas', 'before' => null, 'after' => $installments->implode('sequence', ', ')],
                     'generated' => ['label' => 'Novo lançamento', 'before' => null, 'after' => (string) $generated->number],
                     'carried' => ['label' => 'Saldo transportado', ...$money($carried)],

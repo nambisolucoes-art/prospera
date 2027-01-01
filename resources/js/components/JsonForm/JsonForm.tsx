@@ -1,8 +1,9 @@
-import type { FormHTMLAttributes, ReactNode } from 'react';
+import { useRef, type FormHTMLAttributes, type ReactNode } from 'react';
 import { useApiForm, type SubmitOptions } from '@/hooks/useApiForm';
+import { useErrorFocus } from '@/hooks/useErrorFocus';
 import type { ApiErrors } from '@/utils/apiRequest';
 
-type FormState = { errors: ApiErrors; processing: boolean; recentlySuccessful: boolean; conflict: boolean; clearErrors: () => void };
+type FormState = { errors: ApiErrors; processing: boolean; recentlySuccessful: boolean; conflict: boolean; clearErrors: (...keys: string[]) => void };
 type Props = Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'method' | 'action' | 'onSubmit'> & {
   action: string;
   method?: 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -14,9 +15,16 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'method' | '
 
 export default function JsonForm({ action, method = 'post', children, resetOnSuccess, onSuccess, options, ...attrs }: Props) {
   const form = useApiForm({});
+  const root = useRef<HTMLFormElement>(null);
+  useErrorFocus(root, form.errors, form.processing);
 
   return (
-    <form {...attrs} action={action} method={method === 'get' ? 'get' : 'post'} onSubmit={(event) => {
+    <form {...attrs} ref={root} action={action} method={method === 'get' ? 'get' : 'post'} onInput={(event) => {
+      attrs.onInput?.(event);
+      // Corrigido o campo, o aviso dele sai. `pessoa[nome]` chega do servidor como `pessoa.nome`.
+      const name = (event.target as HTMLInputElement).name?.replace(/\[\]$/, '').replace(/\[([^\]]*)\]/g, '.$1');
+      if (name && form.errors[name]) form.clearErrors(name);
+    }} onSubmit={(event) => {
       event.preventDefault();
       // Uma janela aberta de dentro de uma ficha é filha dela no React: sem isto, a ficha seria enviada junto.
       event.stopPropagation();

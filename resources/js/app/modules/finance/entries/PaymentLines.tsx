@@ -9,7 +9,7 @@ import type { Option } from '@/app/modules/finance/shared/Finance.types';
 import CardSaleFields, { useCardSimulation } from '@/app/modules/finance/cards/CardSaleFields';
 import { useAccountBalance } from '@/app/modules/finance/shared/useAccountBalance';
 import { cardModalities, useEntryScope, type CardKind } from './Entry.types';
-import CorporatePurchaseFields from '@/app/modules/finance/corporate/CorporatePurchaseFields';
+import CorporatePurchaseFields, { usePurchaseSimulation } from '@/app/modules/finance/corporate/CorporatePurchaseFields';
 import { validCount } from '@/app/modules/finance/shared/InstallmentCount';
 import { rowErrors } from './entryMath';
 import {
@@ -54,6 +54,10 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
   const purchase = usesCorporateCard(methods, method) ? payment.purchase ?? {} : undefined;
   const corporateId = purchasePayload(purchase, options.corporate_cards).corporate_card_id;
   const stopped = Boolean(purchase?.corporate_card_id) && !options.corporate_cards.some((corporate) => corporate.value === purchase?.corporate_card_id);
+  const buying = usePurchaseSimulation(purchase, stopped ? null : corporateId, amount, date);
+  // A conta do servidor chega depois: a soma errada não pode fechar a janela antes dela.
+  const adjusted = (sale.schedule ?? (purchase && purchasePayload(purchase, [], amount).schedule)) as { amount: string }[] | null | undefined;
+  const unbalanced = (card || purchase) && adjusted && adjusted.reduce((sum, row) => sum + toCents(row.amount), 0) !== amount;
   const missing = (): ApiErrors => ({
     ...(method ? {} : { payment_method_id: 'Selecione a forma.' }),
     ...(dateLabel && !date ? { effective_on: 'Informe a data.' } : dateLabel && date > options.today ? { effective_on: 'A data não pode ser futura.' } : {}),
@@ -63,6 +67,7 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
     ...(card && !sale.modality ? { 'card.modality': 'Selecione a modalidade.' } : {}),
     ...(card && sale.modality === 'installments' && !validCount(sale.installments, 2, Math.max(2, options.terminals.find(({ value: id }) => id === sale.terminal_id)?.limit ?? 12))
       || purchase && !validCount(purchase.installments ?? 1, 1, PURCHASE_LIMIT) ? { 'card.installments': 'Confira a quantidade de parcelas.' } : {}),
+    ...(unbalanced ? { 'card.schedule': 'A soma das parcelas precisa fechar com o valor.' } : {}),
     ...(purchase && !corporateId ? { 'card.corporate_card_id': 'Selecione o cartão da empresa.' } : {}),
   });
   // Corrigido o campo, o erro dele sai na hora. O que o servidor recusou vale até a linha mudar.
@@ -77,7 +82,7 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
     const next = missing();
     setAttempted(true);
     // O que a simulação recusou já está à vista nos campos.
-    if (Object.keys(next).length || inactive || stopped || Object.keys(simulation.current?.errors ?? {}).length) return false;
+    if (Object.keys(next).length || inactive || stopped || Object.keys({ ...simulation.current?.errors, ...buying.current?.errors }).length) return false;
     onSave(payment, amount);
     if (again && suggest) {
       setAttempted(false);
@@ -120,7 +125,7 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
         </div>)}</div></div>}
       {card && <CardSaleFields card={card} kind={methods.find((option) => option.value === method)?.card_kind} simulation={simulation} amount={amount} soldOn={date}
         prefix="card" errors={failed} onChange={(next) => change({ card: next })}>{reference}</CardSaleFields>}
-      {purchase && <CorporatePurchaseFields purchase={purchase} cardId={stopped ? null : corporateId} amount={amount} on={date} prefix="card" errors={failed}
+      {purchase && <CorporatePurchaseFields purchase={purchase} simulation={buying} cardId={stopped ? null : corporateId} amount={amount} on={date} prefix="card" errors={failed}
         onChange={(next) => change({ purchase: next })}>{reference}</CorporatePurchaseFields>}
     </div>
   </RowDialog>;

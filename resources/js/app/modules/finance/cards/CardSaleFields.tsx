@@ -6,9 +6,11 @@ import { DateField, MoneyField, Select } from '@/components/MainForm/FormFields'
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
+import { warn } from '@/utils/toast';
 import { cardModalities, useEntryScope, type CardKind } from '@/app/modules/finance/entries/Entry.types';
 import { cardPayload, type CardState, type ScheduleRow } from '@/app/modules/finance/entries/settlementMath';
 import InstallmentCount from '@/app/modules/finance/shared/InstallmentCount';
+import { focusToggle } from '@/app/modules/finance/shared/focusToggle';
 import { useSimulation, type Simulation } from '@/app/modules/finance/shared/useSimulation';
 import './Cards.css';
 
@@ -29,7 +31,10 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
   // A simulação é mais nova que o erro do último Salvar.
   const error = (name: string) => simulation ? simulation.errors[`card.${name}`] : errors[`${prefix}.${name}`];
   // Mudar a venda volta a agenda ao calculado.
-  const change = (next: CardState) => onChange({ ...card, schedule: undefined, ...next });
+  const change = (next: CardState) => {
+    if (card.schedule && !card.restored && !('schedule' in next)) warn('O ajuste dos repasses voltou ao calculado.');
+    onChange({ ...card, schedule: undefined, ...next });
+  };
   const rows: (ScheduleRow & Partial<Simulated>)[] = simulation?.rows.length ? simulation.rows : payload.schedule ?? (!simulation && card.modality && payload.terminal_id ? previous : []);
   // Linhas da conta anterior não podem ser ajustadas.
   const stale = !simulation && !card.schedule;
@@ -39,6 +44,7 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
   });
   const missing = amount - rows.reduce((total, row) => total + toCents(row.amount), 0);
   const failure = error('schedule') ?? simulation?.errors.card;
+  const shown = open || Boolean(card.schedule && failure);
 
   return <div className="card-sale" role="group" aria-label="Venda no cartão">
     <div className="card-sale__fields">
@@ -55,7 +61,7 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
       {simulation?.rows.length ? <span>{simulation.rows.length > 1 && `${simulation.rows.length} repasses, até ${formatDate(simulation.rows[simulation.rows.length - 1].due_on)}. `}
         Taxa prevista {sum('fee')}, líquido {sum('net')}</span>
         : <span>{failure ? 'A taxa aparece quando a soma fechar.' : loading ? 'Calculando a taxa.' : 'Informe o valor para simular.'}</span>}
-      {rows.length > 1 && <CompactButton tone="edit" icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar repasses'}</CompactButton>}
+      {rows.length > 1 && <CompactButton tone="edit" icon={shown ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!shown)}>{shown ? 'Concluir ajuste' : 'Ajustar repasses'}</CompactButton>}
     </div>}
     {(loading || (!open && !failure && rows.length > 1)) && <BusyRegion busy={loading} label="Atualizando os repasses">
       {!open && !failure && rows.length > 1 && <div className="entry-simulation"><FormTable label="Simulação dos repasses" title="Simulação" striped columnCount={5} header={<>
@@ -64,7 +70,7 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
           <td className="form-table__wide">{row.fee !== undefined && formatMoney(row.fee)}</td><td>{row.net !== undefined && formatMoney(row.net)}</td></tr>)}
       </FormTable></div>}
     </BusyRegion>}
-    {(open || Boolean(card.schedule && failure)) && rows.length > 1 && <div role="group" aria-label="Repasses">
+    {shown && rows.length > 1 && <div role="group" aria-label="Repasses">
       {rows.map((row, index) => <div key={index} className="card-sale__row">
         <strong>{index + 1}</strong>
         <DateField label="Data prevista" layout="stacked" required disabled={stale} min={soldOn} value={row.due_on} error={error(`schedule.${index}.due_on`)}
@@ -73,7 +79,7 @@ export default function CardSaleFields({ card, kind, simulation: { current: simu
           onValueChange={(value) => { if (toCents(value) !== toCents(row.amount)) edit(index, { amount: value }); }} />
         <small>{row.fee !== undefined && `Taxa ${formatMoney(row.fee)}, líquido ${formatMoney(row.net)}`}</small>
       </div>)}
-      {card.schedule && <p><CompactButton icon="fa-undo" onClick={() => change({})}>Voltar ao calculado</CompactButton></p>}
+      {card.schedule && <p><CompactButton icon="fa-undo" onClick={(event) => { focusToggle(event.currentTarget); change({ schedule: undefined }); }}>Voltar ao calculado</CompactButton></p>}
     </div>}
     {failure && <p role="alert" className="formField__error">{card.schedule && missing !== 0
       ? missing > 0 ? `Faltam ${formatCents(missing)} nos repasses.` : `Os repasses passam ${formatCents(-missing)} do valor da venda.` : failure}</p>}

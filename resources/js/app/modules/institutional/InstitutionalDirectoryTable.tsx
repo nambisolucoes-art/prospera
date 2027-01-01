@@ -4,6 +4,7 @@ import { MainFormActions } from '@/components/MainForm/MainForm';
 import { Field, Select } from '@/components/MainForm/FormFields';
 import RecordDialog from '@/app/shared/RecordDialog';
 import Table from '@/components/Table/Table';
+import { useFormChanges } from '@/components/UnsavedChanges/useFormChanges';
 import { useApiForm } from '@/hooks/useApiForm';
 import { formatMasked } from '@/app/platform/accounts/ClientFormFields';
 import { ownerBase, type ProfileNetwork, type ProfileOwner, type ProfileSection } from './InstitutionalProfile.types';
@@ -32,6 +33,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
   const options = contacts ? contactTypes : [...networks.map(n => ({ value: n.key, label: n.label })), { value: 'other', label: 'Outra' }];
   const rows = readRows(section);
   const form = useApiForm({});
+  const changes = useFormChanges();
   const [dialog, setDialog] = useState<{ index: number; deleting: boolean; row: Row }>();
   const base = `${ownerBase(owner)}/secoes/${section.key}`;
   const noun = contacts ? 'contato' : 'rede social';
@@ -92,7 +94,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
     </div>}
     {dialog && <RecordDialog inline={!dialog.deleting} open bootstrap manageFocus title={`${dialog.deleting ? 'Excluir' : dialog.index === rows.length ? 'Adicionar' : 'Editar'} ${noun}`}
       onClose={() => { if (!form.processing) setDialog(undefined); }}>
-      <form className="business-form" onSubmit={submit}>
+      <form className="business-form" {...changes.watch} onSubmit={submit}>
         {dialog.deleting ? <p>Excluir {dialog.row.value}?</p> : <>
           <Select label={contacts ? 'Tipo de contato' : 'Rede social'} value={dialog.row.type} options={options}
             onChange={type => update({ type })} />

@@ -1,5 +1,7 @@
 # Obrigatoriedade contábil
 
+A exportação para sistemas de contabilidade é uma frente futura, só planejada no [plano 007](../plano-de-acoes/007-integracao-contabil.md).
+
 Dê a cada conta o controle sobre o uso obrigatório de plano de contas e centro de custos. A conta define duas opções independentes por módulo em **Configurações > Contábil**. As duas começam desligadas, inclusive nas contas existentes.
 
 ## Integração de um módulo

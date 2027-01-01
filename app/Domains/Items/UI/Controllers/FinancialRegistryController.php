@@ -22,8 +22,8 @@ use App\Domains\Items\Application\Queries\NextFinancialReferenceCodeQuery;
 use App\Domains\Items\Application\Reports\FinancialRegistryCsv;
 use App\Domains\Items\Application\Reports\FinancialRegistryPdf;
 use App\Domains\Items\Domain\Enums\FinancialReferenceKind;
+use App\Domains\Organization\Application\Queries\Documents\ReportIdentityQuery;
 use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
-use App\Domains\Platform\Domain\Models\Client;
 use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
@@ -114,6 +114,7 @@ final readonly class FinancialRegistryController
         ExportFinancialRegistryAction $export,
         FinancialRegistryCsv $csv,
         FinancialRegistryPdf $pdf,
+        ReportIdentityQuery $identity,
         string $format,
         string $registry,
     ): Response {
@@ -128,7 +129,7 @@ final readonly class FinancialRegistryController
             : $pdf->render(
                 $kind,
                 $rows,
-                Client::findOrFail($node->accountId),
+                $identity->execute($node->accountId),
                 (string) $request->user()?->name,
                 $search,
             );

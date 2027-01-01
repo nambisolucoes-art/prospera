@@ -119,16 +119,23 @@
 
 @media (max-width: 420px) {
   .form-table__toolbar {
-    grid-template-columns: auto minmax(0, 1fr);
+    /* Sem espaço lado a lado, o título sobe para a própria linha. */
+    display: flex;
+    flex-wrap: wrap-reverse;
+    justify-content: space-between;
     padding-inline: 5px;
   }
 
-  .form-table__toolbar > span { text-align: end; }
+  .form-table__toolbar > span { flex: 1 0 auto; max-width: 100%; text-align: end; }
+  .form-table__toolbar > span:only-child { text-align: center; }
+  .form-table__toolbar > .form-table__aside { order: -1; }
 
   .form-table :is(th, td):not(tfoot td, [colspan]) { padding-inline: 4px; font-size: 12px; }
   .form-table > thead > tr > th { font-size: 10px; letter-spacing: -0.3px; overflow-wrap: normal; }
   .form-table .form-table__selection { width: 28px; }
-  .form-table .form-table__amount { width: 76px; }
+  /* O número inteiro fica em uma linha, até os milhões. */
+  .form-table .form-table__amount { width: 92px; overflow-wrap: normal; }
+  .form-table tbody .form-table__amount { font-size: 11px; letter-spacing: -0.2px; }
   .form-table .form-table__edit { width: 42px; }
   .form-table > thead > tr > .form-table__edit { padding-inline: 1px; }
   .form-table__edit .business-list__actions { flex-wrap: wrap; }
@@ -136,6 +143,11 @@
   .form-table__actions .button {
     padding-inline: 6px;
   }
+}
+
+@media (max-width: 360px) {
+  .form-table :is(th, td):not(tfoot td, [colspan]) { padding-inline: 3px; font-size: 11px; }
+  .form-table .form-table__amount { width: 82px; }
 }
 
 /* A seta é desenhada no alto da linha: desce para o meio do botão. */

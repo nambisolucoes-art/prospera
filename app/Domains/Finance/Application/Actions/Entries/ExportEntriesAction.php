@@ -15,9 +15,7 @@ use App\Domains\Finance\Application\Reports\EntryReportCsv;
 use App\Domains\Finance\Application\Reports\EntryReportPdf;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Enums\EntryReportLayout;
-use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
-use App\Support\Pdf\ReportHeader;
-use Illuminate\Support\Facades\DB;
+use App\Domains\Organization\Application\Queries\Documents\ReportIdentityQuery;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -32,6 +30,7 @@ final readonly class ExportEntriesAction
         private ListPayableBillsQuery $bills,
         private EntryReportPdf $pdf,
         private EntryReportCsv $csv,
+        private ReportIdentityQuery $identity,
     ) {}
 
     /**
@@ -58,7 +57,7 @@ final readonly class ExportEntriesAction
             : $this->pdf->render(
                 $direction,
                 $layout,
-                $this->identification($context),
+                $this->identity->execute($node->accountId),
                 $this->labels->summary($context, $direction, $filters),
                 $rows,
                 $bills,
@@ -74,21 +73,5 @@ final readonly class ExportEntriesAction
         );
 
         return $content;
-    }
-
-    /** @return list<string> */
-    private function identification(FinanceContext $context): array
-    {
-        $place = DB::table('establishments')->where('company_id', $context->companyId)->where('is_primary', true)
-            ->first(['address', 'contacts', 'tax_document']);
-        $address = json_decode((string) $place?->address, true);
-        $contacts = json_decode((string) $place?->contacts, true);
-
-        return ReportHeader::identification(
-            $context->companyName,
-            (string) preg_replace('/[^0-9A-Za-z]/', '', (string) ($place->tax_document ?? $context->companyDocument)),
-            is_array($address) ? $address : [],
-            is_array($contacts) ? $contacts : [],
-        );
     }
 }

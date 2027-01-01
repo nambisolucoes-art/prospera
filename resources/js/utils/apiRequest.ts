@@ -21,7 +21,11 @@ export async function apiRequest<T>(url: string, init: RequestInit = {}): Promis
     if (csrf) headers.set('X-XSRF-TOKEN', csrf);
   }
 
-  const response = await fetch(target, { ...init, headers, credentials: 'same-origin' });
+  const response = await fetch(target, { ...init, headers, credentials: 'same-origin' }).catch((failure: unknown) => {
+    // O navegador só diz "Failed to fetch". Cancelamento pedido pela tela segue como está.
+    if (failure instanceof TypeError) throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.');
+    throw failure;
+  });
   const content = response.headers.get('Content-Type');
   const payload = content?.includes('application/json') && response.status !== 204 ? await response.json() : undefined;
   if (!response.ok) {

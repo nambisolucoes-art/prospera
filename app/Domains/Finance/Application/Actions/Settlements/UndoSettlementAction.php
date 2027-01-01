@@ -16,6 +16,7 @@ use App\Domains\Finance\Domain\Models\FinancialOperation;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
 use Illuminate\Container\Attributes\Tag;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -46,17 +47,7 @@ final readonly class UndoSettlementAction
         $settlement = DB::table('financial_settlements')->where('operation_id', $operation->id)
             ->where('entry_id', $entry->id)->first();
         abort_if($settlement === null, 404);
-        $entry->ensureInstallmentsFree(DB::table('financial_settlement_installments')->where('settlement_id', $settlement->id)
-            ->pluck('installment_id')->map(intval(...))->all());
-        $this->ensureNotUndone($entry->id);
-
-        $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlement->id)
-            ->orderBy('position')->get();
-        foreach ($payments as $payment) {
-            foreach ($this->handlers as $handler) {
-                $handler->ensureReversible((int) $payment->id);
-            }
-        }
+        $payments = $this->ensureReversible($entry, (int) $settlement->id);
         $reversal = $this->reverse->execute($context, $operation, $reason, $acknowledged, $checkBalances, $submissionId);
         $this->mirror($settlement, $reversal, $reason);
         foreach ($payments as $payment) {
@@ -74,6 +65,27 @@ final readonly class UndoSettlementAction
         ], $entry->company_id);
 
         return $reversal;
+    }
+
+    /**
+     * O que impede o estorno antes de gravar: renegociação, cancelamento integral e o que nasceu no cartão.
+     *
+     * @return Collection<int,\stdClass> Formas da baixa
+     */
+    public function ensureReversible(FinancialEntry $entry, int $settlementId): Collection
+    {
+        $entry->ensureInstallmentsFree(DB::table('financial_settlement_installments')->where('settlement_id', $settlementId)
+            ->pluck('installment_id')->map(intval(...))->all());
+        $this->ensureNotUndone($entry->id);
+
+        $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlementId)->orderBy('position')->get();
+        foreach ($payments as $payment) {
+            foreach ($this->handlers as $handler) {
+                $handler->ensureReversible((int) $payment->id);
+            }
+        }
+
+        return $payments;
     }
 
     /**

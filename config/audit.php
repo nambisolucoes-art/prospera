@@ -41,6 +41,7 @@ return [
         'bank-catalog' => 'Catálogo de bancos',
         'financial-account-type' => 'Tipo de conta financeira',
         'financial-parameter' => 'Parâmetro financeiro',
+        'document-settings' => 'Recibos e documentos',
         'financial-account' => 'Conta financeira',
         'financial-entry' => 'Lançamento financeiro',
         'financial-attachment' => 'Anexo de lançamento',

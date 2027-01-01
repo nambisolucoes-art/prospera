@@ -31,6 +31,19 @@ final readonly class RefundableAmountQuery
         return $kept->minus(Money::of($returned))->plus(Money::of($abated));
     }
 
+    /** Devolução registrada que ainda não foi paga nem descontada. */
+    public function unpaid(int $entryId): Money
+    {
+        $returned = DB::table('financial_entries')->where('refund_of_entry_id', $entryId)->whereNull('canceled_at')->sum('net_amount');
+        $settled = DB::table('financial_settlement_installments as part')
+            ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
+            ->join('financial_entries as entry', 'entry.id', '=', 'settlement.entry_id')
+            ->where('entry.refund_of_entry_id', $entryId)->whereNull('entry.canceled_at')
+            ->selectRaw('SUM(settlement.sign * part.principal) as total')->value('total');
+
+        return Money::of($returned)->minus(Money::of($settled));
+    }
+
     /** Data da primeira baixa ainda valendo. */
     public function firstSettlementOn(int $entryId): ?string
     {

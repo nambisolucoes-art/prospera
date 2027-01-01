@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Button from '@/components/Button/Button';
 import Modal from '@/components/Modal/Modal';
 import { useContextUrl } from '@/hooks/useContextUrl';
+import { announceEdit } from '@/utils/leaveGuard';
 import { ApiError, apiRequest, type ApiErrors } from '@/utils/apiRequest';
 
 export default function SelectCreateDialog<Result>({ title, action, onClose, onSave, children }: {
@@ -20,15 +21,19 @@ export default function SelectCreateDialog<Result>({ title, action, onClose, onS
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
+    const form = event.currentTarget;
+    const dialog = form.parentElement;
     if (pending.current) return;
     pending.current = true;
     setProcessing(true);
     setErrors({});
 
     try {
-      const body = new FormData(event.currentTarget);
+      const body = new FormData(form);
       const saved = await apiRequest<Result>(resolve(action), { method: 'POST', body });
       onSave(saved);
+      // A opção nova já fica escolhida na ficha de trás.
+      announceEdit(dialog);
     } catch (error) {
       setErrors(error instanceof ApiError && Object.keys(error.errors).length > 0
         ? error.errors : { _form: 'Não foi possível concluir o cadastro.' });

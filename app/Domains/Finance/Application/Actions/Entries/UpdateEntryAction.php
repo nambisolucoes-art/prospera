@@ -9,6 +9,7 @@ use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Actions\Engine\AssertFinancialPeriodOpenAction;
 use App\Domains\Finance\Application\Data\Entries\EntryInput;
 use App\Domains\Finance\Application\Data\Entries\UpdateEntryData;
+use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\ChargeType;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
@@ -28,6 +29,7 @@ final readonly class UpdateEntryAction
         private FindFinanceContextQuery $findContext,
         private AuthorizeEntryAction $authorize,
         private AssertFinancialPeriodOpenAction $assertPeriodOpen,
+        private FinancialPeriodQuery $period,
         private RegisterEntryAction $register,
         private ComposeEntryAction $compose,
         private StoreEntryAction $store,
@@ -48,12 +50,16 @@ final readonly class UpdateEntryAction
 
             // Com parcela renegociada, itens e valores ficam como estavam. O resto do título segue editável.
             $deal = $entry->renegotiatedInto() !== null;
-            if ($entry->origin === 'refund' || $entry->origin === 'card_fee' || $entry->hasStandingRefund()
+            $closed = $this->period->lockOver($context, $entry->issued_on) !== null;
+            // O período fechou com a ficha aberta: o que foi digitado além do vencimento não pode sumir em silêncio.
+            if ($closed && ! $data->restricted) {
+                $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
+            }
+            if ($closed || $entry->origin === 'refund' || $entry->origin === 'card_fee' || $entry->hasStandingRefund()
                 || ($deal && ! $entry->hasOpenBalance())) {
-                $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
                 $entry->fill(['notes' => $input->notes]);
+                $this->syncInstallments->dueDates($entry, $input->installments);
             } elseif ($deal || $entry->hasSettledAmount() || $entry->origin === FinancialEntry::RENEGOTIATED) {
-                $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
                 $entry->fill(['notes' => $input->notes, 'description' => $input->description, 'document_number' => $input->documentNumber]);
                 $this->annotateItems($entry, $input->items);
                 $this->syncInstallments->execute($entry, $input->installments, Money::of($entry->net_amount));
@@ -61,7 +67,6 @@ final readonly class UpdateEntryAction
                 if (count($input->items) > 100) {
                     throw ValidationException::withMessages(['items' => EntryInput::messages()['items.max']]);
                 }
-                $this->assertPeriodOpen->execute($context, $entry->issued_on, 'issued_on');
                 $this->assertPeriodOpen->execute($context, $input->issuedOn, 'issued_on');
                 if ($input->counterpartyId !== $entry->counterpartyId()) {
                     if ($entry->hasSettlementHistory() || $entry->hasRenegotiationHistory()) {

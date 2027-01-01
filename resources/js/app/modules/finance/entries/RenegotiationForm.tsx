@@ -12,6 +12,7 @@ import { RecordFormContext } from '@/components/PageTabs/RecordTabsContext';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import TextArea from '@/components/TextArea/TextArea';
 import TotalCards from '@/components/TotalCards/TotalCards';
+import { useUnsavedChanges } from '@/components/UnsavedChanges/useUnsavedChanges';
 import { useApiForm } from '@/hooks/useApiForm';
 import { addMonths, formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, percentCents, percentValue, toCents } from '@/utils/money';
@@ -47,6 +48,7 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
   const id = useId();
   const { text, options, abilities } = useEntryScope();
   const record = useContext(RecordFormContext);
+  const setDirty = useUnsavedChanges();
   const submission = useSubmissionKey();
   const form = useApiForm({});
   const { errors, processing } = form;
@@ -79,7 +81,7 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
 
   function change(prefix?: string) {
     if (prefix) form.clearErrorsUnder(prefix);
-    record?.setDirty?.(true);
+    setDirty(true);
   }
 
   useEffect(() => {
@@ -109,7 +111,7 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
     <RecordTabTitle>Renegociar {text.entry} {entry.number}</RecordTabTitle>
     <CardBox>
       <form ref={element} className="business-form" noValidate onSubmit={submit}
-        onInput={(event) => { if (event.currentTarget.contains(event.target as Node)) change(); }}>
+        onInput={(event) => { if (event.currentTarget.contains(event.target as Node) && !(event.target as Element).closest('.form-table__selection')) change(); }}>
         <section className="business-form__section entry-table" aria-label="Título original">
           <p className="entry-dialog__subject">{[entry.description ?? entry.items[0]?.description, entry.counterparty.label].filter(Boolean).join(', ')}</p>
           <FormTable label="Parcelas para renegociar" title="Parcelas para renegociar" striped columnCount={6} header={<>
@@ -119,7 +121,7 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
               const label = <TableLabel tone={row.overdue ? 'danger' : statusLabels[row.status].tone}>{row.overdue ? 'Vencida' : statusLabels[row.status].label}</TableLabel>;
               return <tr key={row.id}><td className="form-table__wide entry-cell--sequence">{row.sequence}/{entry.last_sequence}</td>
                 <td><small className="form-table__narrow entry-marks">Parcela {row.sequence}/{entry.last_sequence}, {formatMoney(row.amount)}</small>{formatDate(row.due_on)}<span className="form-table__narrow">{label}</span></td><td className="form-table__wide form-table__short">{label}</td>
-                <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__wide form-table__amount">{formatMoney(row.settled)}</td>
+                <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__wide form-table__amount">{formatCents(toCents(row.settled) - toCents(row.reduced))}{toCents(row.reduced) > 0 && <small className="entry-marks">Abatido {formatMoney(row.reduced)}</small>}</td>
                 <td className="form-table__amount"><strong>{formatMoney(row.balance)}</strong></td></tr>;
             })}
           </FormTable>
@@ -150,11 +152,11 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
         </section>}
 
         <MainFormSection title="Novo título">
-          <Field label="Descrição" maxLength={180} value={description} error={errors.description} onChange={(event) => setDescription(event.target.value)} />
+          <Field label="Descrição" maxLength={180} value={description} error={errors.description} onChange={(event) => { setDescription(event.target.value); change('description'); }} />
           <DateField label="Data da renegociação" required value={date} min={notBefore} max={options.today} error={errors.renegotiated_on}
-            onChange={(next) => { setDate(next); change('renegotiated_on'); }} />
+            onChange={(next) => { setDate(next); change('renegotiated_on'); form.clearErrors('competence'); }} />
           <DateField label="Competência" month required value={competence} error={errors.competence} onChange={(next) => { setCompetence(next); change('competence'); }} />
-          <Field label="Documento" maxLength={60} value={document} error={errors.document_number} onChange={(event) => setDocument(event.target.value)} />
+          <Field label="Documento" maxLength={60} value={document} error={errors.document_number} onChange={(event) => { setDocument(event.target.value); change('document_number'); }} />
         </MainFormSection>
 
         <section className="business-form__section entry-table" aria-label="Novas parcelas">
@@ -170,9 +172,9 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
         </section>
 
         <MainFormSection title="Confirmação">
-          <Field label="Motivo" required maxLength={500} value={reason} error={errors.reason} onChange={(event) => setReason(event.target.value)} />
+          <Field label="Motivo" required maxLength={500} value={reason} error={errors.reason} onChange={(event) => { setReason(event.target.value); change('reason'); }} />
           <FormField id={id + 'notes'} label="Observações" layout="horizontal" error={errors.notes}>
-            <TextArea id={id + 'notes'} rows={2} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} />
+            <TextArea id={id + 'notes'} rows={2} maxLength={2000} value={notes} onChange={(event) => { setNotes(event.target.value); change('notes'); }} />
           </FormField>
           <div className="business-form__control-start">
             <ChoiceControl type="checkbox" tone="primary" id={id + 'confirmed'} checked={confirmed} invalid={Boolean(errors.confirmed)}

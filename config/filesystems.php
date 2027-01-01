@@ -74,6 +74,15 @@ return [
             'report' => false,
         ],
 
+        // Logo dos PDFs de cada conta, já convertido. Privado: a prévia sai pela rota das configurações.
+        'document-logos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/documents'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

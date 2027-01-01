@@ -34,6 +34,7 @@ use App\Domains\Items\UI\Controllers\ItemUnitController;
 use App\Domains\Media\UI\Controllers\MediaController;
 use App\Domains\Organization\Domain\ValueObjects\OrganizationCode;
 use App\Domains\Organization\UI\Controllers\CompanyController;
+use App\Domains\Organization\UI\Controllers\DocumentSettingsController;
 use App\Domains\Organization\UI\Controllers\EstablishmentContextController;
 use App\Domains\Organization\UI\Controllers\EstablishmentController;
 use App\Domains\Organization\UI\Controllers\OrganizationController;
@@ -140,6 +141,12 @@ Route::middleware(['auth', 'verified', 'account'])
                             ->whereIn('layout', ['retrato', 'paisagem', 'sintetico', 'csv'])->defaults('direction', $direction);
                         Route::get('filtros/{kind}', 'filterOptions')->name('filter-options')->middleware('throttle:120,1')
                             ->whereIn('kind', ['contrapartes', 'itens'])->defaults('direction', $direction);
+                        Route::get('imprimir/{document}', 'print')->name('print')->middleware('throttle:30,1')
+                            ->whereIn('document', ['recibo', 'demonstrativo', 'demonstrativo-duas-vias'])->defaults('direction', $direction);
+                        Route::get('lote/quitacao', 'batch')->name('batch')->defaults('direction', $direction);
+                        Route::post('lote/quitacao', 'settleBatch')->name('settle-batch')->defaults('direction', $direction);
+                        Route::get('lote/estorno', 'batchSettlements')->name('batch-settlements')->defaults('direction', $direction);
+                        Route::post('lote/estorno', 'reverseBatch')->name('reverse-batch')->defaults('direction', $direction);
                         Route::get('{id}', 'show')->whereNumber('id')->name('show')->defaults('direction', $direction);
                         Route::patch('{id}', 'update')->whereNumber('id')->name('update')->defaults('direction', $direction);
                         Route::post('{id}/cancelar', 'cancel')->whereNumber('id')->name('cancel')
@@ -301,6 +308,17 @@ Route::middleware(['auth', 'verified', 'account'])
             ->middleware('finance')->name('financial-settings.update');
         Route::post('configuracoes/financeiro/bloqueio', [FinancialSettingsController::class, 'lock'])
             ->middleware('finance')->name('financial-settings.lock');
+
+        Route::get('configuracoes/documentos', [DocumentSettingsController::class, 'show'])
+            ->name('document-settings.show');
+        Route::patch('configuracoes/documentos', [DocumentSettingsController::class, 'update'])
+            ->name('document-settings.update');
+        Route::get('configuracoes/documentos/logo', [DocumentSettingsController::class, 'logo'])
+            ->name('document-settings.logo');
+        Route::post('configuracoes/documentos/logo', [DocumentSettingsController::class, 'storeLogo'])
+            ->name('document-settings.store-logo');
+        Route::delete('configuracoes/documentos/logo', [DocumentSettingsController::class, 'destroyLogo'])
+            ->name('document-settings.destroy-logo');
 
         Route::get('configuracoes/organizacao', OrganizationController::class)
             ->name('organization');

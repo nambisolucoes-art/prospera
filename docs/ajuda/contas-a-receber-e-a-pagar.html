@@ -33,9 +33,15 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 <h2 id="outros-valores">Frete e outros valores da despesa</h2>
 <p>Em contas a pagar, abra a faixa <strong>Frete, custos e desconto</strong>, abaixo dos itens. O desconto de um só item fica em <strong>Outros valores</strong>, na janela dele. Frete cobrado por outra empresa cria uma conta a pagar própria, ligada à compra.</p>
 <h2 id="baixa">Receber e pagar</h2>
-<p>Marque <strong>Registrar recebimento agora</strong> ou <strong>Registrar pagamento agora</strong> no cadastro, ou use <strong>Receber</strong> ou <strong>Pagar</strong> na listagem. Diminua <strong>Baixar agora</strong> para registrar só uma parte. </p>
+<p>Marque <strong>Registrar recebimento agora</strong> ou <strong>Registrar pagamento agora</strong> no cadastro, ou use <strong>Receber</strong> ou <strong>Pagar</strong> na listagem: a aba <strong>Quitação</strong> abre com o título. Diminua <strong>Baixar agora</strong> para registrar só uma parte. </p>
 <p>Clique em <strong>+</strong> para informar a forma, a data, o caixa ou banco e o valor. Para dividir entre dinheiro, Pix ou contas diferentes, adicione outra: ela já vem com o que falta. <mark>Cada recebimento ou pagamento tem a própria data</mark>, e datas diferentes viram baixas separadas no histórico.</p>
 <p>Desconto, juros e multa ficam ao lado de cada parcela, quando o seu cargo permite e a classificação deles está em <strong>Configurações</strong>, <strong>Financeiro</strong>.</p>
+<h2 id="lote">Quitar várias de uma vez</h2>
+<p>Marque as parcelas, de um ou de vários clientes ou fornecedores, e escolha <strong>Ações</strong>, <strong>Quitar receita</strong> ou <strong>Pagar despesa</strong>.</p>
+<ul>
+  <li><strong>Quitação rápida</strong>: quita o saldo inteiro de todas, com a mesma data, forma e conta. Cada parcela recebe a própria baixa. Se uma delas tiver impedimento, nenhuma é quitada.</li>
+  <li><strong>Quitação manual</strong>: abre um título por vez. Aceita valor parcial, cartão, mais de uma forma, desconto, juros e multa. Use <strong>Pular</strong> para passar ao próximo sem registrar nada no título atual. <mark>O que já foi salvo continua valendo se você cancelar no meio.</mark> No fim, um resumo mostra os títulos quitados, parciais, pulados e pendentes.</li>
+</ul>
 <h2 id="cartao">Receber no cartão</h2>
 <p>Escolha uma forma que passe pela maquineta, a maquineta e a modalidade. No parcelado, informe a quantidade. O sistema mostra quando cada repasse deve cair, a taxa prevista e o líquido. Em <strong>Ajustar repasses</strong> você muda datas e valores antes de salvar, desde que a soma continue igual.</p>
 <p>O título fica quitado na hora e <mark>nenhuma parcela nova é criada</mark>: os repasses são o que a operadora deve à empresa. Nos detalhes do recebimento, <strong>Ajustar agenda</strong> muda os repasses ainda em aberto e guarda o motivo.</p>
@@ -43,7 +49,8 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 <p>Escolha uma forma configurada como cartão da empresa, o cartão e as parcelas. O fornecedor fica pago na hora, e o sistema mostra em quais faturas a compra entra. Marque <strong>Incluir faturas de cartão</strong> na listagem para ver as faturas junto das contas. Elas têm total próprio, porque a despesa já está na compra. Veja em Cartões a pagar.</p>
 <h2 id="estorno">Corrigir e estornar</h2>
 <p>As baixas ficam na ficha, com responsável, data e composição. <strong>Corrigir</strong> troca o registro errado pelo certo em um passo. <strong>Estornar</strong> desfaz a baixa e deixa o valor em aberto de novo. Os dois pedem motivo e continuam no histórico. Se você mudou algo na ficha, salve antes: eles ficam disponíveis em seguida.</p>
-<h2 id="reparcelar">Mudar o vencimento</h2>
+<p>Para estornar várias, marque as parcelas e escolha <strong>Ações</strong>, <strong>Estornar</strong>. Cada baixa é estornada na data original. A que também cobre uma parcela que você não marcou vem desmarcada, com aviso.</p>
+<h2 id="vencimento">Mudar o vencimento</h2>
 <p>Abra o lápis da parcela em aberto ou parcial, troque o <strong>Vencimento</strong> e salve a ficha. Cada data anterior fica em <strong>Mudanças de vencimento</strong>, com responsável e horário, e a original continua à vista. Uma parcela com mudança de data registrada não pode ser excluída. Parcela quitada não muda de data: estorne a baixa antes.</p>
 <h2 id="renegociar">Renegociar parcelas</h2>
 <p>Mudar só a data é no lápis da parcela. Renegociar é outro acordo: <mark>o saldo das parcelas marcadas passa para um título novo</mark>, com novas parcelas. As outras continuam no título original.</p>
@@ -64,6 +71,15 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 </ul>
 <p>Se a venda foi no cartão, você pode escolher <strong>Cancelamento na operadora</strong> ou <strong>A descontar pela operadora</strong>. Veja em Cartões a receber.</p>
 <p>Nos dois primeiros casos, a devolução também aparece em <strong>Contas a pagar</strong>, já quitada. Em despesas, o caminho é o mesmo, no sentido contrário. Juros e multa não entram na devolução. Devolução lançada por engano pode ser estornada pelo título. Com a venda cancelada por inteiro, estorne primeiro esse cancelamento.</p>
+<h2 id="duplicar">Duplicar</h2>
+<p>Marque um lançamento e escolha <strong>Ações</strong>, <strong>Duplicar receita</strong> ou <strong>Duplicar despesa</strong>. O cadastro abre preenchido, com número próprio e sem nenhuma baixa. Revise as datas, que são as do original. Nada é gravado até você salvar.</p>
+<h2 id="imprimir">Recibo e demonstrativo</h2>
+<p>Marque as parcelas e escolha o documento em <strong>Ações</strong>. Vários títulos saem em um só PDF, na ordem em que foram marcados.</p>
+<ul>
+  <li><strong>Recibo</strong>, ou <strong>comprovante</strong> em contas a pagar: só o que foi recebido ou pago nas parcelas marcadas. Baixa estornada não entra.</li>
+  <li><strong>Demonstrativo</strong>: o título inteiro, com itens, parcelas e saldo, mesmo em aberto. Não comprova pagamento. Com duas vias, as duas saem na mesma folha quando cabem.</li>
+</ul>
+<p>O logo, o cabeçalho e o texto do recibo ficam em <strong>Configurações</strong>, <strong>Recibos e documentos</strong>.</p>
 <h2 id="anexos">Anexos</h2>
 <p>Depois de salvar o lançamento, abra a ficha e use <strong>Anexar arquivo</strong> para guardar nota, boleto ou comprovante em PDF, JPG, PNG ou WebP. Cada arquivo pode ter até 5 MB, e cada lançamento, até 20 anexos. O envio vale na hora e não depende de <strong>Salvar</strong>. Só abre o arquivo quem pode ver o lançamento.</p>
 <h2 id="edicao">Alterar ou cancelar</h2>

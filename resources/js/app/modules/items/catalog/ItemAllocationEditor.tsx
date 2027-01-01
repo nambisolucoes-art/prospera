@@ -48,20 +48,6 @@ export default function ItemAllocationEditor({
     onSave({ center_id: center, percent: value });
   }
 
-  if (creatingCenter && onReferenceCreated) {
-    return (
-      <ItemFinancialReferenceDialog
-        kind="center"
-        onClose={() => setCreatingCenter(false)}
-        onSave={(reference) => {
-          onReferenceCreated(reference);
-          setCenter(String(reference.id));
-          setCreatingCenter(false);
-        }}
-      />
-    );
-  }
-
   return <Modal open bootstrap manageFocus title={initial ? 'Editar rateio' : 'Adicionar centro de custos'}
     onClose={onClose} footer={(close) => <>
       <Button tone="white" onClick={() => void close()}>Cancelar</Button>
@@ -88,5 +74,10 @@ export default function ItemAllocationEditor({
       <Field label="Percentual (%)" required inputMode="decimal" value={percent}
         error={errors.percent} onChange={(event) => setPercent(event.target.value)} />
     </form>
+    {creatingCenter && onReferenceCreated && <ItemFinancialReferenceDialog kind="center" onClose={() => setCreatingCenter(false)} onSave={(reference) => {
+      onReferenceCreated(reference);
+      setCenter(String(reference.id));
+      setCreatingCenter(false);
+    }} />}
   </Modal>;
 }
