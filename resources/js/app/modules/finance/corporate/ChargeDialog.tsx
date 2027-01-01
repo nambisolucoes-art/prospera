@@ -45,7 +45,6 @@ export default function ChargeDialog({ row, accounts, today, abilities, writable
   const current = purchase && [...purchase.charges, ...purchase.credits].find(({ id }) => id === row.id);
   const status = chargeLabel(current?.status ?? row.status, row.credit);
   return <Modal open bootstrap manageFocus size="large" title={row.credit ? 'Crédito no cartão' : 'Compra no cartão'} onClose={onClose} footer={<>
-    <Button tone="white" onClick={onClose}>Fechar</Button>
     {row.bill_id && <Button tone="white" onClick={() => onBill(row.bill_id!)}>Ver fatura {row.bill}</Button>}
     {writable && row.credit && row.open && abilities.refund_credit && <Button tone="primary" onClick={() => setMode('refund')}>Receber reembolso</Button>}
     {writable && row.refund_operation_id && abilities.reverse && <Button tone="danger" onClick={() => setMode('reverse-refund')}>Estornar reembolso</Button>}

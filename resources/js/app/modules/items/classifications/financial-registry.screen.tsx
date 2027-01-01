@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Button from '@/components/Button/Button';
+import RowToggle from '@/components/RowToggle/RowToggle';
 import CardBox from '@/components/CardBox/CardBox';
 import Label from '@/components/Label/Label';
 import MainTableSearch from '@/components/MainTable/MainTableSearch';
@@ -16,7 +17,6 @@ import ItemRegistryEditor, { type RegistryEdit, type RegistryEntry } from '@/app
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
 import '@/components/MainTable/MainTable.css';
-import '@/styles/footable-icons.css';
 import '@/app/modules/organization/Organization.css';
 import './FinancialRegistryTree.css';
 
@@ -66,13 +66,6 @@ function FinancialClassificationIcons({ nature, result_classification: classific
       <i className={resultIcons[classification]} aria-hidden="true" />
     </span>}
   </span>;
-}
-
-function Expand({ expanded, name, toggle }: { expanded: boolean; name: string; toggle: () => void }) {
-  return <button type="button" className="organization-table__toggle financial-tree__toggle"
-    aria-expanded={expanded} aria-label={(expanded ? 'Recolher ' : 'Expandir ') + name} onClick={toggle}>
-    <span aria-hidden="true" />
-  </button>;
 }
 
 function groupSearchResults(page: BranchPage): SearchBranches {
@@ -159,7 +152,7 @@ function BranchRows({ depth, entries, filtered, ...branch }: BranchProps & {
           onDoubleClick={(event) => editRowOnDoubleClick(event, '.financial-tree__row')}>
           {!canExpand
             ? <span className="financial-tree__spacer" aria-hidden="true" />
-            : <Expand name={entry.name} expanded={open} toggle={() => toggle(entry.id)} />}
+            : <RowToggle label={entry.name} expanded={open} onToggle={() => toggle(entry.id)} />}
           <div className="organization-tree__entry">
             <strong>{entry.code} {entry.name}</strong>
             <span className="financial-tree__column">

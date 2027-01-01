@@ -45,7 +45,7 @@ export default function PurchaseOpeningDialog({ cards, card: initial, today, onC
         <DateField label="Fecha em" layout="stacked" required value={row.closing_on} error={errors[`rows.${index}.closing_on`]} onChange={(closing_on) => change(row.key, { closing_on })} />
         <DateField label="Vence em" layout="stacked" required value={row.due_on} error={errors[`rows.${index}.due_on`]} onChange={(due_on) => change(row.key, { due_on })} />
         <MoneyField label="Valor da parcela" layout="stacked" required value={row.amount} error={errors[`rows.${index}.amount`]} onValueChange={(amount) => change(row.key, { amount })} />
-      </div>{rows.length > 1 && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Remover" aria-label={`Remover parcela ${index + 1}`}
+      </div>{rows.length > 1 && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Remover" aria-label={`Remover parcela ${index + 1}`}
         onClick={() => setRows(rows.filter(({ key }) => key !== row.key))} />}</section>)}
       {rows.length < 100 && <CompactButton icon="fa-plus" onClick={() => setRows([...rows, blank()])}>Adicionar parcela</CompactButton>}
       <dl className="entry-summary" aria-live="polite"><div><dt>Total</dt><dd>{formatCents(rows.reduce((sum, { amount }) => sum + toCents(amount), 0))}</dd></div></dl>

@@ -91,7 +91,7 @@ export type InstallmentDetails = {
   status: Status; has_history: boolean; overdue: boolean; refundable: string;
   changes: {
     id: number; kind: 'reschedule' | 'correction' | 'undo'; from: string; to: string; balance: string; reason: string; user: string; at: string;
-    undone: boolean; undoable: boolean;
+    undone: boolean;
   }[];
 };
 export type SettlementDetails = {

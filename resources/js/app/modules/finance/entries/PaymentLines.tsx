@@ -123,13 +123,15 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
 const nothing: RefundSource = { card_sales: [], corporate_purchases: [] };
 
 // Formas de uma baixa ou devolução, em tabela. Cada uma é preenchida em janela, já com o que falta.
-export default function PaymentLines({ payments, amounts, due, on, dateLabel, forecast = '', source = nothing, methods, outgoing, prefix, label, name, errors, onChange }: {
+export default function PaymentLines({ payments, amounts, due, on, dateLabel, forecast = '', source = nothing, methods, outgoing, prefix, label, name, error, errors, onChange }: {
   payments: PaymentState[]; amounts: number[]; due: number; on: string;
   // Com o rótulo, cada linha tem a própria data.
   dateLabel?: string;
   forecast?: string; source?: RefundSource; methods: PaymentMethod[]; outgoing: boolean; prefix: string; label: string;
   // Como uma linha é chamada: recebimento, pagamento ou forma.
   name: string;
+  // Erro da tabela inteira, como a soma que não fecha.
+  error?: string;
   errors: ApiErrors; onChange: (payments: PaymentState[]) => void;
 }) {
   const { options } = useEntryScope();
@@ -164,7 +166,8 @@ export default function PaymentLines({ payments, amounts, due, on, dateLabel, fo
   }
 
   return <>
-    <EditableTable label={label} rows={payments} rowKey={({ key }) => key} rowName={(_, index) => `${name} ${index + 1}`} empty={`Nenhum ${name === 'forma' ? 'valor' : name} adicionado.`}
+    <EditableTable label={label} required error={error} rowInvalid={(index) => failure(index) !== undefined}
+      rows={payments} rowKey={({ key }) => key} rowName={(_, index) => `${name} ${index + 1}`} empty={`Nenhum ${name === 'forma' ? 'valor' : name} adicionado.`}
       addLabel={`Adicionar ${name}`} editLabel="Editar" onEdit={(payment, index) => setEditing({ payment, cents: amounts[index], adding: false })}
       onAdd={() => setEditing({
         payment: { ...newPayment(payments.length ? '' : forecast, account), effective_on: dateLabel && dateOf(payments[payments.length - 1]) }, cents: Math.max(0, due - paid), adding: true,

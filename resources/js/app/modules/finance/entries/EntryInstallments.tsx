@@ -56,8 +56,8 @@ function GenerateDialog({ due, next, net, rest, several, replaceable, method, on
   </RowDialog>;
 }
 
-function InstallmentDialog({ initial, position, saved, readOnly, locked, issued, suggest, errors, onSave, onClose }: {
-  initial: InstallmentState; position: number; saved?: InstallmentDetails; readOnly: boolean; locked: boolean; issued: string;
+function InstallmentDialog({ initial, position, readOnly, locked, settled, issued, suggest, errors, onSave, onClose }: {
+  initial: InstallmentState; position: number; readOnly: boolean; locked: boolean; settled: boolean; issued: string;
   // Próxima parcela em branco, depois de guardar a atual.
   suggest: (after: InstallmentState) => InstallmentState;
   errors: ApiErrors; onSave: (row: InstallmentState) => void; onClose: () => void;
@@ -71,7 +71,7 @@ function InstallmentDialog({ initial, position, saved, readOnly, locked, issued,
 
   function save(again: boolean) {
     const next: ApiErrors = {
-      ...(!draft.due_on ? { due_on: 'Informe o vencimento.' } : !saved && issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
+      ...(!draft.due_on ? { due_on: 'Informe o vencimento.' } : issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
       ...(toCents(draft.amount) > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
     };
     setIssues(next);
@@ -83,8 +83,8 @@ function InstallmentDialog({ initial, position, saved, readOnly, locked, issued,
 
   return <RowDialog title={adding ? 'Adicionar parcela' : 'Editar parcela'} again={adding} disabled={readOnly} onSave={save} onClose={onClose}>
     <div key={draft.key} className="form-grid">
-      <div data-span="6"><DateField label="Vencimento" layout="stacked" required value={draft.due_on} disabled={locked || saved !== undefined} min={issued || undefined}
-        onChange={(due_on) => change({ due_on })} error={failed.due_on} info={saved ? 'Use Mudar vencimento, na tabela.' : undefined} /></div>
+      <div data-span="6"><DateField label="Vencimento" layout="stacked" required value={draft.due_on} disabled={readOnly || settled} min={issued || undefined}
+        onChange={(due_on) => change({ due_on })} error={failed.due_on} /></div>
       <div data-span="6"><MoneyField label="Valor" layout="stacked" required value={draft.amount} disabled={locked} onValueChange={(amount) => change({ amount })} error={failed.amount} /></div>
       <div data-span="6"><Field label="Descrição" layout="stacked" maxLength={255} value={draft.description} readOnly={readOnly}
         onChange={(event) => change({ description: event.target.value })} error={failed.description} /></div>
@@ -97,12 +97,10 @@ function InstallmentDialog({ initial, position, saved, readOnly, locked, issued,
 }
 
 // Parcelas do lançamento. A soma precisa fechar com os itens, e a diferença fica sempre à vista no rodapé.
-export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, onReschedule, onChange }: {
+export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, onChange }: {
   installments: InstallmentState[]; net: number; issued: string;
   // Maior número já usado, quando a numeração está congelada.
   lastSequence?: number; details: InstallmentDetails[]; focus?: number; errors: ApiErrors;
-  // Abre o reparcelamento de uma parcela salva e com saldo.
-  onReschedule?: (installment: InstallmentDetails) => void;
   canceled: boolean; onChange: (installments: InstallmentState[]) => void;
 }) {
   const { options } = useEntryScope();
@@ -128,7 +126,8 @@ export default function EntryInstallments({ installments, net, issued, details, 
   }
 
   return <>
-    <EditableTable label="Parcelas" rows={installments} rowKey={({ key }) => key} rowName={(row, index) => `parcela ${number(row, index)}`} readOnly={canceled}
+    <EditableTable label="Parcelas" required={!canceled} error={errors.installments} rowInvalid={(index) => failure(index) !== undefined}
+      rows={installments} rowKey={({ key }) => key} rowName={(row, index) => `parcela ${number(row, index)}`} readOnly={canceled}
       empty="Nenhuma parcela adicionada." addLabel="Adicionar parcela" editLabel="Editar"
       actions={(replaceable || rest > 0) && <Button tone="primary" iconOnly leftIconClass="fa fa-bolt" title="Gerar parcelas" aria-label="Gerar parcelas" aria-haspopup="dialog"
         onClick={() => setGenerating(true)} />}
@@ -136,11 +135,6 @@ export default function EntryInstallments({ installments, net, issued, details, 
       onRemove={(keys) => onChange(installments.filter(({ key }) => !keys.includes(key)))}
       removable={(row) => !detail(row)?.has_history && !detail(row)?.changes.length}
       highlighted={(row) => installments.length > 1 && focus !== undefined && focus === row.id}
-      rowActions={onReschedule && ((row, index) => {
-        const current = detail(row);
-        return current && (current.status === 'open' || current.status === 'partial') && <Button tone="warning" iconOnly leftIconClass="fa fa-calendar" title="Mudar vencimento"
-          aria-label={`Mudar vencimento da parcela ${number(row, index)}`} aria-haspopup="dialog" onClick={() => onReschedule(current)} />;
-      })}
       totals={[
         ...(installments.length && rest !== 0 ? [{ label: rest > 0 ? 'Faltam' : 'Excedem', value: formatCents(Math.abs(rest)), tone: 'danger' as const }] : []),
         { label: 'Total', value: formatCents(net - rest) },
@@ -162,8 +156,7 @@ export default function EntryInstallments({ installments, net, issued, details, 
         { label: 'Valor', className: 'form-table__amount', render: (row) => <>{formatMoney(row.amount)}
           {detail(row)?.status === 'partial' && <small className="entry-marks">Saldo {formatMoney(detail(row)?.balance ?? '0')}</small>}</> },
       ]} />
-    {errors.installments && <p role="alert" className="formField__error">{errors.installments}</p>}
-    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} saved={saved} readOnly={canceled}
+    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} readOnly={canceled} settled={saved?.status === 'settled'}
       locked={canceled || (saved !== undefined && saved.settled !== '0.00')} issued={issued} errors={errors} onSave={save} onClose={() => setEditing(undefined)}
       suggest={(after) => emptyInstallment(nextDue(after.due_on > latest ? after.due_on : latest), fromCents(Math.max(0, rest - toCents(after.amount))))} />}
     {generating && <GenerateDialog due={installments[0]?.due_on ?? ''} next={nextDue(latest)} net={net} rest={rest} several={installments.length > 0} replaceable={replaceable}

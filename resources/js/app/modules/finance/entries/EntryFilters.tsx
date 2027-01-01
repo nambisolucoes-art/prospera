@@ -46,7 +46,7 @@ export default function EntryFilters({ page, list: { query, setQuery, submit, ap
     ]} />
     <SelectControl id="entries-date" label="Data de" value={filters.date_type} onChange={changeDate} options={[
       { value: 'due', label: 'Por vencimento' }, { value: 'issued', label: 'Por emissão' }, { value: 'settled', label: `Por ${text.settlement}` },
-      { value: 'rescheduled', label: 'Por reparcelamento' }, { value: 'canceled', label: 'Por cancelamento' },
+      { value: 'rescheduled', label: 'Por renegociação' }, { value: 'canceled', label: 'Por cancelamento' },
     ]} />
     <PeriodFilter id="entries" from={filters.from} to={filters.to} onChange={apply} />
     {page.card_bills && <div className="entry-filters__bills"><ChoiceControl type="checkbox" tone="primary" single={false} id="entries-bills" label="Incluir faturas de cartão"
@@ -107,7 +107,7 @@ export function EntryMoreFilters({ page, list: { apply } }: Props) {
       </Group>
       <Group title="Lançamento">
         <ChecklistFilter label="Ocorrência" placeholder="Ocorrência" value={filters.mark} onChange={(mark) => apply({ mark })} options={[
-          { value: 'rescheduled', label: 'Reparceladas' }, { value: 'refunded', label: 'Com devolução' }, { value: 'reversed', label: 'Com baixa estornada' },
+          { value: 'rescheduled', label: 'Renegociadas' }, { value: 'refunded', label: 'Com devolução' }, { value: 'reversed', label: 'Com baixa estornada' },
         ]} />
         <Committed onCommit={() => commit({ description: description.trim() })}><TextInput id="entries-description" aria-label="Descrição do lançamento, da parcela ou do item" placeholder="Descrição"
           maxLength={120} value={description} onChange={(event) => setDescription(event.target.value)} /></Committed>

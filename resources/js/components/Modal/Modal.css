@@ -56,6 +56,8 @@ body.custombox-open-contentscale { background-color: #ddd; }
 :where(.modalLayer__body) p { margin: 0 0 10px; }
 .modalLayer__body hr { margin: 20px 0; border: 0; border-top: 1px solid var(--bold-color-border); }
 .modalLayer__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 25px 25px; }
+/* Janela só de consulta: sem ação disponível, não há rodapé. */
+.modalLayer__footer:empty { display: none; }
 .modalLayer--custombox .modalLayer__backdrop { background: #36404a; animation: modalCustomboxOverlayIn .2s linear both; }
 .modalLayer--custombox .modalLayer__dialog { animation-duration: .5s; animation-delay: .2s; animation-timing-function: ease; animation-fill-mode: both; }
 .modalLayer--custombox .modalLayer__content { position: relative; max-height: none; overflow: visible; border: 0; border-radius: var(--bold-radius); background: #fff; color: #797979; font: 400 14px/20px var(--bold-font-body); text-align: center; }

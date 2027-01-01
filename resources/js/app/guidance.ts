@@ -101,7 +101,7 @@ export function tourFor(
       at('entry-export', 'Exportar', 'O botão de PDF abre o menu com Retrato, Paisagem e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela.'),
       at('entry-data', 'Dados gerais', 'A descrição é o nome do título na listagem. Em branco, vale o nome do item. Clique na contraparte para abrir a lista e busque por nome, CPF ou CNPJ. A competência acompanha a emissão até você escolher outra.'),
       at('entry-items', 'Itens', 'Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui.'),
-      at('entry-installments', 'Parcelas', 'Use + para adicionar uma parcela ou o raio para gerar várias com simulação. Depois de salva, use Mudar vencimento.'),
+      at('entry-installments', 'Parcelas', 'Use + para adicionar uma parcela ou o raio para gerar várias com simulação. O lápis edita a parcela, inclusive o vencimento.'),
       at('entry-settle', receiving ? 'Recebimento' : 'Pagamento', 'Marque para dar baixa junto com o cadastro, no todo ou em parte. Cada forma tem a própria data.'),
       at('entry-history', 'Baixas registradas', 'Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico.'),
       at('entry-attachments', 'Anexos', 'Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha.'),

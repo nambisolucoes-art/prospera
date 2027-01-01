@@ -83,7 +83,7 @@ function Accounts({ accounts, options, totals, groups, filters, today, abilities
                 title={account.active ? 'Inativar' : 'Ativar'} aria-label={`${account.active ? 'Inativar' : 'Ativar'} ${account.name}`}
                 onClick={() => setConfirmation({ account, action: account.active ? 'deactivate' : 'activate' })} />}
               {abilities.delete && !account.default && !account.moved && <Button tone="danger" iconOnly aria-haspopup="dialog"
-                leftIconClass="fa fa-trash" title="Excluir" aria-label={`Excluir ${account.name}`}
+                leftIconClass="fa fa-eraser" title="Excluir" aria-label={`Excluir ${account.name}`}
                 onClick={() => setConfirmation({ account, action: 'delete' })} />}
             </span>}
           </>} />)}

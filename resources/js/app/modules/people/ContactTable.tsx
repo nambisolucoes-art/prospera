@@ -102,8 +102,7 @@ export default function ContactTable({
     close();
   }
 
-  return <div className="contact-table" data-tour="contact-table"
-    data-invalid={Boolean(error) || undefined} data-read-only={readOnly || undefined}>
+  return <div className="contact-table" data-tour="contact-table" data-read-only={readOnly || undefined}>
     {!readOnly && rows.length === 0 && <input type="hidden" name={name} value="" />}
     {!readOnly && rows.map((row, index) => <span key={row.id} hidden>
       <input type="hidden" name={`${name}[${index}][type]`} value={row.type} />
@@ -112,7 +111,7 @@ export default function ContactTable({
       <input type="hidden" name={`${name}[${index}][active]`} value={row.active ? '1' : '0'} />
     </span>)}
 
-    <FormTable tableRef={table} label={required ? 'Contatos, obrigatório' : 'Contatos'} columnCount={columnCount} striped
+    <FormTable tableRef={table} invalid={Boolean(error)} label={required ? 'Contatos, obrigatório' : 'Contatos'} columnCount={columnCount} striped
       title={<>{required && <span className="formField__required" aria-hidden="true">*</span>}Contatos</>}
       actions={!readOnly && <>
         <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title="Adicionar contato"

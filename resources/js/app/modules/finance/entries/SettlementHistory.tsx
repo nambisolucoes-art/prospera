@@ -4,6 +4,8 @@ import Button from '@/components/Button/Button';
 import CompactButton from '@/components/CompactButton/CompactButton';
 import FactList from '@/components/FactList/FactList';
 import FormTable from '@/components/FormTable/FormTable';
+import MainTableBranch from '@/components/MainTable/MainTableBranch';
+import RowToggle from '@/components/RowToggle/RowToggle';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import { useApiPage } from '@/hooks/useApiPage';
 import { useContextUrl } from '@/hooks/useContextUrl';
@@ -64,15 +66,14 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
         // A taxa e o desconto feitos pela operadora pertencem ao depósito.
         const deposit = row.kind === 'card_clearing';
         return <Fragment key={row.id}>
-          <tr className={active ? undefined : 'entry-row--reversed'}>
-            <td>{formatDate(row.effective_on)}{narrow && refund && <small className="entry-marks">Devolução</small>}</td>
+          <tr className={`${active ? '' : 'entry-row--reversed'} ${open ? 'entry-row--open' : ''}`.trim() || undefined}>
+            <td><div className="row-toggle__cell"><RowToggle expanded={open} label={`detalhes da operação ${row.number}`} onToggle={() => toggle(row.id)} />
+              <div>{formatDate(row.effective_on)}{narrow && refund && <small className="entry-marks">Devolução</small>}</div></div></td>
             <td className="entry-cell--wide">{row.refund_entry ? '' : row.installments.map(({ sequence }) => sequence).join(', ')}</td>
             <td className="entry-cell--end">{inverse ? '- ' : ''}{formatCents(total)}</td>
             <td className="entry-cell--wide">{active ? <TableLabel tone={refund ? 'info' : 'success'}>
               {refund ? 'Devolução' : 'Registrado'}</TableLabel> : <TableLabel tone="danger">Estornado</TableLabel>}</td>
             <td className="entry-cell--actions"><div className="business-list__actions">
-              <Button tone="primary" iconOnly rowEdit leftIconClass={open ? 'fa fa-chevron-up' : 'fa fa-chevron-down'} aria-expanded={open}
-                title={open ? 'Ocultar detalhes' : 'Ver detalhes'} aria-label={`Detalhes da operação ${row.number}`} onClick={() => toggle(row.id)} />
               {canReverse && active && row.purpose === 'settlement' && !deposit && abilities.settle && <Button tone="primary" iconOnly
                 leftIconClass="fa fa-pencil" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Corrigir'} aria-haspopup="dialog" aria-label={`Corrigir operação ${row.number}`}
                 onClick={() => setDialog({ mode: 'correct', row })} />}
@@ -80,32 +81,38 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
                 aria-haspopup="dialog" aria-label={`Estornar operação ${row.number}`} onClick={() => { setEntered(''); setDialog({ mode: 'reverse', row }); }} />}
             </div></td>
           </tr>
-          {open && <tr className="entry-row--details"><td colSpan={narrow ? 3 : 5}><div className="entry-details">
-            <FactList facts={[
+          <MainTableBranch columnCount={narrow ? 3 : 5} rowKey={() => row.id} renderCells={() => null} branch={open ? { rows: [], footer: <div className="entry-details">
+            <FactList blocks facts={[
               ['Devolução', refund && `${refundOutcomes[direction][row.refund_scope ?? 'owed']}${row.refund_entry ? `, lançamento ${row.refund_entry}` : ''}`],
               ['Operação', `${row.number}${row.replaces ? `, substitui a ${row.replaces}` : ''}${row.replaced_by ? `, substituída pela ${row.replaced_by}` : ''}`],
               ['Registrado por', `${row.user}, ${formatTimestamp(row.registered_at)}`],
               [refund ? 'Motivo' : 'Observações', row.notes],
-              ['Estorno', row.reversal && `${row.reversal.by}, ${formatTimestamp(row.reversal.at)}, operação ${row.reversal.number}. Motivo: ${row.reversal.reason}`],
+              ['Estornado por', row.reversal && `${row.reversal.by}, ${formatTimestamp(row.reversal.at)}, operação ${row.reversal.number}`],
+              ['Motivo do estorno', row.reversal?.reason],
             ]} />
-            <ul className="list-unstyled">
-              {!row.refund_entry && row.installments.map((part) => <li key={part.installment_id}>Parcela {part.sequence}: principal {formatMoney(part.principal)}
-                {toCents(part.discount) > 0 && `, desconto ${formatMoney(part.discount)}`}
-                {toCents(part.interest) > 0 && `, juros ${formatMoney(part.interest)}`}
-                {toCents(part.fine) > 0 && `, multa ${formatMoney(part.fine)}`}</li>)}
-              {row.payments.map((payment) => <li key={payment.id}><strong>{payment.method}</strong>{payment.card ? `${payment.card.installments > 1 ? `, parcelado em ${payment.card.installments}x` : payment.card.modality === 'credit' ? ', à vista' : /débito/i.test(payment.method) ? '' : ', débito'}, maquineta ${payment.card.terminal}`
-                : payment.purchase ? `, ${payment.purchase.card}, em ${payment.purchase.installments}x` : payment.account && ` em ${payment.account}`}:
-                {' '}{formatMoney(payment.amount)}{payment.reference && `, ${payment.card || payment.purchase ? 'recibo' : 'referência'} ${payment.reference}`}</li>)}
-              {toCents(row.withheld) > 0 && <li><strong>A descontar pela operadora</strong>: {formatMoney(row.withheld)}</li>}
-              {row.movements.map((movement) => <li key={movement.id}>Movimento em {canStatement ? <Link
-                href={resolve(`@/financeiro/extrato?account=${movement.financial_account_id}&from=${row.effective_on}&to=${row.effective_on}`)}>
-                {movement.account}</Link> : movement.account}: <span className="text-nowrap">{formatMoney(movement.amount)}</span></li>)}
-            </ul>
+            <div className="entry-details__tables">
+              {!row.refund_entry && row.installments.length > 0 && <InstallmentParts parts={row.installments} />}
+              <FormTable label="Formas" title="Formas" columnCount={3} header={<>
+                <th scope="col">Forma</th><th scope="col">Caixa, banco ou cartão</th><th scope="col" className="entry-cell--end">Valor</th></>}>
+                {row.payments.map((payment) => <tr key={payment.id}>
+                  <td>{payment.method}{payment.reference && <small className="entry-marks">{payment.card || payment.purchase ? 'Recibo' : 'Referência'} {payment.reference}</small>}</td>
+                  <td>{payment.card ? `${payment.card.terminal}, ${payment.card.installments > 1 ? `${payment.card.installments}x` : payment.card.modality === 'credit' ? 'à vista' : 'débito'}`
+                    : payment.purchase ? `${payment.purchase.card}, ${payment.purchase.installments}x` : payment.account}</td>
+                  <td className="entry-cell--end">{formatMoney(payment.amount)}</td></tr>)}
+                {toCents(row.withheld) > 0 && <tr><td>A descontar pela operadora</td><td /><td className="entry-cell--end">{formatMoney(row.withheld)}</td></tr>}
+              </FormTable>
+              {row.movements.length > 0 && <FormTable label="Movimentos" title="Movimentos" columnCount={2} header={<>
+                <th scope="col">Conta financeira</th><th scope="col" className="entry-cell--end">Valor</th></>}>
+                {row.movements.map((movement) => <tr key={movement.id}><td>{canStatement ? <Link
+                  href={resolve(`@/financeiro/extrato?account=${movement.financial_account_id}&from=${row.effective_on}&to=${row.effective_on}`)} title="Ver no extrato">{movement.account}</Link> : movement.account}</td>
+                  <td className="entry-cell--end">{formatMoney(movement.amount)}</td></tr>)}
+              </FormTable>}
+            </div>
             {deposit && auth.permissions.includes('account.card-receivables.view') && <div className="entry-links"><CompactButton icon="fa-info" aria-haspopup="dialog" disabled={touched} title={touched ? 'Salve as alterações antes.' : undefined}
               onClick={() => setDepositOpened(row.operation_id)}>Ver depósito da operadora</CompactButton></div>}
             {row.payments.map(({ id, card }) => card && <CardReceivables key={id} sale={card} writable={writable && active && !touched} onSaved={onSaved} />)}
             {row.payments.map(({ id, purchase }) => purchase && <PurchaseCharges key={id} purchase={purchase} writable={writable && active && !touched} onSaved={onSaved} />)}
-          </div></td></tr>}
+          </div> } : undefined} />
         </Fragment>;
       })}
     </FormTable>
@@ -138,4 +145,15 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
           { value: 'yes', label: direction === 'receivable' ? 'Entrou e foi devolvido' : 'Saiu e foi devolvido' }]} />}
     </ReverseDialog>}
   </>;
+}
+
+// Quanto a baixa quitou de cada parcela. Encargos só viram coluna quando existem.
+function InstallmentParts({ parts }: { parts: SettlementDetails['installments'] }) {
+  const charges = ([['discount', 'Desconto'], ['interest', 'Juros'], ['fine', 'Multa']] as const).filter(([key]) => parts.some((part) => toCents(part[key]) > 0));
+  return <FormTable label="Parcelas da operação" title="Parcelas" columnCount={2 + charges.length} header={<>
+    <th scope="col">Parcela</th><th scope="col" className="entry-cell--end">Principal</th>
+    {charges.map(([key, label]) => <th key={key} scope="col" className="entry-cell--end">{label}</th>)}</>}>
+    {parts.map((part) => <tr key={part.installment_id}><td>{part.sequence}</td><td className="entry-cell--end">{formatMoney(part.principal)}</td>
+      {charges.map(([key]) => <td key={key} className="entry-cell--end">{formatMoney(part[key])}</td>)}</tr>)}
+  </FormTable>;
 }

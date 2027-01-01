@@ -52,7 +52,6 @@ export default function BillDialog({ id, paying = false, accounts, today, onClos
   const active = bill?.payments.filter(({ reversal }) => !reversal) ?? [];
   const difference = bill?.printed_total ? toCents(bill.printed_total) - toCents(bill.total) : 0;
   return <Modal open bootstrap manageFocus size="large" title={bill ? `Fatura ${bill.reference}, ${bill.card}` : 'Fatura'} onClose={onClose} footer={<>
-    <Button tone="white" onClick={onClose}>Fechar</Button>
     {bill && !bill.reopened && can('reopen') && <Button tone="danger" disabled={active.length > 0} title={active.length ? 'Estorne os pagamentos antes.' : undefined}
       onClick={() => setMode({ kind: 'reopen' })}>Desfazer fechamento</Button>}
     {bill && !bill.reopened && toCents(bill.open) > 0 && can('pay') && <Button tone="primary" onClick={() => setMode({ kind: 'pay' })}>Pagar</Button>}

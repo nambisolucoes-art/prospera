@@ -69,13 +69,6 @@
   font-weight: 700;
 }
 
-.financial-tree__toggle {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
 .financial-tree__spacer {
   flex: 0 0 24px;
 }

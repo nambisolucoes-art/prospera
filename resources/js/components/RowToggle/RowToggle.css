@@ -1,0 +1,38 @@
+@import '../../styles/footable-icons.css';
+
+.row-toggle {
+  display: grid;
+  flex: 0 0 24px;
+  min-height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bold-color-legacy-text);
+  text-decoration: none;
+}
+
+.boldTable a.row-toggle:is(:hover, :focus, :active) {
+  text-decoration: none;
+}
+
+.row-toggle:focus-visible {
+  outline: 2px solid var(--bold-color-primary);
+  outline-offset: -2px;
+}
+
+/* Glifos da variante toggle-circle do FooTable (Triggers). */
+.row-toggle > span::before {
+  color: var(--bold-color-legacy-text);
+  font: 14px/1 footable;
+  -webkit-font-smoothing: antialiased;
+  content: '\e004';
+}
+
+.row-toggle[aria-expanded="true"] > span::before {
+  content: '\e005';
+}
+
+/* O conteúdo da célula fica ao lado do botão. */
+.row-toggle__cell { display: flex; align-items: center; gap: 4px; }
+.row-toggle__cell > :last-child { min-width: 0; }

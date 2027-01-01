@@ -31,8 +31,7 @@ export default function MovementOperation({ row, mode: initial = 'view', account
     action={`@/financeiro/movimentacoes/${row.id}/estornar`} onClose={onClose}>
     <p>Use o estorno só para erro de registro. Ele vale na data original, {formatDate(row.date)}, e muda os saldos desde então.</p>
   </ReverseDialog>;
-  return <Modal open bootstrap manageFocus title={`${row.type} ${row.number}`} onClose={onClose} footer={(dismiss) => <>
-    <Button tone="white" onClick={() => void dismiss()}>Fechar</Button>
+  return <Modal open bootstrap manageFocus title={`${row.type} ${row.number}`} onClose={onClose} footer={<>
     {writable && movementReversible(row, abilities) && <Button tone="danger" onClick={() => setMode('reverse')}>Estornar</Button>}
     {writable && movementCorrectable(row, abilities) && <Button tone="primary" onClick={() => setMode('correct')}>Corrigir</Button>}
   </>}>

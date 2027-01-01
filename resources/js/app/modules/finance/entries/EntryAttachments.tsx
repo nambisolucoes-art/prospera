@@ -66,7 +66,7 @@ export default function EntryAttachments({ entry, readOnly }: { entry: EntryDeta
         <td><a href={resolve(`${path}/${row.id}`)} target="_blank" rel="noreferrer">{row.name}</a>
           <small className="entry-marks">{size(row.bytes)}, {row.user}, {formatTimestamp(row.at)}</small></td>
         <td className="entry-cell--remove"><div className="business-list__actions">
-          {!readOnly && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Excluir" aria-haspopup="dialog"
+          {!readOnly && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Excluir" aria-haspopup="dialog"
             aria-label={`Excluir ${row.name}`} onClick={() => { setFailures([]); setRemoving(row); }} />}
         </div></td>
       </tr>)}

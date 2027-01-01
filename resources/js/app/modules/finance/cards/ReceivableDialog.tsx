@@ -38,7 +38,7 @@ export default function ReceivableDialog({ id, abilities, writable, onDeposit, o
   const open = row && toCents(row.open) > 0;
   const [label, tone] = row ? receivableStatuses[row.status] : ['', ''];
   return <Modal open bootstrap manageFocus size="large" title={row ? `Repasse de ${receivableName(row)}` : 'Repasse'} onClose={onClose}
-    footer={<><Button tone="white" onClick={onClose}>Fechar</Button>
+    footer={<>
       {row?.opening_operation_id && row.status !== 'reversed' && writable && abilities.import && <Button tone="danger" onClick={() => setUndoing(true)}>Estornar carga</Button>}
       {open && writable && abilities.clear && <Button tone="success" onClick={onClear}>Compensar</Button>}</>}>
     {failure && <p role="alert" className="formField__error">{failure}</p>}

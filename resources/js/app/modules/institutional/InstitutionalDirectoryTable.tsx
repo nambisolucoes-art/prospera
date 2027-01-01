@@ -73,7 +73,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
           {writable && <td><div className="institutional__row-actions">
             <Button size="xs" tone="primary" className="institutional__edit" rowEdit labelIconClass="fa fa-pencil"
               aria-haspopup="dialog" onClick={() => open(index)}>Editar</Button>
-            <Button size="xs" tone="danger" iconOnly leftIconClass="fa fa-trash" aria-label={`Excluir ${noun} ${row.value}`}
+            <Button size="xs" tone="danger" iconOnly leftIconClass="fa fa-eraser" aria-label={`Excluir ${noun} ${row.value}`}
               onClick={() => open(index, true)} />
           </div></td>}
         </tr>)}

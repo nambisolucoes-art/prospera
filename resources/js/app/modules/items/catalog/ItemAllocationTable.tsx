@@ -58,9 +58,9 @@ export default function ItemAllocationTable({
     setDialog(undefined);
   }
 
-  return <div className="items-allocation" data-tour={name} data-invalid={Boolean(error) || undefined}>
-    <EditableTable label={required ? label + ', obrigatório' : label}
-      title={<>{required && <span className="formField__required" aria-hidden="true">*</span>}Centros de custos</>}
+  return <div className="items-allocation" data-tour={name}>
+    <EditableTable label={label} title="Centros de custos" required={required} error={error}
+      rowInvalid={(index) => Boolean(errors[`${name}.${index}.center_id`] ?? errors[`${name}.${index}.percent`])}
       rows={rates} rowKey={({ center_id }) => center_id} rowName={nameOf} empty="Nenhum centro de custos informado."
       disabled={disabled} readOnly={readOnly} loading={loading} addLabel="Adicionar centro de custos" editLabel="Editar rateio"
       addDisabled={rates.length >= 100 || (!onReferenceCreated && !centers.some(({ id }) => !rates.some(({ center_id }) => center_id === String(id))))}
@@ -78,7 +78,6 @@ export default function ItemAllocationTable({
         ...(points < 10000 ? [{ label: 'Faltam', value: `${percentage.format((10000 - points) / 100)}%`, tone: 'danger' as const }] : []),
         ...(amount === undefined || points !== 10000 ? [] : [{ label: 'Total', value: formatCents(amount) }]),
       ] : []} />
-    {error && <p role="alert" className="formField__error">{error}</p>}
     {dialog && <ItemAllocationEditor initial={initial} onClose={() => setDialog(undefined)} onSave={save}
       otherPoints={points - Math.round(Number(initial?.percent ?? 0) * 100)} onReferenceCreated={onReferenceCreated}
       centers={centers.filter(({ id }) => String(id) === initial?.center_id

@@ -11,7 +11,7 @@ export type EditableColumn<Row> = { label: string; className?: string; render: (
 // Linhas de uma ficha editadas em janela: adicionar, editar, selecionar, excluir e paginar. Totais no rodapé.
 export default function EditableTable<Row>({
   label, title, rows, rowKey, rowName, columns: allColumns, empty, actions, addLabel, adding, addDisabled, editLabel = 'Editar', editIcon = 'fa-pencil',
-  onAdd, onEdit, onRemove, removable = () => true, rowActions, highlighted, totals = [], disabled = false, readOnly = false, loading, tableRef,
+  onAdd, onEdit, onRemove, removable = () => true, rowActions, highlighted, totals = [], disabled = false, readOnly = false, loading, tableRef, required = false, error, rowInvalid,
 }: {
   label: string; title?: ReactNode; rows: Row[]; rowKey: (row: Row) => string;
   // Como a linha é chamada nos botões, para quem usa leitor de tela.
@@ -27,6 +27,11 @@ export default function EditableTable<Row>({
   highlighted?: (row: Row) => boolean;
   totals?: { label: string; value: string; tone?: 'danger' }[];
   disabled?: boolean; readOnly?: boolean; loading?: boolean; tableRef?: Ref<HTMLTableElement>;
+  required?: boolean;
+  // Contorna a tabela em vermelho e aparece logo abaixo dela.
+  error?: string;
+  // Linha com erro. A mensagem fica na célula de quem usa.
+  rowInvalid?: (index: number) => boolean;
 }) {
   const id = useId();
   const narrow = useMediaQuery('(max-width: 767px)');
@@ -53,11 +58,13 @@ export default function EditableTable<Row>({
   }
 
   return <>
-    <FormTable tableRef={tableRef} label={label} title={title ?? label} striped={!disabled} columnCount={columnCount} actions={!readOnly && <>
+    <FormTable tableRef={tableRef} label={required ? `${label}, obrigatório` : label}
+      title={<>{required && <span className="formField__required" aria-hidden="true">*</span>}{title ?? label}</>}
+      invalid={Boolean(error) || rows.some((_, index) => rowInvalid?.(index))} striped={!disabled} columnCount={columnCount} actions={!readOnly && <>
       {onAdd && <Button tone="primary" iconOnly leftIconClass="fa fa-plus" title={addLabel} aria-label={addLabel} aria-haspopup="dialog"
         loading={loading} disabled={disabled || addDisabled || adding} onClick={onAdd} />}
       {actions}
-      {onRemove && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Excluir selecionados" aria-haspopup="dialog"
+      {onRemove && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Excluir selecionados" aria-haspopup="dialog"
         aria-label={`Excluir selecionados de ${label}`} disabled={disabled || !selected.length} onClick={() => setConfirming(true)} />}
     </>} header={<>
       {selectable && <th scope="col" className="form-table__selection"><ChoiceControl type="checkbox" tone="primary" id={id} single checked={all}
@@ -79,20 +86,21 @@ export default function EditableTable<Row>({
         const index = offset + position;
         const key = rowKey(row);
         const name = rowName(row, index);
-        return <tr key={key} data-highlight={highlighted?.(row) || undefined}>
+        return <tr key={key} data-highlight={highlighted?.(row) || undefined} data-invalid={rowInvalid?.(index) || undefined}>
           {selectable && <td className="form-table__selection"><ChoiceControl type="checkbox" tone="primary" id={`${id}-${key}`} single
             aria-label={`Selecionar ${name}`} disabled={disabled || !removable(row)} checked={selected.includes(key)}
             onChange={(checked) => setMarked(checked ? [...marked, key] : marked.filter((value) => value !== key))} /></td>}
           {columns.map((column) => <td key={column.label} className={column.className}>{column.render(row, index)}</td>)}
           {acting && <td className="form-table__edit"><div className="business-list__actions">
             {rowActions?.(row, index)}
-            {onEdit && <Button tone={editIcon === 'fa-pencil' ? 'primary' : 'info'} iconOnly rowEdit leftIconClass={`fa ${editIcon}`} title={editLabel}
+            {onEdit && <Button tone="primary" iconOnly rowEdit leftIconClass={`fa ${editIcon}`} title={editLabel}
               aria-label={`${editLabel} ${name}`} aria-haspopup="dialog" disabled={disabled} onClick={() => onEdit(row, index)} />}
           </div></td>}
         </tr>;
       })}
       {!rows.length && <tr><td colSpan={columnCount}>{empty}</td></tr>}
     </FormTable>
+    {error && <p role="alert" className="formField__error form-table__error">{error}</p>}
     {confirming && <Modal open bootstrap manageFocus size="small" title="Excluir selecionados" onClose={() => setConfirming(false)} footer={(close) => <>
       <Button tone="white" onClick={() => void close()}>Cancelar</Button>
       <Button tone="danger" onClick={remove}>Excluir</Button>

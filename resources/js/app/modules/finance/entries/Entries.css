@@ -58,13 +58,19 @@
 }
 
 :is(.entry-cell--end, .form-table .entry-cell--end) { text-align: end; white-space: nowrap; }
-.form-table .entry-cell--actions { width: 116px; }
+.form-table .entry-cell--actions { width: 84px; }
 .entry-row--reversed > td:nth-child(3) { text-decoration: line-through; }
 .entry-details { font-size: 12px; }
-.entry-details > ul { margin: 8px 0 0; }
-.entry-details > ul > li { padding-block: 2px; overflow-wrap: anywhere; }
+.form-table > tbody > .entry-row--open > td { background: #f4f8fb; }
+.form-table > tbody > .business-list__expanded-footer > td { padding: 0; background: var(--bold-color-surface); }
+div.entry-details > * + * { margin-top: 12px; }
+.entry-details__tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); align-items: start; gap: 12px; }
+/* O link tem a cor do texto e só se destaca ao passar o mouse ou receber o foco. */
+.boldTable .entry-details__tables td a { color: inherit; text-decoration: none; }
+.boldTable .entry-details__tables td a:is(:hover, :focus-visible) { color: var(--bold-color-primary); text-decoration: underline; }
 .entry-links:not(:first-child) { margin-top: 12px; }
 .entry-history { container-type: inline-size; }
+.boldTable.form-table > tbody > tr:has(.row-toggle) > td { vertical-align: middle; }
 .entry-marks:not(.form-table__narrow) { display: block; }
 .entry-marks { color: var(--bold-color-legacy-muted); font-size: 11px; line-height: 1.3; white-space: normal; }
 .entry-changes { margin-bottom: 12px; font-size: 12px; }
@@ -73,13 +79,20 @@
 
 @media (max-width: 560px) {
   .form-table .entry-cell--wide { display: none; }
-  .form-table .entry-cell--actions { width: 122px; }
 }
 
 @container (max-width: 270px) {
   .entry-history .form-table :is(th, td) { padding-inline: 4px; font-size: 12px; }
-  .entry-history .form-table td:first-child:not([colspan]) { white-space: nowrap; }
-  .form-table .entry-cell--actions { width: 80px; }
+  .entry-history > .form-table > tbody > tr > td:first-child:not([colspan]) { white-space: nowrap; }
+  .entry-history .business-list__branch-footer { padding-inline: 4px; }
+  .entry-details .form-table :is(th, td) { padding-inline: 3px; font-size: 11px; }
+  .entry-history .entry-details .form-table .tableLabel { padding-inline: 2px; font-size: 9px; letter-spacing: 0; }
+  .form-table .entry-cell--actions { width: 44px; }
+  .entry-history .row-toggle__cell { gap: 0; }
+  .entry-history > .form-table > thead > tr > th:first-child { width: 94px; }
+  .entry-history .row-toggle { flex-basis: 20px; }
+  .entry-history .form-table th.entry-cell--actions { padding-inline: 2px; font-size: 11px; white-space: nowrap; }
+  .entry-history .entry-marks { font-size: 10px; }
   .entry-cell--actions .business-list__actions { flex-wrap: wrap; }
 }
 
@@ -89,10 +102,10 @@
 
 /* Entre o celular e a tabela completa, a contraparte vai abaixo da descrição. Mais estreito, o vencimento também. */
 .entry-party { display: none; color: var(--bold-color-legacy-muted); font-size: 12px; white-space: normal; }
-@container (min-width: 561px) and (max-width: 800px) {
+@container (min-width: 561px) and (max-width: 1040px) {
   .entry-party { display: block; }
 }
-@container (min-width: 651px) {
+@container (min-width: 741px) {
   .entry-party > span { display: none; }
 }
 
@@ -101,7 +114,20 @@
 .entry-table > * + .collapse-panel { margin-top: 10px; }
 .entry-table .collapse-panel { margin-top: 10px; }
 .entry-payments { margin: 4px 0 14px; }
-.entry-payments > .formField__error { margin-top: 6px; }
 .entry-simulation { overflow-y: auto; max-height: 260px; margin: 6px 0 10px; }
 .form-table .entry-cell--sequence { width: 74px; }
 .fact-list + .form-grid { margin-top: 14px; }
+
+/* O que já aconteceu com a parcela, em ícones. */
+.entry-events { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.entry-event { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; background: none; color: var(--bold-color-primary); font-size: 14px; }
+button.entry-event:is(:hover, :focus-visible) { border-color: var(--bold-color-border); background: var(--bold-color-surface-alt); }
+.entry-event[data-event="paid"] { color: var(--bold-color-success); }
+.entry-event[data-event="rescheduled"] { color: var(--bold-color-warning); }
+.entry-event[data-event="refunded"] { color: var(--bold-color-info); }
+.entry-event[data-event="reversed"] { color: var(--bold-color-danger); }
+.entry-event__block + .entry-event__block { margin-top: 18px; }
+.form-table + .formField__hint { margin: 8px 0 0; }
+/* Sem espaço para a coluna, os ícones ficam abaixo da descrição. */
+.entry-events--inline { display: none; }
+@container (min-width: 561px) and (max-width: 615px) { .entry-events--inline { display: block; } }

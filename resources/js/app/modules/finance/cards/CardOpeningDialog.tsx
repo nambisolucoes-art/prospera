@@ -51,7 +51,7 @@ export default function CardOpeningDialog({ terminals, today, onClose, onSaved }
         <Field label="Recibo" layout="stacked" maxLength={120} value={row.receipt} error={errors[`rows.${index}.receipt`]} onChange={(event) => change(row.key, { receipt: event.target.value })} />
         <MoneyField label="Valor" layout="stacked" required value={row.gross} error={errors[`rows.${index}.gross`]} onValueChange={(gross) => change(row.key, { gross })} />
         <MoneyField label="Taxa prevista" layout="stacked" value={row.fee} error={errors[`rows.${index}.fee`]} onValueChange={(fee) => change(row.key, { fee })} />
-      </div>{rows.length > 1 && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Remover" aria-label={`Remover repasse ${index + 1}`}
+      </div>{rows.length > 1 && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Remover" aria-label={`Remover repasse ${index + 1}`}
         onClick={() => setRows(rows.filter(({ key }) => key !== row.key))} />}</section>)}
       {rows.length < 100 && <CompactButton icon="fa-plus" onClick={() => setRows([...rows, blank()])}>Adicionar repasse</CompactButton>}
       <dl className="entry-summary" aria-live="polite"><div><dt>Total</dt><dd>{formatCents(rows.reduce((sum, { gross }) => sum + toCents(gross), 0))}</dd></div></dl>

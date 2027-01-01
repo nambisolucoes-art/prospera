@@ -67,6 +67,10 @@
   color: #23527c;
   text-decoration: underline;
 }
+/* Botão que leva a outra tela não é link de texto. */
+.boldTable a.button:is(:hover, :focus, :active) {
+  text-decoration: none;
+}
 
 .table.table--primary-header > thead > tr > th {
   background: var(--bold-color-primary);

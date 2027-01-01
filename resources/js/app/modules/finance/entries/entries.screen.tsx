@@ -16,9 +16,10 @@ import CardName from '@/app/modules/finance/corporate/CardName';
 import { billsPath, type BillRow } from '@/app/modules/finance/corporate/CorporateCard.types';
 import EntryFilters, { EntryMoreFilters } from './EntryFilters';
 import EntryExport from './EntryExport';
+import EntryEvents, { EntryEventDialog, type EntryEvent } from './EntryEvents';
 import EntryForm, { EntryRecord } from './EntryForm';
 import SettlementDialog from './SettlementDialog';
-import { EntryContext, statusLabels, wording, type Direction, type EntriesPage, type EntryRow } from './Entry.types';
+import { EntryContext, statusLabels, wording, type EntriesPage, type EntryRow } from './Entry.types';
 import './Entries.css';
 
 type Line = EntryRow | BillRow;
@@ -31,10 +32,6 @@ function RowStatus({ row }: { row: EntryRow }) {
   </span>;
 }
 
-function marks(row: EntryRow, direction: Direction) {
-  return [row.rescheduled && 'Reparcelada', row.undone ? direction === 'receivable' ? 'Venda cancelada' : 'Compra cancelada' : row.refunded && 'Com devolução', row.reversed && 'Com baixa estornada', row.origin === 'refund' && 'Devolução', row.withheld && 'A descontar pela operadora'].filter(Boolean).join(', ');
-}
-
 function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const { direction, rows, totals, options, abilities } = page;
   const text = wording[direction];
@@ -45,7 +42,9 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const [focus, setFocus] = useState(page.focus?.installment_id);
   const [settling, setSettling] = useState<EntryRow>();
   const [bill, setBill] = useState<{ id: number; paying: boolean }>();
+  const [event, setEvent] = useState<{ row: EntryRow; event: EntryEvent }>();
   const canOpen = abilities.view;
+  const showEvent = canOpen ? (row: EntryRow, kind: EntryEvent) => setEvent({ row, event: kind }) : undefined;
   const canEdit = writable && abilities.update;
   const scope = useMemo(() => ({
     direction, options, abilities, writable, focus, reload: () => navigate(url, { replace: true, preserveScroll: true }),
@@ -122,25 +121,27 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
             <small className="compact-note">{row.reference && `${row.reference}, `}vence {formatDate(row.due_on)} <BillLabel row={row} /></small></> : <>
             <span title={[row.title, row.description].filter(Boolean).join(', ')}>{row.title}{row.description && `, ${row.description}`}</span>
             <small className="entry-party">{row.counterparty}<span>, vence {formatDate(row.due_on)}</span></small>
-            <small className="compact-note">{row.counterparty}, {formatDate(row.due_on)}, {row.sequence}/{row.count} <RowStatus row={row} />{marks(row, direction) && ` ${marks(row, direction)}`}</small>
+            <span className="entry-events--inline"><EntryEvents row={row} onOpen={showEvent} /></span>
+            <small className="compact-note">{row.counterparty}, {formatDate(row.due_on)}, {row.sequence}/{row.count} <RowStatus row={row} /> <EntryEvents row={row} onOpen={showEvent} /></small>
           </> },
-          { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 800, render: (row) => isBill(row) ? row.id === null && `Fecha em ${formatDate(row.closed_on)}`
+          { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 1040, render: (row) => isBill(row) ? row.id === null && `Fecha em ${formatDate(row.closed_on)}`
             : <span title={row.counterparty}>{row.counterparty}</span> },
-          { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 760, render: (row) => isBill(row) ? row.reference : `${row.sequence}/${row.count}` },
-          { id: 'document', label: 'Documento', width: 115, hideBelow: 1080, render: entryCell((row) => row.document ?? '') },
+          { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 820, render: (row) => isBill(row) ? row.reference : `${row.sequence}/${row.count}` },
+          { id: 'document', label: 'Documento', width: 115, hideBelow: 1180, render: entryCell((row) => row.document ?? '') },
           { id: 'issued', label: 'Emissão', width: 104, fixed: true, hideBelow: 1400, render: entryCell((row) => formatDate(row.issued_on)) },
-          { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 650, render: (row) => formatDate(row.due_on) },
-          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1180, render: entryCell((row) => formatMonth(row.competence)) },
+          { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 740, render: (row) => formatDate(row.due_on) },
+          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1300, render: entryCell((row) => formatMonth(row.competence)) },
           { id: 'last', label: 'Última baixa', width: 122, fixed: true, hideBelow: 1400, render: entryCell((row) => row.last_on
             && `${formatDate(row.last_on)}${row.settlements > 1 ? ` (${row.settlements})` : ''}`) },
           { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1500, render: entryCell((row) => row.method ?? '') },
           { id: 'accounts', label: 'Contas utilizadas', width: 150, optional: true, render: entryCell((row) => row.accounts) },
-          { id: 'amount', label: 'Valor', width: 115, hideBelow: 800, fixed: true, render: (row) => formatMoney(isBill(row) ? row.total : row.amount) },
+          { id: 'amount', label: 'Valor', width: 115, hideBelow: 935, fixed: true, render: (row) => formatMoney(isBill(row) ? row.total : row.amount) },
           { id: 'charges', label: 'Acréscimos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.charges)) },
           { id: 'discount', label: 'Descontos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.discount)) },
           { id: 'paid', label: text.paid, width: 110, fixed: true, optional: true, render: (row) => formatMoney(row.paid) },
           { id: 'balance', label: 'Saldo', width: 115, compact: true, compactWidth: 92, fixed: true, render: (row) => formatMoney(isBill(row) ? row.id === null ? row.total : row.open : row.balance) },
-          { id: 'status', label: 'Situação', width: 125, fixed: true, render: (row) => isBill(row) ? <BillLabel row={row} /> : <><RowStatus row={row} />{marks(row, direction) && <small className="entry-marks" title={marks(row, direction)}>{marks(row, direction)}</small>}</> },
+          { id: 'status', label: 'Situação', width: 112, fixed: true, render: (row) => isBill(row) ? <BillLabel row={row} /> : <RowStatus row={row} /> },
+          { id: 'events', label: 'Ocorrências', width: 116, fixed: true, hideBelow: 615, render: entryCell((row) => <EntryEvents row={row} onOpen={showEvent} />) },
           { id: 'actions', label: 'Ações', width: 96, compactWidth: 82, locked: true, render: (row) => {
             if (isBill(row)) return <div className="business-list__actions">
               {writable && auth.permissions.includes('account.card-bills.pay') && auth.permissions.includes('account.card-bills.view') && toCents(row.open) > 0 && <Button tone="success"
@@ -162,6 +163,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
           } },
         ]} />
       {bill && <BillDialog {...bill} accounts={options.accounts} today={options.today} onClose={() => setBill(undefined)} onSaved={scope.reload} />}
+      {event && <EntryEventDialog {...event} onClose={() => setEvent(undefined)} />}
       {settling && <SettlementDialog entryId={settling.entry_id} installment={settling.id} onSaved={scope.reload} onClose={() => setSettling(undefined)} />}
     </ModuleLayout>
   </EntryContext.Provider>;

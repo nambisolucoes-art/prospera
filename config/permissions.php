@@ -83,7 +83,7 @@ return [
         'settle' => 'Registrar baixa',
         'adjust-charges' => 'Informar desconto, juros e multa',
         'refund' => 'Registrar devolução',
-        'reschedule' => 'Reparcelar',
+        'reschedule' => 'Renegociar',
         'close' => 'Fechar',
         'reopen' => 'Reabrir',
         'pay' => 'Pagar',

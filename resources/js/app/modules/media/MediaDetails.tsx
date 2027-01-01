@@ -99,7 +99,7 @@ export default function MediaDetails({ owner, item, writable, onClose }: {
             </a>
           )}
           {item.can_delete && writable && (
-            <Button tone="danger" size="sm" labelIconClass="fa fa-trash" onClick={() => setDeleting(true)}>Excluir imagem</Button>
+            <Button tone="danger" size="sm" labelIconClass="fa fa-eraser" onClick={() => setDeleting(true)}>Excluir imagem</Button>
           )}
         </div>
       </div>

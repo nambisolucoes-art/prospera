@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\Entries;
 
-use App\Domains\Finance\Application\Actions\Entries\UndoRescheduleAction;
 use App\Domains\Finance\Application\Queries\Attachments\ListAttachmentsQuery;
 use App\Domains\Finance\Application\Queries\Cards\CardRefundQuery;
 use App\Domains\Finance\Application\Queries\Cards\CardSaleDetailsQuery;
@@ -144,7 +143,7 @@ final readonly class EntryDetailsQuery
                 'payment_method_id' => $row->payment_method_id === null ? null : (string) $row->payment_method_id,
                 'method' => $row->method, 'status' => $status, 'has_history' => $history->has($row->id),
                 'refundable' => ($refundable[$row->id] ?? Money::zero())->decimal(),
-                'changes' => self::changes($changes->get($row->id, collect()), $status),
+                'changes' => self::changes($changes->get($row->id, collect())),
                 'overdue' => in_array($status, ['open', 'partial'], true) && $due < $today,
             ];
         })->all());
@@ -154,18 +153,14 @@ final readonly class EntryDetailsQuery
      * @param  Collection<int,\stdClass>  $rows
      * @return list<array<string,mixed>>
      */
-    private static function changes(Collection $rows, string $status): array
+    private static function changes(Collection $rows): array
     {
         $undone = $rows->pluck('undoes_id')->filter();
-        $last = $rows->where('kind', '<>', 'undo')->whereNotIn('id', $undone)->last();
-        $undoable = $last !== null && in_array($status, ['open', 'partial'], true) && UndoRescheduleAction::undoable($last)
-            ? $last->id : null;
 
         return array_values($rows->map(static fn (\stdClass $row): array => [
             'id' => $row->id, 'kind' => $row->kind, 'from' => substr((string) $row->previous_due_on, 0, 10),
             'to' => substr((string) $row->new_due_on, 0, 10), 'balance' => $row->balance, 'reason' => $row->reason,
             'user' => $row->user, 'at' => $row->created_at, 'undone' => $undone->contains($row->id),
-            'undoable' => $row->id === $undoable,
         ])->all());
     }
 

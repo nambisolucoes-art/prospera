@@ -59,10 +59,8 @@ export default function SettlementEditor({ installments, state, errors, onChange
     <div className="entry-payments">
       <PaymentLines payments={state.payments} amounts={numbers.payments} due={numbers.due} on={state.effective_on} dateLabel={text.settledOn} forecast={forecast} methods={methods}
         outgoing={direction === 'payable'} prefix="settlement.payments" label={direction === 'payable' ? 'Pagamentos' : 'Recebimentos'} name={text.settlement} errors={errors}
+        error={errors['settlement.payments'] ?? errors['settlement.effective_on'] ?? (state.payments.length > 0 && numbers.missing !== 0 ? missingText(numbers.missing) : undefined)}
         onChange={(payments) => change({ payments })} />
-      {errors['settlement.effective_on'] && <p role="alert" className="formField__error">{errors['settlement.effective_on']}</p>}
-      {errors['settlement.payments'] ? <p role="alert" className="formField__error">{errors['settlement.payments']}</p>
-        : state.payments.length > 0 && numbers.missing !== 0 && <p role="status" className="formField__error">{missingText(numbers.missing)}</p>}
     </div>
     <Field label="Observações" maxLength={1000} value={state.notes} error={errors['settlement.notes']}
       onChange={(event) => change({ notes: event.target.value })} />

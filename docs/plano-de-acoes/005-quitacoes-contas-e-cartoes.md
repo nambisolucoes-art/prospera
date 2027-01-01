@@ -398,21 +398,21 @@ Substitui as linhas correspondentes da matriz 7.1 do 004. As demais linhas de l�
 
 | Situação | Valor da parcela | Vencimento | Remover parcela | Itens, líquido, emissão, competência e contraparte | Cancelar |
 | --- | --- | --- | --- | --- | --- |
-| Em aberto, sem histórico | Sim | Por Reparcelar | Sim | Sim | Sim |
-| Parcial | Não | Por Reparcelar | Não | Não | Não, antes estornar |
+| Em aberto, sem histórico | Sim | Sim, no lápis | Sim | Sim | Sim |
+| Parcial | Não | Sim, no lápis | Não | Não | Não, antes estornar |
 | Quitada | Não | Não | Não | Não | Não, antes estornar |
-| Em aberto, com outra quitada | Sim, mantido o líquido | Por Reparcelar | Sim, redistribuindo | Não | Não, antes estornar |
-| Em aberto, com tudo estornado | Sim | Por Reparcelar | Não, há histórico | Editar e acrescentar itens sim; **remover** item que já teve apropriação não; contraparte não | Sim |
-| Em aberto, já reparcelada | Sim | Por Reparcelar | Não, há histórico | Sim | Sim |
-| Com devolução registrada | Não | Por Reparcelar, se houver saldo | Não | Não | Não |
+| Em aberto, com outra quitada | Sim, mantido o líquido | Sim, no lápis | Sim, redistribuindo | Não | Não, antes estornar |
+| Em aberto, com tudo estornado | Sim | Sim, no lápis | Não, há histórico | Editar e acrescentar itens sim; **remover** item que já teve apropriação não; contraparte não | Sim |
+| Em aberto, já renegociada | Sim | Sim, no lápis | Não, há histórico | Sim | Sim |
+| Com devolução registrada | Não | Sim, no lápis, se houver saldo | Não | Não | Não |
 | Lançamento de taxa ou devolução | Não | Não | Não | Não | Só pelo estorno da operação que o criou |
 | Devolução a descontar, ainda não descontada | Não | Não | Não | Não | Sim, com motivo, **só sem baixa em dinheiro vigente**. Se parte já foi paga por caixa, estornar antes. Desfaz também o abatimento, na mesma transação |
 
 - A apropriação guarda plano, centro e valores próprios. Mudar o rateio depois do estorno não altera o que foi gravado.
 - A primeira quitação congela a numeração das parcelas em definitivo, inclusive no cadastro.
 - `InstallmentLockSource` ganha a primeira fonte real e distingue quitação vigente de histórico.
-- Depois do primeiro salvamento, o vencimento só muda por Reparcelar (6.8). Assim nunca é sobrescrito sem histórico [D].
-- O cenário 35 do 004, que altera vencimento com cadastro inativo, passa a valer pelo Reparcelar.
+- O vencimento da parcela em aberto ou parcial é editável no lápis, sem motivo. Cada mudança é uma linha imutável em `financial_installment_reschedules`, e `original_due_on` não muda [D]. Quitada não muda de data. Parcela com mudança registrada não pode ser removida.
+- O cenário 35 do 004, que altera vencimento com cadastro inativo, passa a valer pela edição no lápis.
 
 ### 6.5 Parâmetros de classificação
 
@@ -468,22 +468,22 @@ Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto 
 
 **Na listagem:** "Todas as situações" inclui canceladas, que ficam **fora dos totais**. Há filtro Canceladas e filtros por indicador. Reparcelado continua na carteira. Taxa cancelada por estorno de compensação segue a mesma regra e continua consultável [D].
 
-### 6.8 Reparcelar saldo
+### 6.8 Renegociar saldo
 
-Reagenda o vencimento do saldo, na mesma parcela [D]. Vale para receitas e despesas, em aberto ou parciais. Quitada ou cancelada é recusada.
+Ação explícita que leva o saldo a outro vencimento, na mesma parcela, e a marca como renegociada [D]. Não se confunde com acertar a data no lápis (6.4), que é edição comum. Vale para receitas e despesas, em aberto ou parciais. Quitada ou cancelada é recusada.
 
-`financial_installment_reschedules`, imutável: `installment_id`, `sequence`, `kind` (reagendamento, correção, desfazer), `previous_due_on`, `new_due_on`, `balance`, `reason`, `user_id`, `created_at`, `undoes_id`.
+`financial_installment_reschedules`, imutável: `installment_id`, `sequence`, `kind` (renegociação, vencimento editado, desfazer), `previous_due_on`, `new_due_on`, `balance`, `reason`, `user_id`, `created_at`, `undoes_id`.
 
 - **Não cria** lançamento, parcela, receita, despesa nem movimento. **Não muda** emissão, competência, valor, baixas, número, juros ou multa.
-- **Formulário:** título e parcela, saldo em aberto, vencimento atual, novo vencimento, motivo e confirmação. O novo vencimento é hoje ou depois, e diferente do atual [R].
-- **Corrigir vencimento digitado errado [R]:** mesma tela, opção própria, só em parcela que nunca teve baixa. Aceita data passada, a partir da emissão. Fica no histórico e **não** recebe o indicador Reparcelado.
+- **Formulário:** título e parcela, saldo em aberto, vencimento atual, novo vencimento, motivo e confirmação. O novo vencimento sugerido é o mesmo dia do mês seguinte, é hoje ou depois, e diferente do atual [R].
+- **Vencimento editado:** quando a data é acertada no lápis (6.4) sobre uma parcela que já foi renegociada, entra no mesmo histórico com esse rótulo, sem novo indicador de renegociação.
 - **Repetível.** Cada mudança é uma linha nova. `original_due_on` nunca muda e fica visível na ficha.
-- **Desfazer o último [R]:** volta ao vencimento anterior, com motivo e linha própria. Recusado se houve baixa, estorno, devolução ou cancelamento na parcela depois dele. Só o último não desfeito.
+- **Desfazer a última renegociação [R]:** volta ao vencimento anterior, com motivo e linha própria. Recusado se houve baixa, estorno, devolução ou cancelamento na parcela depois dela. Só a última não desfeita.
 - **Estornar uma baixa anterior** continua permitido: o saldo volta, e o vencimento vigente permanece.
-- **Boleto futuro:** parcela com boleto ou cobrança ativa bloqueia o reparcelamento até o boleto ser baixado ou ter o vencimento alterado no banco. Usa o mesmo contrato `InstallmentLockSource` do 004. Hoje não há boleto, e nada é simulado.
+- **Boleto futuro:** parcela com boleto ou cobrança ativa bloqueia o reparcelamento até o boleto ser baixado ou ter o vencimento alterado no banco. Bloqueia também a edição da data no lápis. Usa o mesmo contrato `InstallmentLockSource` do 004. Hoje não há boleto, e nada é simulado.
 - **Fora:** acréscimos, divisão do saldo em novas parcelas, junção de títulos.
 
-Exemplo: 60,00, recebidos 50,00, saldo 10,00 de 31/01/2027 para 28/02/2027. Resultado: Parcial e Reparcelado, saldo 10,00, caixa igual.
+Exemplo: 60,00, recebidos 50,00, saldo 10,00 de 31/01/2027 para 28/02/2027. Resultado: Parcial e Renegociado, saldo 10,00, caixa igual.
 
 ### 6.9 Histórico das baixas
 

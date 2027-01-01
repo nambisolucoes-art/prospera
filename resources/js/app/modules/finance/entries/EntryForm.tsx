@@ -25,7 +25,6 @@ import CancelEntryDialog from './CancelEntryDialog';
 import CounterpartyField from './CounterpartyField';
 import InstallmentChanges from './InstallmentChanges';
 import RefundDialog from './RefundDialog';
-import RescheduleDialog from './RescheduleDialog';
 import EntryItemNotes from './EntryItemNotes';
 import EntryAttachments from './EntryAttachments';
 import EntryCharges, { type FreightState } from './EntryCharges';
@@ -34,7 +33,7 @@ import EntryItems from './EntryItems';
 import SettlementDialog from './SettlementDialog';
 import SettlementEditor from './SettlementEditor';
 import SettlementHistory from './SettlementHistory';
-import { undoneBy, statusLabels, useEntryScope, wording, type CardCharge, type CounterpartyOption, type EntryDetails, type InstallmentDetails } from './Entry.types';
+import { undoneBy, statusLabels, useEntryScope, wording, type CardCharge, type CounterpartyOption, type EntryDetails } from './Entry.types';
 import {
   composeEntry, decimalQuantity, emptyInstallment, type ChargeKey, type InstallmentState, type ItemState, type Totals,
 } from './entryMath';
@@ -95,7 +94,6 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
     payments: [{ ...newPayment(options.methods.find(({ behavior }) => behavior === 'corporate_card')?.value), purchase: { corporate_card_id: charge.card_id, first_on: charge.bill?.cycle } }],
   });
   const [dialog, setDialog] = useState<'settle' | 'cancel' | 'refund'>();
-  const [rescheduling, setRescheduling] = useState<InstallmentDetails>();
   const [duplicates, setDuplicates] = useState<number[]>([]);
   const [touched, setTouched] = useState(false);
   // Parcela criada ao marcar a baixa no cadastro. Desmarcar tira.
@@ -292,8 +290,8 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
         <section className="business-form__section entry-table" aria-label="Parcelas" data-tour="entry-installments">
           <EntryInstallments installments={installments} net={net} issued={issued} details={entry?.installments ?? []}
             lastSequence={entry?.numbering_locked ? entry.last_sequence : undefined} focus={focus} errors={errors}
-            canceled={held} onReschedule={writable && abilities.reschedule && !canceled && !touched ? setRescheduling : undefined} onChange={(next) => { setRows(next); corrected('installments'); }} />
-          {entry && <InstallmentChanges entry={entry} disabled={touched} onSaved={refresh} />}
+            canceled={held} onChange={(next) => { setRows(next); corrected('installments'); }} />
+          {entry && <InstallmentChanges entry={entry} />}
           <TotalCards totals={[
             ...((entry?.locked ? toCents(entry.discount) + toCents(entry.charges) : composition.discount + composition.charges) > 0 ? [
               { label: 'Total bruto', value: formatCents(entry?.locked ? toCents(entry.gross) : composition.gross) },
@@ -320,7 +318,6 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
             <TextArea id={id + 'notes'} rows={3} maxLength={2000} value={notes} readOnly={readOnly} onChange={(event) => setNotes(event.target.value)} />
           </FormField>
         </div>
-        {!entry && <p className="formField__hint business-form__control-start">Depois de salvar, abra a ficha para anexar arquivos.</p>}
         {!entry && <AcknowledgeField errors={errors} />}
         {errors._form && <p className="formField__error" role="alert">{errors._form}</p>}
         {form.conflict && <p className="entry-links business-form__control-start"><CompactButton icon="fa-refresh" onClick={() => void refresh()}>Carregar versão atual</CompactButton>
@@ -335,7 +332,6 @@ export default function EntryForm({ entry, charge }: { entry?: EntryDetails; cha
       </form>
       {entry && dialog === 'settle' && <SettlementDialog entryId={entry.id} details={entry} onSaved={refresh} onClose={() => setDialog(undefined)}
         installment={entry.installments.find((row) => row.id === focus && toCents(row.balance) > 0)?.id} />}
-      {entry && rescheduling && <RescheduleDialog entry={entry} installment={rescheduling} onSaved={refresh} onClose={() => setRescheduling(undefined)} />}
       {depositOpened && feeDeposit && <DepositDialog operation={feeDeposit.operation_id} onSaved={refresh} onClose={() => setDepositOpened(false)} />}
       {entry && dialog === 'refund' && <RefundDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
       {entry && dialog === 'cancel' && <CancelEntryDialog entry={entry} linked={linked} onSaved={refresh} onClose={() => setDialog(undefined)} />}
