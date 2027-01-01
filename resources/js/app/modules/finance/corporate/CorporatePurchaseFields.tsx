@@ -3,12 +3,13 @@ import BusyRegion from '@/components/BusyRegion/BusyRegion';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import CompactButton from '@/components/CompactButton/CompactButton';
 import FormTable from '@/components/FormTable/FormTable';
-import { DateField, MoneyField, Select } from '@/components/MainForm/FormFields';
+import { DateField, MoneyField } from '@/components/MainForm/FormFields';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import { useEntryScope } from '@/app/modules/finance/entries/Entry.types';
-import { purchasePayload, type CycleRow, type PurchaseState } from '@/app/modules/finance/entries/settlementMath';
+import { PURCHASE_LIMIT, purchasePayload, type CycleRow, type PurchaseState } from '@/app/modules/finance/entries/settlementMath';
+import InstallmentCount, { validCount } from '@/app/modules/finance/shared/InstallmentCount';
 import { useSimulation } from '@/app/modules/finance/shared/useSimulation';
 import { billsPath, dueFor } from './CorporateCard.types';
 import '@/app/modules/finance/cards/Cards.css';
@@ -22,7 +23,7 @@ export default function CorporatePurchaseFields({ purchase, cardId, amount, on, 
   const [open, setOpen] = useState(false);
   const days = useEntryScope().options.corporate_cards.find(({ value }) => value === cardId);
   const payload = { ...purchasePayload(purchase, [], amount), corporate_card_id: cardId };
-  const { current: simulation, previous, loading } = useSimulation<CycleRow>(`${billsPath}/simular`, cardId && amount > 0 && on
+  const { current: simulation, previous, loading } = useSimulation<CycleRow>(`${billsPath}/simular`, cardId && amount > 0 && on && validCount(payload.installments, 1, PURCHASE_LIMIT)
     ? JSON.stringify({ card: payload, amount: fromCents(amount), purchased_on: on }) : '', 'Não foi possível calcular as faturas.');
   const error = (name: string) => simulation ? simulation.errors[`card.${name}`] : errors[`${prefix}.${name}`];
   // Mudar a compra volta a agenda ao calculado.
@@ -40,9 +41,8 @@ export default function CorporatePurchaseFields({ purchase, cardId, amount, on, 
 
   return <div className="card-sale" role="group" aria-label="Compra no cartão">
     <div className="card-sale__fields">
-      <Select label="Parcelas no cartão" layout="stacked" required value={String(payload.installments)} error={error('installments')}
-        options={Array.from({ length: 24 }, (_, index) => ({ value: String(index + 1), label: `${index + 1}x` }))}
-        onChange={(value) => change({ installments: Number(value), first_on: undefined })} />
+      <InstallmentCount label="Parcelas no cartão" min={1} max={PURCHASE_LIMIT} value={payload.installments} error={error('installments')}
+        onChange={(installments) => change({ installments, first_on: undefined })} />
       <DateField label={payload.installments > 1 ? 'Primeiro fechamento' : 'Fechamento da fatura'} layout="stacked" required min={on}
         value={rows[0]?.closing_on ?? purchase.first_on ?? ''} error={error('first_on')} onChange={(first_on) => change({ first_on })} />
       {children}
@@ -50,7 +50,7 @@ export default function CorporatePurchaseFields({ purchase, cardId, amount, on, 
     {rows.length > 0 && <div className="card-sale__summary" role="status">
       <span>{several ? `${rows.length} faturas, a primeira vence em ${formatDate(rows[0].due_on)}, de ${formatMoney(rows[0].amount)}.`
         : `Entra na fatura que vence em ${formatDate(rows[0].due_on)}.`}</span>
-      <CompactButton icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar faturas'}</CompactButton>
+      <CompactButton tone="edit" icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar faturas'}</CompactButton>
     </div>}
     {(loading || (!open && !failure && several)) && <BusyRegion busy={loading} label="Atualizando as faturas">
       {!open && !failure && several && <div className="entry-simulation"><FormTable label="Simulação das faturas" title="Simulação" striped columnCount={4} header={<>

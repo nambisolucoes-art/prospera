@@ -10,9 +10,10 @@ import CardSaleFields, { useCardSimulation } from '@/app/modules/finance/cards/C
 import { useAccountBalance } from '@/app/modules/finance/shared/useAccountBalance';
 import { cardModalities, useEntryScope, type CardKind } from './Entry.types';
 import CorporatePurchaseFields from '@/app/modules/finance/corporate/CorporatePurchaseFields';
+import { validCount } from '@/app/modules/finance/shared/InstallmentCount';
 import { rowErrors } from './entryMath';
 import {
-  cancellationShares, cancelsCard, cardFor, cardPayload, cardRefund, newPayment, purchasePayload, usesCard, usesCorporateCard, type CardRefund, type PaymentState, type RefundSource,
+  PURCHASE_LIMIT, cancellationShares, cancelsCard, cardFor, cardPayload, cardRefund, newPayment, purchasePayload, usesCard, usesCorporateCard, type CardRefund, type PaymentState, type RefundSource,
 } from './settlementMath';
 
 type PaymentMethod = Option & { behavior?: string; card_kind?: CardKind };
@@ -35,7 +36,7 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
   const { options } = useEntryScope();
   const [payment, setPayment] = useState(initial);
   const [value, setValue] = useState(fromCents(cents));
-  const [issues, setIssues] = useState<ApiErrors>({});
+  const [attempted, setAttempted] = useState(false);
   const change = (next: Partial<PaymentState>) => setPayment({ ...payment, ...next });
   const amount = toCents(value);
   const date = payment.effective_on ?? on;
@@ -53,7 +54,19 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
   const purchase = usesCorporateCard(methods, method) ? payment.purchase ?? {} : undefined;
   const corporateId = purchasePayload(purchase, options.corporate_cards).corporate_card_id;
   const stopped = Boolean(purchase?.corporate_card_id) && !options.corporate_cards.some((corporate) => corporate.value === purchase?.corporate_card_id);
-  const failed = { ...errors, ...issues };
+  const missing = (): ApiErrors => ({
+    ...(method ? {} : { payment_method_id: 'Selecione a forma.' }),
+    ...(dateLabel && !date ? { effective_on: 'Informe a data.' } : dateLabel && date > options.today ? { effective_on: 'A data não pode ser futura.' } : {}),
+    ...(amount > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
+    ...(!method || card || purchase || refund || payment.financial_account_id ? {} : { financial_account_id: 'Selecione o caixa ou banco.' }),
+    ...(card && !sale.terminal_id ? { 'card.terminal_id': 'Selecione a maquineta.' } : {}),
+    ...(card && !sale.modality ? { 'card.modality': 'Selecione a modalidade.' } : {}),
+    ...(card && sale.modality === 'installments' && !validCount(sale.installments, 2, Math.max(2, options.terminals.find(({ value: id }) => id === sale.terminal_id)?.limit ?? 12))
+      || purchase && !validCount(purchase.installments ?? 1, 1, PURCHASE_LIMIT) ? { 'card.installments': 'Confira a quantidade de parcelas.' } : {}),
+    ...(purchase && !corporateId ? { 'card.corporate_card_id': 'Selecione o cartão da empresa.' } : {}),
+  });
+  // Corrigido o campo, o erro dele sai na hora. O que o servidor recusou vale até a linha mudar.
+  const failed = { ...(payment === initial && amount === cents ? errors : {}), ...(attempted ? missing() : {}) };
   const terminalError = !options.terminals.length ? 'Nenhuma maquineta ativa. Cadastre em Cadastros financeiros, Maquinetas.'
     : inactive ? `${card?.terminal_name ?? 'A maquineta'} está inativa. Reative-a ou escolha outra.`
       : simulation.current ? simulation.current.errors['card.terminal_id'] : failed['card.terminal_id'];
@@ -61,20 +74,13 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
     : stopped ? `${purchase?.card_name ?? 'O cartão'} está inativo. Reative-o ou escolha outro.` : failed['card.corporate_card_id'];
 
   function save(again: boolean) {
-    const next: ApiErrors = {
-      ...(method ? {} : { payment_method_id: 'Selecione a forma.' }),
-      ...(dateLabel && !date ? { effective_on: 'Informe a data.' } : dateLabel && date > options.today ? { effective_on: 'A data não pode ser futura.' } : {}),
-      ...(amount > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
-      ...(!method || card || purchase || refund || payment.financial_account_id ? {} : { financial_account_id: 'Selecione o caixa ou banco.' }),
-      ...(card && !sale.terminal_id ? { 'card.terminal_id': 'Selecione a maquineta.' } : {}),
-      ...(card && !sale.modality ? { 'card.modality': 'Selecione a modalidade.' } : {}),
-      ...(purchase && !corporateId ? { 'card.corporate_card_id': 'Selecione o cartão da empresa.' } : {}),
-    };
-    setIssues(next);
+    const next = missing();
+    setAttempted(true);
     // O que a simulação recusou já está à vista nos campos.
     if (Object.keys(next).length || inactive || stopped || Object.keys(simulation.current?.errors ?? {}).length) return false;
     onSave(payment, amount);
     if (again && suggest) {
+      setAttempted(false);
       const following = suggest(payment, amount);
       setPayment(following.payment);
       setValue(fromCents(following.cents));

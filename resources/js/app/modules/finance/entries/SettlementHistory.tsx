@@ -48,6 +48,9 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
     .flatMap(({ purchase }) => purchase ? [...purchase.charges, ...purchase.credits].filter(({ bill_id }) => bill_id)
       .map(({ bill_id, bill }) => [bill_id!, { id: bill_id!, bill, card: purchase.card }] as const) : [])).values()];
   const canReverse = writable && abilities.reverse;
+  // Antes de mexer na baixa de uma parcela renegociada, a renegociação precisa ser estornada. A devolução vale para o título inteiro.
+  const free = (row: SettlementDetails) => row.purpose === 'refund' ? !entry.renegotiated
+    : !row.installments.some(({ installment_id: id }) => entry.installments.some((part) => part.id === id && part.status === 'renegotiated'));
   const toggle = (id: number) => setOpened((current) => current.includes(id) ? current.filter((row) => row !== id) : [...current, id]);
 
   return <>
@@ -74,10 +77,10 @@ export default function SettlementHistory({ entry, touched, onRefund, onSaved }:
             <td className="entry-cell--wide">{active ? <TableLabel tone={refund ? 'info' : 'success'}>
               {refund ? 'Devolução' : 'Registrado'}</TableLabel> : <TableLabel tone="danger">Estornado</TableLabel>}</td>
             <td className="entry-cell--actions"><div className="business-list__actions">
-              {canReverse && active && row.purpose === 'settlement' && !deposit && abilities.settle && <Button tone="primary" iconOnly
+              {canReverse && free(row) && active && row.purpose === 'settlement' && !deposit && abilities.settle && <Button tone="primary" iconOnly
                 leftIconClass="fa fa-pencil" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Corrigir'} aria-haspopup="dialog" aria-label={`Corrigir operação ${row.number}`}
                 onClick={() => setDialog({ mode: 'correct', row })} />}
-              {canReverse && active && !deposit && (!refund || inverse) && <Button tone="danger" iconOnly leftIconClass="fa fa-undo" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Estornar'}
+              {canReverse && free(row) && active && !deposit && (!refund || inverse) && <Button tone="danger" iconOnly leftIconClass="fa fa-undo" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Estornar'}
                 aria-haspopup="dialog" aria-label={`Estornar operação ${row.number}`} onClick={() => { setEntered(''); setDialog({ mode: 'reverse', row }); }} />}
             </div></td>
           </tr>

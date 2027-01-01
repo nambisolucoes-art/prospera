@@ -345,3 +345,17 @@
     -webkit-line-clamp: 2;
   }
 }
+
+/* Com o menu de ações, os dois seletores dividem o espaço de um, para a barra caber em uma linha. */
+@media (min-width: 531px) {
+  .business-list__toolbar:has(.action-menu) .business-list__columns { flex: none; width: 128px; }
+}
+@media (min-width: 640px) and (max-width: 1199px) {
+  .business-list__summary:has(.action-menu) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .business-list__summary:has(.action-menu) > * { width: auto; margin: 0; }
+  .business-list__toolbar:has(.action-menu) { flex: 0 1 auto; flex-wrap: nowrap; }
+}
+@media (min-width: 1200px) {
+  .business-list__summary:has(.action-menu) { grid-template-columns: minmax(0, 1fr) auto minmax(auto, 1fr); }
+  .business-list__toolbar:has(.action-menu) { min-width: auto; flex-wrap: nowrap; }
+}

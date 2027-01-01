@@ -7,10 +7,10 @@ Fonte persistente de contexto para a execução dos planos [004](004-modulo-fina
 | Campo | Valor |
 | --- | --- |
 | F0 | Encerrada em 01/01/2027 |
-| Em desenvolvimento | Nenhum. A entrega atual terminou, aprovada para dados de teste |
+| Em desenvolvimento | Nenhum. Renegociação (F10A refeita) encerrada em 01/01/2027 |
 | Próxima | Conferência com a pessoa do financeiro e questões contábeis, antes de dados reais |
 | Último lote aprovado | L8 e entrega integrada, em 01/01/2027 |
-| Ramo | `feat/contatos-exportacao-e-edicao`, sem commit, por determinação do responsável |
+| Ramo | `feat/renegociacao-de-titulo`, com envio e merge autorizados pelo responsável em 01/01/2027 |
 | Banco de homologação | `prospera`, no PostgreSQL local. Cópia anterior ao financeiro em arquivo temporário da sessão |
 
 ## Responsabilidades
@@ -34,7 +34,7 @@ Nenhuma etapa do plano foi retirada. Os lotes só mudam a ordem.
 | L2 | F3, F4 | Formas, bancos, tipos e parâmetros | L1 | Aprovado |
 | L3 | F5, F6, F11 | Contas financeiras, Fundo Fixo, permissão de saldo, motor, transferência, saldo inicial, ajuste, estorno, bloqueio por data, cards, extrato, PDF | L2 | Aprovado, com R1 corrigida e pendente de prova (ver Pendências) |
 | L4 | F7, F7A, F8, F9, F10 | Lançamento, Outros valores, baixas, ficha única, listagem | L3 | Aprovado |
-| L5 | F10A, F10B | Reparcelamento, devolução | L4 | Aprovado |
+| L5 | F10A, F10B | Reparcelamento (refeito como renegociação do título, T77), devolução | L4 | Aprovado |
 | L6A | F12 | Maquinetas, taxas, venda no cartão, Ajustar agenda | L5 | Aprovado |
 | L6B | F13 | Tela Cartões a receber, compensação, taxa como despesa, devolução em cartão, carga inicial | L6A | Aprovado |
 | L7 | F16A, F16B | Cartões da empresa, compras, faturas, pagamento | L5 | Aprovado |
@@ -124,6 +124,16 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | T74 | Recebimentos e pagamentos registrados abrem os detalhes na própria linha, com o botão ⊕ à esquerda e a animação da listagem (`RowToggle` e `MainTableBranch`). Organização, Plano de contas e Centros de custos usam o mesmo botão | Pedido do responsável: reaproveitar o componente que já existia |
 | T75 | O vencimento da parcela em aberto ou parcial é editado no lápis, sem motivo. Cada mudança entra no histórico da parcela, e a data original não muda. Quitada segue travada. Parcela com mudança de data não pode ser excluída, porque o histórico é imutável | O responsável separou editar a data de renegociar |
 | T76 | Sai a renegociação por parcela: botão, janela, rotas e desfazer. Renegociar passa a ser do título inteiro (plano 005, 6.8) | Pedido do responsável |
+| T77 | Renegociar encerra o saldo por uma coluna própria da parcela, `renegotiated_amount`, e não por uma baixa | Baixa exigiria operação sem dinheiro e entraria em recebido, caixa e extrato |
+| T78 | O saldo transportado vira itens de natureza `carried`, com o item, plano e rateio do original. Ajustes são linhas de tipo próprio nesses itens | Reaproveita itens, rateio, baixa e apropriação sem um segundo motor, e separa o que não é receita nova |
+| T79 | A renegociação usa a permissão `reschedule`, com o nome Renegociar. Ajustes pedem também `adjust-charges` | Mesma exigência da baixa |
+| T80 | O título gerado não é cancelado nem tem itens editados. Parcelas, descrição e documento sim | Mudar itens desmontaria a composição registrada. Estornar e refazer é o caminho |
+| T81 | O filtro Renegociadas passa a ser uma situação. Entra a marca Geradas por renegociação | A parcela renegociada não está quitada nem em aberto |
+| T82 | A aba Renegociação fica sempre visível e desabilitada, e só se ativa pelo fluxo Ações, Renegociar | Pedido do responsável |
+| T83 | Renegociar vale para as parcelas marcadas do mesmo título, e não mais para o título inteiro. Substitui essa parte da T76. As demais parcelas seguem no original | Pedido do responsável, como no sistema anterior |
+| T84 | Cada acordo guarda quanto saiu de cada linha do original, em `financial_renegotiation_apportionments` | Sem isso, as baixas seguintes do original seriam distribuídas também sobre o que já saiu |
+| T85 | As opções do menu Ações ficam sempre liberadas, sem texto de apoio. Seleção que não serve mostra um aviso no canto da tela. Renegociado e Gerado por renegociação usam o mesmo ícone | Pedido do responsável |
+| T86 | Correção, juros e multa transportados viram um item por tipo e plano | Sem juntar, cada acordo sucessivo multiplicava os itens |
 | T25 | Reparcelar não consulta o bloqueio por data | O 005, 4.7, limita o bloqueio a data efetiva e emissão |
 
 ## Problemas e correções
@@ -207,6 +217,10 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | 76 | L8 | Auditor, desenvolvedor | O aviso de sucesso podia se repetir ou sumir com outra aba ou busca no mesmo instante | Gravação que responde em JSON leva o próprio aviso. Trocas de página e gravações sem conteúdo ainda usam a sessão | Sim, pelo desenvolvedor |
 | 77 | L8 | Homologador, Usabilidade | Cadastros sem aviso, mensagem confusa no Ajustar agenda, aviso Parcela reparcelada, foco perdido ao cancelar, Pagar na última linha no celular | Corrigidos. Sem botão próximo, o foco vai ao começo do conteúdo | Sim, pelo desenvolvedor. A mensagem da agenda só no código |
 | 72 | L8 | Auditor | 34 cenários sem registro, medições sem as condições, duas permissões `view` sem uso | Registro e medições refeitos. Permissões sem uso retiradas: quem governa é `list` | Sim |
+| 78 | Renegociação | Responsável | O acordo levava o título inteiro | Só as parcelas marcadas na listagem, T83 a T86 | Sim |
+| 79 | Renegociação | Auditor | Mudar vencimento depois do acordo trocava o número das parcelas; contraparte podia mudar depois de acordo estornado | Numeração congelada no acordo e contraparte travada | Sim, pelo desenvolvedor |
+| 80 | Renegociação | Homologador | Número da parcela oculto em 768 e 1024 px, barra quebrada, link do original na parcela errada, acordo estornado sem destaque | Corrigidos | Sim, pelo desenvolvedor |
+| 81 | Cartões | Responsável | Erro continuava no campo já corrigido das janelas de pagamento, item e parcela; quantidade de parcelas no cartão em lista | O erro sai ao corrigir. A quantidade é digitada, de 1 a 24 no cartão da empresa e de 2 ao limite da maquineta | Sim, pelo desenvolvedor |
 
 ## Evidências
 
@@ -228,6 +242,9 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | L8 | PostgreSQL, pelo auditor: Ajustar agenda contra compensar (10 disputas) e devolução a descontar contra depósito (16), sempre um só vencedor. Seis transferências de 80,00 com saldo de 100,00: uma gravada |
 | L8 | Pelo auditor: 3.966 comparações de contas e extratos e 3.794 de lançamentos contra cálculo independente, sem erro. Quatro cargos conferidos, sem saldo na resposta de quem não pode ver |
 | L8 | Técnicas: suíte em SQLite (539 testes, sem falha, depois da última alteração), PHPStan, `npm run check`, `audit:check`, `finance:check` sem divergência |
+| Renegociação | Pela interface, pelo homologador: acordo de uma e de várias parcelas, parcial, ajustes, novos itens, acordos sucessivos e estorno, em Contas a receber e a pagar, com valores iguais aos do banco |
+| Renegociação | Pelo auditor: 520 sequências aleatórias em SQLite e 12 em PostgreSQL, com concorrência e repetição, sem centavo perdido no total do título |
+| Renegociação | Técnicas: suíte em SQLite (554 testes), 26 testes de tela, PHPStan, tipos, arquitetura e `finance:check` sem divergência |
 
 ## Medições
 
@@ -278,6 +295,8 @@ Metas propostas: 200 ms na abertura de contas e extrato, 1 s nas listagens e nas
 
 `2027_01_02_000001_prepare_financial_foundations`, `2027_01_02_000002_create_financial_catalogs`, `2027_01_02_000003_create_financial_engine` e as três do L4, numeradas `000004`, `000005` e `000006`. Do L5, `2027_01_02_000007_create_financial_installment_reschedules`. Do L6A, `2027_01_02_000008_create_card_terminals_and_receivables` e `2027_01_02_000009_add_card_kind_to_payment_methods`. Do L6B, `2027_01_02_000010_create_card_clearings`. Do L7, `2027_01_02_000011_create_corporate_cards` e `2027_01_02_000012_widen_corporate_card_names`. Do L8, `2027_01_02_000013_create_financial_entry_attachments`, `000014_index_financial_movements_by_operation`, `000015_index_financial_links` e `000016_create_financial_daily_totals`.
 
+Da renegociação, `2027_01_02_000018_create_financial_renegotiations` e `2027_01_02_000019_renegotiate_chosen_installments`. O congelamento da numeração foi acrescentado à `000019` depois de aplicada, e o mesmo comando rodou direto no banco local, em 10 títulos.
+
 ## Vereditos
 
 | Lote | Homologador | Usabilidade | Auditor |
@@ -292,6 +311,7 @@ Metas propostas: 200 ms na abertura de contas e extrato, 1 s nas listagens e nas
 | L8 | Aprovado | Aprovado | Aprovado |
 | Integração | Aprovado | Aprovado. Reprovado na primeira rodada pelos problemas 71 e 73 | Aprovado para dados de teste |
 | L6B | Reprovado na primeira rodada pelos problemas 54, 56 e 57, aprovado na segunda | Reprovado na primeira rodada pelo problema 54, aprovado na segunda | Reprovado na primeira rodada pelo problema 50, aprovado na segunda |
+| Renegociação | Aprovado na parte funcional | Aprovado junto com o homologador | Aprovado, com o problema 79 corrigido depois |
 
 ## Registro por cenário
 
@@ -317,8 +337,13 @@ Registros com prefixo `hom-` e `uso-` são dos avaliadores: cinco contas finance
 
 A conta `hom- Integração` foi criada na homologação integrada, com administração fictícia. Registros `des-` e `aud-` são do desenvolvedor e do auditor.
 
+Da renegociação ficaram os lançamentos `HG`, `H2`, `US teclado`, `Acordo homologado` e `Parcela avulsa 28780`.
+
 ## Pendências reais
 
+- Renegociação: a conversão de acordos do modelo antigo pode errar 1 centavo em caso raro. Eles só existem no banco local, já conferido.
+- Renegociação, não comprovado: acordo com cartão, devolução integral antes do acordo, usuário sem permissão, período fechado, leitor de tela e volume.
+- Seguir um link nas informações da renegociação perde o filtro da listagem, e Home e End não funcionam no menu Ações.
 - Itens em 320 px: os botões da tabela cobrem o começo do título Centros de custos. Acabamento do `FormTable`.
 - Exigência de plano de contas para contas financeiras e contrapartida dos ajustes: dependem das questões contábeis C7 e C9.
 - Componentes da F2 ainda sem consumidor: criados no lote que os usar primeiro.

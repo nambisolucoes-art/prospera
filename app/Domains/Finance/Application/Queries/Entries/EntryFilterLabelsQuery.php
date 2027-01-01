@@ -17,10 +17,10 @@ final readonly class EntryFilterLabelsQuery
 {
     private const STATUSES = [
         'open' => 'A vencer', 'overdue' => 'Vencidas', 'partial' => 'Parciais', 'partial_overdue' => 'Parciais vencidas',
-        'settled' => 'Quitadas', 'canceled' => 'Canceladas',
+        'settled' => 'Quitadas', 'renegotiated' => 'Renegociadas', 'canceled' => 'Canceladas',
     ];
 
-    private const MARKS = ['rescheduled' => 'Renegociadas', 'refunded' => 'Com devolução', 'reversed' => 'Com baixa estornada'];
+    private const MARKS = ['generated' => 'Geradas por renegociação', 'refunded' => 'Com devolução', 'reversed' => 'Com baixa estornada'];
 
     /** @return array{counterparty:?array{value:string,label:string},item:?array{value:string,label:string}} */
     public function selected(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): array
@@ -40,7 +40,7 @@ final readonly class EntryFilterLabelsQuery
         $receivable = $direction === EntryDirection::Receivable;
         $settlement = $receivable ? 'Recebimento' : 'Pagamento';
         $period = ['due' => 'Vencimento', 'issued' => 'Emissão', 'settled' => $settlement, 'canceled' => 'Cancelamento',
-            'rescheduled' => 'Renegociação'][$filters->dateType];
+            'renegotiated' => 'Renegociação'][$filters->dateType];
         $value = ['amount' => 'Valor', 'balance' => 'Saldo', 'paid' => $receivable ? 'Valor recebido' : 'Valor pago'][$filters->valueType];
         $money = static fn (?string $amount): ?string => $amount === null ? null : Money::of($amount)->formatted();
         $seller = $filters->sellerId === null ? null : DB::table('employees')->join('people', 'people.id', '=', 'employees.person_id')

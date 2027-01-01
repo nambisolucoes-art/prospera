@@ -6,7 +6,7 @@ import { RecordFormContext, RecordListContext, type RecordRegistration } from '.
 import '@/components/Tabs/Tabs.css';
 import './RecordTabs.css';
 
-type Tab = 'list' | 'record';
+type Tab = 'list' | 'record' | 'process';
 
 export function RecordTabTitle({ children, id, hideFromTour = false }: {
   children: ReactNode;
@@ -16,8 +16,10 @@ export function RecordTabTitle({ children, id, hideFromTour = false }: {
   return <h1 id={id} className="record-tabs__title" data-tour={hideFromTour ? undefined : 'page-title'}>{children}</h1>;
 }
 
-export default function RecordTabs({ label, registration, details, onCloseDetails, children }: {
+export default function RecordTabs({ label, registration, details, process, onCloseDetails, children }: {
   label: string;
+  // Terceira aba, de um fluxo que só começa por uma ação da listagem. Fora dele, aparece desabilitada.
+  process?: { label: string; active: boolean };
   registration?: RecordRegistration;
   details?: ReactNode;
   onCloseDetails?: (restorePosition?: boolean) => void;
@@ -26,9 +28,11 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   const { navigate, url } = useApiPage();
   const id = useId();
   const [creating, setCreating] = useState(false);
-  const active: Tab = details || creating ? 'record' : 'list';
+  const active: Tab = details ? process?.active ? 'process' : 'record' : creating ? 'record' : 'list';
+  const editing = active !== 'list';
   const listTab = useRef<HTMLButtonElement>(null);
   const recordTab = useRef<HTMLButtonElement>(null);
+  const processTab = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const scroll = useRef(0);
@@ -37,7 +41,7 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   const setDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
 
   useEffect(() => {
-    if (active !== 'record') dirty.current = false;
+    if (!editing) dirty.current = false;
     const unload = (event: BeforeUnloadEvent) => { if (dirty.current) event.preventDefault(); };
     const follow = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]');
@@ -56,7 +60,7 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   }, [active]);
 
   useEffect(() => {
-    if (active !== 'record') return;
+    if (!editing) return;
     const discard = () => {
       setCreating(false);
       if (details) onCloseDetails?.(false);
@@ -70,17 +74,17 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
       window.removeEventListener('popstate', discard);
       window.removeEventListener('pageshow', restore);
     };
-  }, [active, details, onCloseDetails]);
+  }, [editing, details, onCloseDetails]);
 
   useLayoutEffect(() => {
-    if (active === 'record') {
+    if (active !== 'list') {
       window.scrollTo({ top: 0, behavior: 'instant' });
       panel.current?.focus({ preventScroll: true });
     }
   }, [active]);
 
   function open(control: HTMLElement) {
-    if (!registration || registration.disabled || active === 'record') return;
+    if (!registration || registration.disabled || editing) return;
     origin.current = control === recordTab.current ? null : control;
     scroll.current = window.scrollY;
     setCreating(true);
@@ -100,7 +104,7 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   }
 
   function cancel() {
-    if (active !== 'record') return;
+    if (!editing) return;
     if (dirty.current) setLeaving({});
     else close();
   }
@@ -116,6 +120,7 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
   const tabs = [
     { key: 'list', text: 'Listagem', ref: listTab },
     { key: 'record', text: 'Cadastro', ref: recordTab },
+    ...(process ? [{ key: 'process' as const, text: process.label, ref: processTab }] : []),
   ] as const;
 
   return <div className="tabs--framed record-tabs">
@@ -123,15 +128,15 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
       {tabs.map(({ key, text, ref }) => (
         <li key={key} role="presentation" className={active === key ? 'tabs__item--active' : undefined}>
           <button ref={ref} type="button" className="tabs__button" role="tab" id={id + key}
-            aria-controls={id + key + '-panel'} aria-selected={active === key} tabIndex={active === key ? 0 : -1}
-            disabled={key === 'record' && active === 'list' && (!registration || registration.disabled)}
-            onClick={key === 'list' ? cancel : (event) => open(event.currentTarget)}
+            aria-controls={id + (key === 'list' ? 'list' : 'record') + '-panel'} aria-selected={active === key} tabIndex={active === key ? 0 : -1}
+            disabled={key === 'process' ? active !== 'process' : key === 'record' && (active === 'process' || (active === 'list' && (!registration || registration.disabled)))}
+            onClick={key === 'list' ? cancel : key === 'record' ? (event) => open(event.currentTarget) : undefined}
             onKeyDown={(event) => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
               event.preventDefault();
               const goToList = event.key === 'Home' ||
-                ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && key === 'record');
-              (goToList ? listTab : recordTab).current?.focus();
+                ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && key !== 'list');
+              (goToList ? listTab : active === 'process' ? processTab : recordTab).current?.focus();
             }}>
             {text}
           </button>
@@ -145,8 +150,8 @@ export default function RecordTabs({ label, registration, details, onCloseDetail
       <RecordListContext.Provider value={registration ? { open, disabled: registration.disabled } : null}>{children}</RecordListContext.Provider>
     </div>
     <div className="tabs__framed-panel record-tabs__panel" ref={panel} tabIndex={-1}
-      role="tabpanel" id={id + 'record-panel'} aria-labelledby={id + 'record'} hidden={active !== 'record'}>
-      {active === 'record' && <RecordFormContext.Provider value={{
+      role="tabpanel" id={id + 'record-panel'} aria-labelledby={id + (active === 'process' ? 'process' : 'record')} hidden={!editing}>
+      {editing && <RecordFormContext.Provider value={{
         cancel,
         setDirty,
         saved: async () => {

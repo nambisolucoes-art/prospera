@@ -52,6 +52,17 @@ export function grossCents(quantity: string, unitPrice: string): number {
   return Number((units * BigInt(toCents(unitPrice)) + 5000n) / 10000n);
 }
 
+// Item como o servidor recebe, no cadastro e na renegociação.
+export function itemPayload(row: ItemState, options: { discount?: boolean; charges?: boolean } = {}) {
+  return {
+    id: row.id, item_id: row.item ? Number(row.item.value) : null, description: row.description || null,
+    document_number: row.document_number || null, complement: row.complement || null, seller_id: row.seller_id || null,
+    quantity: decimalQuantity(row.quantity), unit_price: row.unit_price, discount: options.discount === false ? '0.00' : row.discount,
+    ...(options.charges ? { freight: row.freight, other_costs: row.other_costs, other_expenses: row.other_expenses } : {}),
+    plan_id: row.plan_id || null, allocation: row.allocation,
+  };
+}
+
 export function composeEntry(items: ItemState[], totals: Totals, options: {
   generalDiscount: boolean; generalCharges: boolean; charges: ChargeKey[];
 }) {

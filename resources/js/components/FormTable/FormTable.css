@@ -107,9 +107,13 @@
 /* Substitui no celular o que as colunas escondidas mostravam. */
 .form-table__narrow { display: none; }
 
-@media (max-width: 767px) {
+/* Com o menu lateral aberto, a ficha só comporta todas as colunas a partir daqui. */
+@media (max-width: 1099px) {
   .form-table__narrow { display: block; }
   .form-table .form-table__wide { display: none; }
+}
+
+@media (max-width: 767px) {
   .form-table .form-table__amount { width: 104px; }
 }
 
@@ -122,7 +126,7 @@
   .form-table__toolbar > span { text-align: end; }
 
   .form-table :is(th, td):not(tfoot td, [colspan]) { padding-inline: 4px; font-size: 12px; }
-  .form-table > thead > tr > th { font-size: 11px; letter-spacing: -0.2px; }
+  .form-table > thead > tr > th { font-size: 10px; letter-spacing: -0.3px; overflow-wrap: normal; }
   .form-table .form-table__selection { width: 28px; }
   .form-table .form-table__amount { width: 76px; }
   .form-table .form-table__edit { width: 42px; }

@@ -20,6 +20,9 @@ export type PaymentState = {
 export type ScheduleRow = { due_on: string; amount: string };
 // Sem `first_on` e `schedule`, vale o prazo da maquineta.
 // `terminal_name` identifica a maquineta inativa ao corrigir uma baixa.
+// Mesmo limite de CardModality, no servidor.
+export const PURCHASE_LIMIT = 24;
+
 export type CardState = { terminal_id?: string; terminal_name?: string; modality?: string; installments?: number; first_on?: string; schedule?: ScheduleRow[]; restored?: boolean };
 export type CycleRow = { closing_on: string; due_on: string; amount: string };
 // Sem `first_on` e `schedule`, valem os dias do cartão. `card_name` identifica o cartão inativo ao corrigir uma baixa.
@@ -69,7 +72,7 @@ export function cardFor(methods: CardMethod[], method: string, card: CardState =
 export function cardPayload(card: CardState = {}, terminals: TerminalOption[], amount?: number) {
   return {
     terminal_id: card.terminal_id || (terminals.length === 1 ? terminals[0].value : null), modality: card.modality || null,
-    installments: card.modality === 'installments' ? Math.max(2, card.installments ?? 2) : 1, first_on: card.first_on || null, schedule: scheduleFor(card, amount),
+    installments: card.modality === 'installments' ? card.installments ?? 2 : 1, first_on: card.first_on || null, schedule: scheduleFor(card, amount),
   };
 }
 type Part = { principal?: string; discount?: string; interest?: string; fine?: string };

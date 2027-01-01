@@ -34,7 +34,7 @@ export default function EditableTable<Row>({
   rowInvalid?: (index: number) => boolean;
 }) {
   const id = useId();
-  const narrow = useMediaQuery('(max-width: 767px)');
+  const narrow = useMediaQuery('(max-width: 1099px)');
   const columns = narrow ? allColumns.filter(({ className }) => !className?.includes('form-table__wide')) : allColumns;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);

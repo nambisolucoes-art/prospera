@@ -28,6 +28,7 @@ final readonly class EntryDetailsQuery
         private CorporatePurchaseDetailsQuery $corporate,
         private CorporateRefundQuery $corporateRefunds,
         private ListAttachmentsQuery $attachments,
+        private EntryRenegotiationQuery $renegotiation,
     ) {}
 
     /** @return array<string,mixed> */
@@ -40,6 +41,8 @@ final readonly class EntryDetailsQuery
             ->where($table.'.id', $entry->counterpartyId())->first(['people.name', 'people.document', $table.'.active']);
         $installments = $this->installments($entry, $context->today->toDateString());
         $settledAll = collect($installments)->every(static fn (array $row): bool => $row['status'] === 'settled');
+        $renegotiated = collect($installments)->contains(static fn (array $row): bool => $row['status'] === 'renegotiated');
+        $pending = collect($installments)->contains(static fn (array $row): bool => $row['balance'] !== '0.00');
         $settledAny = collect($installments)->contains(static fn (array $row): bool => $row['settled'] !== '0.00');
 
         return [
@@ -54,21 +57,22 @@ final readonly class EntryDetailsQuery
             'net' => $entry->net_amount, 'modes' => $entry->charge_modes, 'freight_mode' => $entry->freight_mode,
             'freight_treatment' => $entry->freight_treatment, 'freight_included' => $entry->freight_included,
             'status' => match (true) {
-                $entry->canceled_at !== null => 'canceled', $settledAll => 'settled', $settledAny => 'partial', default => 'open',
+                $entry->canceled_at !== null => 'canceled', $renegotiated && ! $pending => 'renegotiated', $settledAll => 'settled', $settledAny => 'partial', default => 'open',
             },
             'canceled' => $entry->canceled_at === null ? null : [
                 'at' => $entry->canceled_at->toIso8601ZuluString(), 'reason' => $entry->cancel_reason,
                 'by' => DB::table('users')->where('id', $entry->canceled_by)->value('name'),
             ],
             // Com baixa ou devolução, itens e valores só se consultam.
-            'locked' => $entry->canceled_at !== null || $settledAny || $entry->hasStandingRefund()
-                || in_array($entry->origin, ['refund', 'card_fee'], true),
+            'locked' => $entry->canceled_at !== null || $settledAny || $renegotiated || $entry->hasStandingRefund()
+                || in_array($entry->origin, ['refund', 'card_fee', FinancialEntry::RENEGOTIATED], true),
             // Com devolução valendo, nem parcelas nem itens mudam, mesmo que o saldo tenha voltado inteiro.
             'refunded' => $entry->hasStandingRefund(), 'refundable' => $this->refundable->total($entry->id)->decimal(),
-            'counterparty_locked' => $entry->hasSettlementHistory(),
+            'renegotiated' => $renegotiated,
+            'counterparty_locked' => $entry->hasSettlementHistory() || $entry->hasRenegotiationHistory(),
             'last_sequence' => $entry->last_sequence, 'numbering_locked' => $entry->sequence_locked_at !== null,
             'items' => $this->items($entry), 'installments' => $installments, 'settlements' => $this->settlements($context, $entry),
-            'related' => $this->related($entry), 'attachments' => $this->attachments->execute($entry->id),
+            'renegotiations' => $this->renegotiation->chain($entry), 'related' => $this->related($entry), 'attachments' => $this->attachments->execute($entry->id),
             // Parte desta devolução que ainda depende do depósito da operadora.
             'withheld_by' => $entry->card_transaction_id === null ? null
                 : DB::table('card_transactions')->where('id', $entry->card_transaction_id)->value('terminal_name'),
@@ -86,7 +90,8 @@ final readonly class EntryDetailsQuery
         $sellers = DB::table('employees')->join('people', 'people.id', '=', 'employees.person_id')
             ->where('employees.company_id', $entry->company_id)->pluck('people.name', 'employees.id');
         $apportioned = DB::table('financial_settlement_apportionments')
-            ->whereIn('entry_item_id', $lines->keys())->distinct()->pluck('entry_item_id')->flip();
+            ->whereIn('entry_item_id', $lines->keys())->distinct()->pluck('entry_item_id')
+            ->merge(DB::table('financial_renegotiation_apportionments')->whereIn('entry_item_id', $lines->keys())->distinct()->pluck('entry_item_id'))->flip();
 
         return array_values(DB::table('financial_entry_items')->where('entry_id', $entry->id)->orderBy('position')->get()
             ->map(static function (\stdClass $item) use ($lines, $sellers, $apportioned): array {
@@ -96,13 +101,14 @@ final readonly class EntryDetailsQuery
                     ->map(static fn (\stdClass $line): Money => Money::of($line->net_amount))->all())->decimal();
 
                 return [
-                    'id' => $item->id, 'item_id' => (string) $item->item_id, 'description' => $item->description,
+                    'id' => $item->id, 'nature' => $item->nature, 'charges' => $item->charges_amount, 'item_id' => (string) $item->item_id, 'description' => $item->description,
                     'unit' => $item->unit_label, 'document_number' => $item->document_number, 'complement' => $item->complement,
                     'seller_id' => $item->seller_id === null ? null : (string) $item->seller_id,
                     'seller' => $sellers->get($item->seller_id), 'quantity' => rtrim(rtrim((string) $item->quantity, '0'), '.'),
                     'unit_price' => Money::of($item->unit_price)->decimal(), 'gross' => $item->gross_amount,
                     'discount' => $item->discount_amount, 'net' => $item->net_amount, 'freight' => $sum('freight'),
                     'other_costs' => $sum('other_costs'), 'other_expenses' => $sum('other_expenses'),
+                    'correction' => $sum(EntryLine::CORRECTION), 'interest' => $sum(EntryLine::INTEREST), 'fine' => $sum(EntryLine::FINE),
                     'plan_id' => $item->plan_id, 'plan' => $item->plan_id === null ? null : $item->plan_code.' '.$item->plan_name,
                     'removable' => ! $apportioned->has($item->id),
                     'allocation' => $own->where('type', EntryLine::ITEM)->whereNotNull('center_id')
@@ -121,8 +127,8 @@ final readonly class EntryDetailsQuery
             ->leftJoin('payment_methods as method', 'method.id', '=', 'installment.payment_method_id')
             ->where('installment.entry_id', $entry->id)->orderBy('installment.sequence')
             ->get(['installment.*', 'method.name as method']);
-        $history = DB::table('financial_settlement_installments')->whereIn('installment_id', $rows->pluck('id'))
-            ->distinct()->pluck('installment_id')->flip();
+        $history = DB::table('financial_settlement_installments')->whereIn('installment_id', $rows->pluck('id'))->distinct()->pluck('installment_id')
+            ->merge(DB::table('financial_renegotiation_installments')->whereIn('installment_id', $rows->pluck('id'))->distinct()->pluck('installment_id'))->flip();
 
         $changes = DB::table('financial_installment_reschedules as change')->join('users', 'users.id', '=', 'change.user_id')
             ->whereIn('change.installment_id', $rows->pluck('id'))->orderBy('change.sequence')
@@ -132,13 +138,15 @@ final readonly class EntryDetailsQuery
         return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $refundable): array {
             $amount = Money::of($row->amount);
             $settled = Money::of($row->settled_amount);
-            $status = ListEntriesQuery::status($entry->canceled_at !== null, $amount, $settled);
+            $renegotiated = Money::of($row->renegotiated_amount);
+            $status = ListEntriesQuery::status($entry->canceled_at !== null, $amount, $settled, $renegotiated);
             $due = substr((string) $row->due_on, 0, 10);
 
             return [
                 'id' => $row->id, 'sequence' => $row->sequence, 'due_on' => $due,
                 'original_due_on' => substr((string) $row->original_due_on, 0, 10), 'amount' => $amount->decimal(),
-                'settled' => $settled->decimal(), 'balance' => $amount->minus($settled)->decimal(),
+                'settled' => $settled->decimal(), 'renegotiated' => $renegotiated->decimal(),
+                'balance' => $amount->minus($settled)->minus($renegotiated)->decimal(),
                 'description' => $row->description, 'document_number' => $row->document_number,
                 'payment_method_id' => $row->payment_method_id === null ? null : (string) $row->payment_method_id,
                 'method' => $row->method, 'status' => $status, 'has_history' => $history->has($row->id),

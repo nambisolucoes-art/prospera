@@ -25,7 +25,7 @@ final readonly class EntryReportCsv
         $file = new CsvFile([
             ...($receivable ? [] : ['Tipo']), $receivable ? 'Cliente' : 'Fornecedor', 'CPF/CNPJ', 'Telefone', 'Lançamento', 'Parcela',
             'Descrição', 'Documento', 'Emissão', 'Competência', 'Vencimento', $receivable ? 'Recebimento' : 'Pagamento', 'Banco/Conta',
-            'Forma prevista', 'Valor', 'Acréscimos', 'Descontos', $receivable ? 'Recebido' : 'Pago', 'Saldo', 'Situação',
+            'Forma prevista', 'Valor', 'Acréscimos', 'Descontos', $receivable ? 'Recebido' : 'Pago', 'Renegociado', 'Saldo', 'Situação',
         ]);
 
         foreach ($rows as $row) {
@@ -35,14 +35,14 @@ final readonly class EntryReportCsv
                 (string) $row->number, $row->installment, CsvFile::text($row->description), CsvFile::text($row->document),
                 $date($row->issuedOn), $month.'/'.$year, $date($row->dueOn), $date($row->settledOn), CsvFile::text($row->accounts),
                 CsvFile::text($row->method), $money($row->amount), $money($row->charges), $money($row->discount), $money($row->paid),
-                $money($row->balance), $row->situation(),
+                $money($row->renegotiated), $money($row->balance), $row->situation(),
             ]);
         }
         foreach ($bills as $bill) {
             $file->write([
                 'Fatura de cartão', CsvFile::text($bill['card']), '', '', '', '', CsvFile::text($bill['description']), '',
                 $date($bill['closed_on']), (string) $bill['reference'], $date($bill['due_on']), '', '', '', $money(Money::of($bill['total'])), '0,00',
-                '0,00', $money(Money::of($bill['paid'])), $money(Money::of($bill['total'])->minus(Money::of($bill['paid']))),
+                '0,00', $money(Money::of($bill['paid'])), '0,00', $money(Money::of($bill['total'])->minus(Money::of($bill['paid']))),
                 EntryReportPdf::billStatus($bill),
             ]);
         }

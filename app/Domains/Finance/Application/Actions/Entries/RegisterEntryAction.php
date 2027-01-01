@@ -159,6 +159,21 @@ final readonly class RegisterEntryAction
         ], $composition, [['due_on' => $on->toDateString(), 'amount' => $composition->net->decimal(), 'key' => 'refund']]);
     }
 
+    /**
+     * Título gerado por renegociação: mesma contraparte do original, com itens transportados e novos já compostos.
+     *
+     * @return array{entry:FinancialEntry,installments:array<string,int>}
+     */
+    public function renegotiated(
+        FinanceContext $context,
+        EntryDirection $direction,
+        EntryInput $input,
+        EntryComposition $composition,
+        int $submissionId,
+    ): array {
+        return $this->insert($context, $direction, $input, $composition, $submissionId, FinancialEntry::RENEGOTIATED, null);
+    }
+
     /** Taxa que a operadora descontou de um depósito. */
     public function cardFee(
         FinanceContext $context,

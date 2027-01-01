@@ -40,3 +40,14 @@ export function allocateCents(total: number, weights: number[]): number[] {
   }
   return parts.map(({ cents }) => (total < 0 ? -cents : cents));
 }
+
+// Percentual digitado, com duas casas, como o servidor recebe. Acima disso, o servidor recusa.
+export function percentValue(typed: string): string {
+  const match = /^(\d{1,5})(?:[.,](\d{0,2}))?$/.exec(typed.trim());
+  return match ? `${Number(match[1])}.${(match[2] ?? '').padEnd(2, '0')}` : typed.trim() ? typed.trim() : '0.00';
+}
+
+// Percentual sobre um valor, arredondado uma vez, meio para cima. Mesmo critério do servidor.
+export function percentCents(base: number, typed: string): number {
+  return Number((BigInt(base) * BigInt(toCents(percentValue(typed))) + 5000n) / 10000n);
+}

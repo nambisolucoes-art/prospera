@@ -7,16 +7,21 @@ import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
 import { formatDate, formatTimestamp } from '@/utils/businessDates';
 import { formatCents, formatMoney, toCents } from '@/utils/money';
+import RenegotiationDetails from './RenegotiationDetails';
 import { refundOutcomes, useEntryScope, type Direction, type EntryDetails, type EntryRow, type SettlementDetails } from './Entry.types';
 
-export type EntryEvent = 'paid' | 'rescheduled' | 'refunded' | 'reversed' | 'withheld';
+export type EntryEvent = 'paid' | 'renegotiated' | 'generated' | 'refunded' | 'reversed' | 'withheld';
 type Shown = { kind: EntryEvent; icon: string; label: string };
+
+export const moved = (row: EntryRow) => toCents(row.renegotiated) > 0;
 
 function eventsOf(row: EntryRow, direction: Direction): Shown[] {
   const receiving = direction === 'receivable';
   return [
     row.settlements > 0 && { kind: 'paid', icon: 'fa-check-square-o', label: receiving ? 'Informações do recebimento' : 'Informações do pagamento' },
-    row.rescheduled && { kind: 'rescheduled', icon: 'fa-calendar', label: 'Renegociada' },
+    // Um ícone só: a janela mostra de onde a dívida veio e para onde foi.
+    row.deal_id !== null && row.status !== 'canceled' && { kind: moved(row) ? 'renegotiated' : 'generated', icon: 'fa-exchange',
+      label: moved(row) ? 'Renegociado' : 'Gerado por renegociação' },
     (row.refunded || row.undone || row.origin === 'refund') && {
       kind: 'refunded', icon: 'fa-reply', label: row.origin === 'refund' ? 'Devolução' : row.undone ? receiving ? 'Venda cancelada' : 'Compra cancelada' : 'Com devolução',
     },
@@ -53,7 +58,6 @@ function Payments({ title, rows }: { title: string; rows: SettlementDetails[] })
 
 function EventDetails({ entry, row, event }: { entry: EntryDetails; row: EntryRow; event: EntryEvent }) {
   const { direction } = useEntryScope();
-  const installment = entry.installments.find(({ id }) => id === row.id);
   const part = (settlement: SettlementDetails) => settlement.installments.find(({ installment_id: id }) => id === row.id);
   const empty = <p>Não há mais registro valendo. Atualize a listagem.</p>;
 
@@ -73,17 +77,6 @@ function EventDetails({ entry, row, event }: { entry: EntryDetails; row: EntryRo
       ]} />
       <Payments title={direction === 'receivable' ? 'Recebimentos' : 'Pagamentos'} rows={rows} />
       {others.length > 1 && <p className="formField__hint">Os valores da tabela cobrem as parcelas {others.join(', ')}.</p>}
-    </>;
-  }
-  if (event === 'rescheduled') {
-    if (!installment?.changes.length) return empty;
-    return <>
-      <FactList facts={[['Vencimento original', formatDate(installment.original_due_on)], ['Vencimento atual', formatDate(installment.due_on)], ['Valor', formatMoney(installment.amount)]]} />
-      <FormTable label="Mudanças de vencimento" title="Mudanças de vencimento" striped columnCount={4} header={<>
-        <th scope="col">De</th><th scope="col">Para</th><th scope="col" className="form-table__amount">Saldo</th><th scope="col">Motivo</th></>}>
-        {installment.changes.map((change) => <tr key={change.id}><td>{formatDate(change.from)}</td><td>{formatDate(change.to)}</td><td>{formatMoney(change.balance)}</td>
-          <td>{change.reason}<small className="entry-marks">{change.undone ? 'Desfeita. ' : change.kind === 'correction' ? 'Correção de digitação. ' : change.kind === 'undo' ? 'Volta ao vencimento anterior. ' : ''}{change.user}, {formatTimestamp(change.at)}</small></td></tr>)}
-      </FormTable>
     </>;
   }
   if (event === 'refunded') {
@@ -112,10 +105,14 @@ function EventDetails({ entry, row, event }: { entry: EntryDetails; row: EntryRo
 }
 
 const titles: Record<Exclude<EntryEvent, 'paid'>, string> = {
-  rescheduled: 'Informações da renegociação', refunded: 'Informações da devolução', reversed: 'Informações do estorno', withheld: 'A descontar pela operadora',
+  renegotiated: 'Informações da renegociação', generated: 'Informações da renegociação', refunded: 'Informações da devolução', reversed: 'Informações do estorno', withheld: 'A descontar pela operadora',
 };
 
-export function EntryEventDialog({ row, event, onClose }: { row: EntryRow; event: EntryEvent; onClose: () => void }) {
+export function EntryEventDialog({ row, event, undoing, onSaved, onClose }: {
+  row: EntryRow; event: EntryEvent;
+  // Já abre no estorno da renegociação.
+  undoing?: boolean; onSaved: () => Promise<unknown>; onClose: () => void;
+}) {
   const { text, direction } = useEntryScope();
   const url = useContextUrl()(`${text.path}/${row.entry_id}`);
   const [entry, setEntry] = useState<EntryDetails>();
@@ -130,6 +127,7 @@ export function EntryEventDialog({ row, event, onClose }: { row: EntryRow; event
     onClose={onClose}>
     <p className="entry-dialog__subject">{row.title}, parcela {row.sequence}/{row.count}, {row.counterparty}</p>
     {failure ? <p role="alert" className="formField__error">{failure}</p>
-      : entry ? <EventDetails entry={entry} row={row} event={event} /> : <BusyRegion busy label="Carregando" />}
+      : entry ? event === 'renegotiated' || event === 'generated'
+        ? <RenegotiationDetails entry={entry} role={event} installment={row.id} undoing={undoing} onSaved={onSaved} onClose={onClose} /> : <EventDetails entry={entry} row={row} event={event} /> : <BusyRegion busy label="Carregando" />}
   </Modal>;
 }

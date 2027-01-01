@@ -60,6 +60,9 @@ class FinancialEntry extends Model implements Auditable
 {
     use AuditsChanges;
 
+    /** Origem do título gerado por renegociação. */
+    public const RENEGOTIATED = 'renegotiated';
+
     protected $attributes = ['origin' => 'manual', 'freight_mode' => 'none', 'version' => 1];
 
     protected function casts(): array
@@ -133,6 +136,49 @@ class FinancialEntry extends Model implements Auditable
         }
     }
 
+    /** Número do título que recebeu o saldo deste, enquanto a renegociação vale. */
+    /** Número do último título gerado por renegociação vigente de alguma parcela deste. */
+    public function renegotiatedInto(): ?int
+    {
+        $number = DB::table('financial_renegotiations as renegotiation')
+            ->join('financial_entries as generated', 'generated.id', '=', 'renegotiation.generated_entry_id')
+            ->where('renegotiation.original_entry_id', $this->id)->whereNull('renegotiation.undone_at')->orderByDesc('renegotiation.id')->value('generated.number');
+
+        return $number === null ? null : (int) $number;
+    }
+
+    /** Cancelar e devolver valem para o título inteiro: nenhuma parcela pode estar em uma renegociação vigente. */
+    public function ensureNotRenegotiated(string $field = '_form'): void
+    {
+        $number = $this->renegotiatedInto();
+        if ($number !== null) {
+            throw ValidationException::withMessages([
+                $field => "Este lançamento tem parcela renegociada no lançamento {$number}. Estorne a renegociação antes.",
+            ]);
+        }
+    }
+
+    /** @param array<array-key,int> $installmentIds Parcela renegociada não aceita baixa, estorno nem outra renegociação */
+    public function ensureInstallmentsFree(array $installmentIds): void
+    {
+        $row = DB::table('financial_renegotiation_installments as part')
+            ->join('financial_renegotiations as deal', 'deal.id', '=', 'part.renegotiation_id')
+            ->join('financial_entries as generated', 'generated.id', '=', 'deal.generated_entry_id')
+            ->where('deal.original_entry_id', $this->id)->whereNull('deal.undone_at')->whereIn('part.installment_id', $installmentIds)
+            ->orderBy('part.sequence')->first(['part.sequence', 'generated.number']);
+        if ($row !== null) {
+            throw ValidationException::withMessages([
+                '_form' => "A parcela {$row->sequence} foi renegociada no lançamento {$row->number}. Estorne a renegociação antes.",
+            ]);
+        }
+    }
+
+    public function hasOpenBalance(): bool
+    {
+        return DB::table('financial_installments')->where('entry_id', $this->id)
+            ->whereRaw('amount - settled_amount - renegotiated_amount > 0')->exists();
+    }
+
     public function counterpartyId(): int
     {
         return (int) ($this->customer_id ?? $this->supplier_id);
@@ -141,6 +187,12 @@ class FinancialEntry extends Model implements Auditable
     public function hasSettledAmount(): bool
     {
         return DB::table('financial_installments')->where('entry_id', $this->id)->where('settled_amount', '>', 0)->exists();
+    }
+
+    /** Acordo desta dívida, mesmo estornado: a cadeia liga títulos da mesma contraparte. */
+    public function hasRenegotiationHistory(): bool
+    {
+        return DB::table('financial_renegotiations')->where('original_entry_id', $this->id)->exists();
     }
 
     public function hasSettlementHistory(): bool

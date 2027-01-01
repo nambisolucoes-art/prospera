@@ -7,6 +7,7 @@ namespace App\Domains\Finance\Application\Actions\Entries;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Actions\Engine\AssertFinancialPeriodOpenAction;
+use App\Domains\Finance\Application\Data\Entries\EntryInput;
 use App\Domains\Finance\Application\Data\Entries\UpdateEntryData;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\ChargeType;
@@ -45,21 +46,27 @@ final readonly class UpdateEntryAction
             $input = $data->entry;
             $before = self::summary($entry->id);
 
-            if ($entry->origin === 'refund' || $entry->origin === 'card_fee' || $entry->hasStandingRefund()) {
+            // Com parcela renegociada, itens e valores ficam como estavam. O resto do título segue editável.
+            $deal = $entry->renegotiatedInto() !== null;
+            if ($entry->origin === 'refund' || $entry->origin === 'card_fee' || $entry->hasStandingRefund()
+                || ($deal && ! $entry->hasOpenBalance())) {
                 $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
                 $entry->fill(['notes' => $input->notes]);
-            } elseif ($entry->hasSettledAmount()) {
+            } elseif ($deal || $entry->hasSettledAmount() || $entry->origin === FinancialEntry::RENEGOTIATED) {
                 $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
                 $entry->fill(['notes' => $input->notes, 'description' => $input->description, 'document_number' => $input->documentNumber]);
                 $this->annotateItems($entry, $input->items);
                 $this->syncInstallments->execute($entry, $input->installments, Money::of($entry->net_amount));
             } else {
+                if (count($input->items) > 100) {
+                    throw ValidationException::withMessages(['items' => EntryInput::messages()['items.max']]);
+                }
                 $this->assertPeriodOpen->execute($context, $entry->issued_on, 'issued_on');
                 $this->assertPeriodOpen->execute($context, $input->issuedOn, 'issued_on');
                 if ($input->counterpartyId !== $entry->counterpartyId()) {
-                    if ($entry->hasSettlementHistory()) {
+                    if ($entry->hasSettlementHistory() || $entry->hasRenegotiationHistory()) {
                         throw ValidationException::withMessages([
-                            'counterparty_id' => 'Este lançamento já teve baixa. A contraparte não pode mudar.',
+                            'counterparty_id' => 'Este lançamento já teve baixa ou renegociação. A contraparte não pode mudar.',
                         ]);
                     }
                     $this->register->ensureCounterparty($context, $direction, $input->counterpartyId, 'counterparty_id');
@@ -71,10 +78,12 @@ final readonly class UpdateEntryAction
                 $apportioned = DB::table('financial_settlement_apportionments')
                     ->join('financial_entry_items', 'financial_entry_items.id', '=', 'financial_settlement_apportionments.entry_item_id')
                     ->where('financial_entry_items.entry_id', $entry->id)->whereNotIn('financial_entry_items.id', $kept)
-                    ->exists();
+                    ->exists() || DB::table('financial_renegotiation_apportionments as part')
+                    ->join('financial_entry_items as item', 'item.id', '=', 'part.entry_item_id')
+                    ->where('item.entry_id', $entry->id)->whereNotIn('item.id', $kept)->exists();
                 if ($apportioned) {
                     throw ValidationException::withMessages([
-                        'items' => 'Um item com histórico de baixa não pode ser removido. Altere o item em vez de excluir.',
+                        'items' => 'Um item com histórico de baixa ou renegociação não pode ser removido. Altere o item em vez de excluir.',
                     ]);
                 }
 
@@ -128,6 +137,7 @@ final readonly class UpdateEntryAction
         if ($action === 'cancel') {
             $this->authorize->execute(EntryDirection::Payable, 'cancel', $node);
             $this->assertPeriodOpen->execute($context, $linked->issued_on, 'freight_entry_action');
+            $linked->ensureNotRenegotiated('freight_entry_action');
             if ($linked->hasSettledAmount() || $linked->hasStandingRefund()) {
                 throw ValidationException::withMessages([
                     'freight_entry_action' => 'A despesa de frete '.$linked->number.' tem baixa. Estorne antes ou escolha manter.',

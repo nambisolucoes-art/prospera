@@ -15,14 +15,14 @@ function ItemDialog({ initial, items, compose, errors, perItemCharges, generalDi
 }) {
   const { options } = useEntryScope();
   const [draft, setDraft] = useState(initial);
-  const [issues, setIssues] = useState<ApiErrors>({});
+  const [attempted, setAttempted] = useState(false);
   const found = items.findIndex(({ key }) => key === draft.key);
   const position = found < 0 ? items.length : found;
   const amounts = compose(found < 0 ? [...items, draft] : items.map((item) => item.key === draft.key ? draft : item)).rows[position];
 
-  function save(again: boolean) {
+  function missing(): ApiErrors {
     const points = draft.allocation.reduce((sum, { percent }) => sum + Math.round(Number(percent) * 100), 0);
-    const next: ApiErrors = {
+    return {
       ...(draft.item ? {} : { item_id: 'Selecione o item.' }),
       ...(Number(decimalQuantity(draft.quantity)) > 0 ? {} : { quantity: 'Informe a quantidade.' }),
       ...(amounts.gross > 0 && amounts.discount > amounts.gross ? { discount: 'O desconto não pode passar do valor do item.' } : {}),
@@ -30,21 +30,28 @@ function ItemDialog({ initial, items, compose, errors, perItemCharges, generalDi
       ...(options.requirements.cost_center_required && !points ? { allocation: 'Informe ao menos um centro de custos.' }
         : points > 0 && points !== 10000 ? { allocation: 'Os centros de custos precisam somar 100%.' } : {}),
     };
-    setIssues(next);
-    if (Object.keys(next).length) return false;
+  }
+
+  function save(again: boolean) {
+    setAttempted(true);
+    if (Object.keys(missing()).length) return false;
     onSave(draft);
-    if (again) setDraft(emptyItem());
+    if (again) {
+      setDraft(emptyItem());
+      setAttempted(false);
+    }
     return true;
   }
 
   return <RowDialog size="large" title={found < 0 ? 'Adicionar item' : 'Editar item'} again={found < 0} onSave={save} onClose={onClose}>
-    <EntryItemFields key={draft.key} state={draft} amounts={amounts} errors={{ ...rowErrors(errors, `items.${position}.`), ...issues }}
+    <EntryItemFields key={draft.key} state={draft} amounts={amounts} errors={{ ...(draft === initial ? rowErrors(errors, `items.${position}.`) : {}), ...(attempted ? missing() : {}) }}
       perItemCharges={perItemCharges} generalDiscount={generalDiscount} onChange={(change) => setDraft({ ...draft, ...change })} />
   </RowDialog>;
 }
 
 // Itens do lançamento. Cada um é preenchido em janela, e a tabela mostra o resultado.
-export default function EntryItems({ suggestedPrice, onChange, ...props }: Props & {
+export default function EntryItems({ suggestedPrice, label = 'Itens', required = true, onChange, ...props }: Props & {
+  label?: string; required?: boolean;
   // Valor que o primeiro item já traz, como a diferença de uma fatura.
   suggestedPrice?: string; onChange: (items: ItemState[]) => void;
 }) {
@@ -59,7 +66,7 @@ export default function EntryItems({ suggestedPrice, onChange, ...props }: Props
   const failure = (position: number) => Object.values(rowErrors(errors, `items.${position}.`))[0];
 
   return <>
-    <EditableTable label="Itens" required error={errors.items} rowInvalid={(index) => failure(index) !== undefined} rows={items} rowKey={({ key }) => key} rowName={(item) => item.description || item.item?.label || 'item'}
+    <EditableTable label={label} required={required} error={errors.items} rowInvalid={(index) => failure(index) !== undefined} rows={items} rowKey={({ key }) => key} rowName={(item) => item.description || item.item?.label || 'item'}
       empty="Nenhum item adicionado." addLabel="Adicionar item" editLabel="Editar" removable={({ removable }) => removable}
       onAdd={() => setEditing({ ...emptyItem(), ...(suggestedPrice && !items.length ? { unit_price: suggestedPrice } : {}) })}
       onEdit={setEditing} onRemove={(keys) => onChange(items.filter(({ key }) => !keys.includes(key)))}

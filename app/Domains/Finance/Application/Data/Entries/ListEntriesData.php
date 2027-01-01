@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Validator;
 final readonly class ListEntriesData
 {
     /** Cada parcela está em exatamente uma, a mesma que a listagem mostra. */
-    public const STATUSES = ['open', 'overdue', 'partial', 'partial_overdue', 'settled', 'canceled'];
+    public const STATUSES = ['open', 'overdue', 'partial', 'partial_overdue', 'settled', 'renegotiated', 'canceled'];
 
     /** O que já aconteceu com a parcela, em qualquer situação. */
-    public const MARKS = ['rescheduled', 'refunded', 'reversed'];
+    public const MARKS = ['generated', 'refunded', 'reversed'];
 
     /**
      * @param  list<string>  $statuses  Vazio traz todas
@@ -54,7 +54,7 @@ final readonly class ListEntriesData
             'search' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', 'string', self::listOf([...self::STATUSES, 'all'])],
             'mark' => ['nullable', 'string', self::listOf(self::MARKS)],
-            'date_type' => ['nullable', 'in:due,issued,settled,canceled,rescheduled'],
+            'date_type' => ['nullable', 'in:due,issued,settled,canceled,renegotiated'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'competence_from' => ['nullable', Competence::RULE],

@@ -171,7 +171,7 @@ final readonly class EntryReportPdf
         $striped = true;
         foreach ($rows as $row) {
             $texts = [
-                $this->wrap($row->document, 82), $this->wrap($row->description.($row->canceled ? '*' : ''), 205),
+                $this->wrap($row->document, 82), $this->wrap($row->label(), 205),
                 $this->wrap(trim($row->counterparty.' '.$row->counterpartyDocument), 305),
             ];
             $accounts = $this->wrap($row->accounts, 330);
@@ -222,7 +222,7 @@ final readonly class EntryReportPdf
     {
         $texts = [
             'counterparty' => trim($row->counterparty.' '.$row->counterpartyDocument),
-            'description' => $row->description.($row->canceled ? '*' : ''), 'document' => $row->document,
+            'description' => $row->label(), 'document' => $row->document,
             'issued' => $this->date($row->issuedOn), 'due' => $this->date($row->dueOn), 'settled' => $this->date($row->settledOn),
             'account' => $row->accounts, 'value' => $this->money($row->total()),
         ];

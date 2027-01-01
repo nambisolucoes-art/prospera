@@ -1,0 +1,5 @@
+.action-menu__item { display: block; width: 100%; padding: 6px 14px; border: 0; background: none; color: inherit; font-size: 13px; line-height: 1.4; text-align: start; }
+.action-menu__item:is(:hover, :focus-visible):not([aria-disabled="true"]) { background: #ebeff2; }
+.action-menu__item:focus-visible { outline: 2px solid var(--bold-color-primary); outline-offset: -2px; }
+.action-menu__item[aria-disabled="true"] { color: var(--bold-color-legacy-muted); cursor: default; }
+.action-menu > .selectControl__menu { min-width: 190px; }

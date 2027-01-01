@@ -24,7 +24,7 @@ final readonly class StoreEntryAction
         $lines = [];
         foreach ($composition->items as $position => $item) {
             $values = [
-                ...$scope, 'position' => $position + 1, 'item_id' => $item->itemId, 'description' => $item->description,
+                ...$scope, 'position' => $position + 1, 'item_id' => $item->itemId, 'nature' => $item->nature, 'description' => $item->description,
                 'unit' => $item->unit, 'unit_label' => $item->unitLabel, 'document_number' => $item->documentNumber,
                 'complement' => $item->complement, 'seller_id' => $item->sellerId, 'quantity' => $item->quantity,
                 'unit_price' => $item->unitPrice, 'gross_amount' => $item->gross->decimal(),

@@ -454,7 +454,7 @@ final class FinancialSettlementTest extends TestCase
         ]);
         $dates = fn (): array => array_map(static fn ($value): string => substr((string) $value, 0, 10),
             (array) DB::table('financial_installments')->where('id', $id)->first(['due_on', 'original_due_on']));
-        $marked = fn (): int => $this->getJson($base.'?status=all&mark=rescheduled')->assertOk()->json('rows.total');
+        $marked = fn (): int => $this->getJson($base.'?status=all&mark=generated')->assertOk()->json('rows.total');
 
         $edit('2027-01-11')->assertOk();
         $edit('2027-01-09')->assertJsonValidationErrors('installments.0.due_on');
@@ -519,8 +519,8 @@ final class FinancialSettlementTest extends TestCase
         $this->assertCount(3, $lines);
         $this->assertStringContainsString('"Ana Cliente";11.444.777/0001-61;', $lines[1]);
         $this->assertStringContainsString(';Consultoria;', $lines[1]);
-        $this->assertStringContainsString(';10/01/2027;Caixa;;60,00;0,00;0,00;20,00;40,00;Parcial', $lines[1]);
-        $this->assertStringEndsWith(';35,00;0,00;0,00;0,00;0,00;Cancelada', $lines[2]);
+        $this->assertStringContainsString(';10/01/2027;Caixa;;60,00;0,00;0,00;20,00;0,00;40,00;Parcial', $lines[1]);
+        $this->assertStringEndsWith(';35,00;0,00;0,00;0,00;0,00;0,00;Cancelada', $lines[2]);
 
         // Cada filtro novo encontra e exclui, na tela e no arquivo.
         $found = fn (string $query): int => $this->getJson($base.'?status=all&'.$query)->assertOk()->json('rows.total');
@@ -531,7 +531,7 @@ final class FinancialSettlementTest extends TestCase
             'account='.$this->cash.'&paid_method=999' => 0, 'value_from=40&value_to=60' => 1,
             'value_type=balance&value_from=40&value_to=40' => 1, 'value_type=paid&value_from=20' => 1, 'value_type=paid&value_to=19.99' => 1,
             'date_type=canceled&from=2027-01-10&to=2027-01-10' => 1, 'date_type=canceled&from=2027-01-11' => 0,
-            'date_type=rescheduled&from=2027-01-01' => 0,
+            'date_type=renegotiated&from=2027-01-01' => 0,
         ] as $query => $total) {
             $this->assertSame($total, $found($query), $query);
             $this->assertCount($total + 1, explode("\r\n", trim($csv('status=all&'.$query))), $query);

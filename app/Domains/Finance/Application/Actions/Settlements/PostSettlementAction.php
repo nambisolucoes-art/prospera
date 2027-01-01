@@ -63,6 +63,7 @@ final readonly class PostSettlementAction
         }
 
         $installments = DB::table('financial_installments')->where('entry_id', $entry->id)->get()->keyBy('id');
+        $entry->ensureInstallmentsFree(array_map(static fn (array $row): int => $references[$row['ref']] ?? (int) $row['ref'], $input->installments));
         $errors = [];
         $rows = [];
         $totals = ['principal' => Money::zero(), 'discount' => Money::zero(), 'interest' => Money::zero(), 'fine' => Money::zero()];
