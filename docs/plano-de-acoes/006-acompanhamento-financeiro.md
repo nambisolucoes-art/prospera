@@ -212,7 +212,7 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | L8 | PostgreSQL isolado: ver Medições. Trezentas gravações simultâneas misturadas (cadastro com baixa, depósito de cartão e transferência nos dois sentidos, 20 operadores) sem recusa e sem bloqueio mútuo, com espera de até 3,0 s, numeração única e totais iguais aos movimentos |
 | L8 | PostgreSQL, pelo auditor: Ajustar agenda contra compensar (10 disputas) e devolução a descontar contra depósito (16), sempre um só vencedor. Seis transferências de 80,00 com saldo de 100,00: uma gravada |
 | L8 | Pelo auditor: 3.966 comparações de contas e extratos e 3.794 de lançamentos contra cálculo independente, sem erro. Quatro cargos conferidos, sem saldo na resposta de quem não pode ver |
-| L8 | Técnicas: suíte em SQLite (543 testes, sem falha, depois da última alteração), PHPStan, `npm run check`, `audit:check`, `finance:check` sem divergência |
+| L8 | Técnicas: suíte em SQLite (539 testes, sem falha, depois da última alteração), PHPStan, `npm run check`, `audit:check`, `finance:check` sem divergência |
 
 ## Medições
 
