@@ -119,7 +119,7 @@ export function businessListTourSteps({
       ...at(
         'business-row-actions',
         'Ações de cada registro',
-        'Na última coluna, use os botões para visualizar ou editar o registro. As ações disponíveis dependem das suas permissões.',
+        'Na última coluna, use os botões para visualizar ou editar o registro. No desktop, clique duas vezes na linha para abrir a edição. As ações disponíveis dependem das suas permissões.',
         'Tabela',
       ),
       availableWith:

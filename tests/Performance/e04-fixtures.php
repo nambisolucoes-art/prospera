@@ -7,6 +7,8 @@ use App\Domains\Organization\Application\Data\Companies\CreateCompanyData;
 use App\Domains\Organization\Application\Data\Establishments\CreateEstablishmentData;
 use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
@@ -56,7 +58,7 @@ foreach ($scenarios as $key => $units) {
             'primary' => [
                 'classification' => 'headquarters',
                 'address' => ['postal_code' => '46430000', 'city' => $city, 'state' => $state, 'street' => 'Rua Central'],
-                'phone' => '7734510000',
+                'contacts' => [ContactList::entry(ContactType::Phone, '7734510000')],
             ],
         ], $account->id), $account->id);
 
@@ -68,7 +70,7 @@ foreach ($scenarios as $key => $units) {
                 'classification' => $order % 3 === 0 ? 'unregistered' : 'branch',
                 'tax_document' => cnpj($root, $order),
                 'address' => ['city' => $branchCity, 'state' => $branchState],
-                'email' => 'filial'.$order.'@e04.test',
+                'contacts' => [ContactList::entry(ContactType::Email, 'filial'.$order.'@e04.test')],
             ], $company), $company);
         }
     }

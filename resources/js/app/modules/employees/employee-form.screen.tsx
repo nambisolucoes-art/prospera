@@ -262,7 +262,7 @@ function Register({ companies = [], canCreatePeople = false, registrationTags = 
                     documentAction={searchButton} onDocumentChange={changeDocument}
                     documentLookupError={lookupError || errors.person_id} />
                   <AddressFields errors={errors} namePrefix="address" errorPrefix="address" tourTarget="person-address" />
-                  <PersonContactFields person={null} errors={errors} access={false} />
+                  <PersonContactFields person={null} errors={errors} />
                 </fieldset>
               )}
               {!found && !canCreatePeople && (
@@ -324,7 +324,8 @@ function Edit({ person, links = [], linkable = [], registrationTags = [] }: Prop
                     disabled={!canEditCentral || !person.can_edit_contacts || processing}>
                     <AddressFields initial={central.address ?? undefined} errors={errors} namePrefix="address"
                       errorPrefix="address" tourTarget="person-address" />
-                    <PersonContactFields person={central} errors={errors} access={false} />
+                    <PersonContactFields person={central} errors={errors}
+                      readOnly={!canEditCentral || !person.can_edit_contacts} />
                   </fieldset>
                 </>
               ) : (

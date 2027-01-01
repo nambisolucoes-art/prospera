@@ -324,13 +324,13 @@ function RegistrationForm({ role, companies, companyOptions, registrationTags, r
                     disabled={!existing.can_edit_contacts || blocksLink || processing}>
                     <AddressFields initial={existing.central.address ?? undefined}
                       errors={errors} namePrefix="address" errorPrefix="address" tourTarget="person-address" />
-                    <PersonContactFields person={existing.central} errors={errors} access={false} />
+                    <PersonContactFields person={existing.central} errors={errors} readOnly={!existing.can_edit_contacts} />
                   </fieldset>
                 </div>
               )}
               {canCreatePeople && !found && <>
                 <AddressFields errors={errors} namePrefix="address" errorPrefix="address" tourTarget="person-address" />
-                <PersonContactFields person={null} errors={errors} access={false} />
+                <PersonContactFields person={null} errors={errors} />
               </>}
               {found && !blocksLink && <input type="hidden" name="person_id" value={found.id} />}
               <MainFormSection title="Etiquetas" tourTarget="person-tags">

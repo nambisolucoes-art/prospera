@@ -22,7 +22,6 @@ import {
   originText, ownerBase, type HoursOverview, type ProfileFont, type ProfileNetwork, type ProfileOwner, type ProfileSection,
 } from './InstitutionalProfile.types';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
-import '@/app/modules/people/ContactFields.css';
 import './Institutional.css';
 
 type Unit = { code: string; name: string; active: boolean; primary: boolean };

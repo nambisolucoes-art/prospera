@@ -67,7 +67,6 @@ class SaasPlatformTest extends TestCase
             'name' => 'Cliente',
             'person_type' => 'company',
             'document' => '11.222.333/0001-81',
-            'email' => 'cliente@example.test',
             'plan' => 'Essencial',
             'administrator' => [
                 'name' => 'Admin da conta',
@@ -79,10 +78,11 @@ class SaasPlatformTest extends TestCase
             'details' => [
                 'trade_name' => 'Nome fantasia',
                 'address' => ['postal_code' => '01001-000', 'city' => 'São Paulo', 'state' => 'SP'],
-                'phone' => '(11) 99999-0000',
-                'whatsapp' => '(11) 99999-1111',
-                'additional_phones' => ['(11) 98888-1111', '(11) 98888-2222'],
-                'additional_emails' => [' extra@example.test '],
+                'contacts' => $this->contacts(
+                    phone: '(11) 99999-0000',
+                    billing_whatsapp: '(11) 99999-1111',
+                    email: ' Extra@example.test ',
+                ),
             ],
         ])->assertRedirect();
         $client = Client::query()->sole();
@@ -94,32 +94,30 @@ class SaasPlatformTest extends TestCase
 
         $this->getJson("$path/editar")->assertJsonPath('client.name', 'Cliente editado')
             ->assertJsonPath('client.document', '11222333000181')
-            ->assertJsonPath('client.email', 'cliente@example.test')
             ->assertJsonPath('client.details.address.postal_code', '01001000')
-            ->assertJsonPath('client.details.phone', '11999990000')
-            ->assertJsonPath('client.details.whatsapp', '11999991111');
+            ->assertJsonPath('client.details.contacts.0.value', '11999990000')
+            ->assertJsonPath('client.details.contacts.1.type', 'billing_whatsapp');
 
         $otherClient = Client::query()->create(['name' => 'Outro cliente', 'active' => true]);
         $this->getJson("$path/visualizar")->assertOk()
             ->assertJsonPath('administrator.email', 'owner@example.test')
-            ->assertJsonPath('details.additional_phones', ['11988881111', '11988882222'])
-            ->assertJsonPath('details.additional_emails', ['extra@example.test']);
+            ->assertJsonPath('details.contacts.1.value', '11999991111')
+            ->assertJsonPath('details.contacts.2.value', 'extra@example.test');
         $contacts = [
             'name' => 'Cliente editado',
             'person_type' => 'company',
             'document' => '11222333000181',
             'details' => [
-                'phone' => '11999990000',
-                'additional_phones' => ['11988882222'],
-                'additional_emails' => [''],
+                'contacts' => $this->contacts(phone: '11988882222'),
             ],
         ];
-        $this->patch($path, array_replace_recursive($contacts, ['details' => ['additional_emails' => ['inválido']]]))
-            ->assertSessionHasErrors('details.additional_emails.0');
+        $this->patch($path, [...$contacts, 'details' => ['contacts' => $this->contacts(phone: '11988882222', email: 'inválido')]])
+            ->assertSessionHasErrors('details.contacts.1.value');
+        $this->patch($path, [...$contacts, 'details' => ['contacts' => $this->contacts(email: 'so@example.test')]])
+            ->assertSessionHasErrors('details.contacts');
         $this->patch($path, $contacts)->assertSessionHasNoErrors()->assertRedirect(route('dashboard'));
         $this->getJson("$path/visualizar")->assertOk()
-            ->assertJsonPath('details.additional_phones', ['11988882222'])
-            ->assertJsonPath('details.additional_emails', [])
+            ->assertJsonPath('details.contacts', $this->contacts(phone: '11988882222'))
             ->assertJsonPath('details.address.postal_code', '01001000');
         $owner = User::whereHas('memberships', fn ($membership) => $membership->where('account_id', $client->id))->sole();
         $this->assertSame('administrator', $this->membership($owner)->assignments()->sole()->role()->sole()->system_key);
@@ -171,7 +169,7 @@ class SaasPlatformTest extends TestCase
             'name' => 'Conta convidada',
             'person_type' => 'individual',
             'document' => '529.982.247-25',
-            'details' => ['phone' => '11999990000'],
+            'details' => ['contacts' => $this->contacts(phone: '11999990000')],
             'administrator' => ['name' => 'Convidado', 'email' => 'invite@example.test', 'mode' => 'invite'],
         ])->assertRedirect(route('dashboard'))->assertSessionHas('toast', [
             'type' => 'success',
@@ -191,7 +189,7 @@ class SaasPlatformTest extends TestCase
             'name' => 'Conta sem senha',
             'person_type' => 'company',
             'document' => '11.222.333/0001-81',
-            'details' => ['phone' => '11999990000'],
+            'details' => ['contacts' => $this->contacts(phone: '11999990000')],
             'administrator' => [
                 'name' => 'Admin da conta',
                 'email' => 'admin@example.test',

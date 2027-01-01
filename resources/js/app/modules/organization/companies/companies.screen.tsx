@@ -84,7 +84,7 @@ export default function Companies({
                       onClick={(event) => record.remote(event.currentTarget, CompanyForm, `@/empresas/${company.id}/editar`)}
                       iconOnly
                       tone="primary"
-                      leftIconClass="fa fa-pencil"
+                      rowEdit leftIconClass="fa fa-pencil"
                       title="Editar cadastro"
                       aria-label={`Editar empresa ${company.name}`}
                     />

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Audit\Application\Queries;
 
 use App\Domains\Audit\Domain\Models\AuditRecord;
+use App\Support\Contacts\ContactList;
 
 final class AuditValueFormatter
 {
@@ -29,6 +30,14 @@ final class AuditValueFormatter
             return $value;
         }
 
+        if (in_array($field, ['contacts', 'details.contacts'], true) && is_array($value)) {
+            return array_map(
+                static fn (mixed $contact): mixed => is_array($contact) ? ContactList::describe($contact) : $contact,
+                $value,
+            );
+        }
+
+        // Campos do histórico anterior à lista de contatos e dos contatos profissionais.
         $phoneFields = [
             'phone',
             'whatsapp',
@@ -39,8 +48,8 @@ final class AuditValueFormatter
         ];
 
         if (in_array($field, $phoneFields, true)) {
-            $format = static fn (mixed $phone): mixed => is_string($phone) && preg_match('/^\d{10,11}$/', $phone)
-                ? preg_replace('/^(\d{2})(\d{4,5})(\d{4})$/', '($1) $2-$3', $phone)
+            $format = static fn (mixed $phone): mixed => is_string($phone)
+                ? ContactList::formatPhone($phone)
                 : $phone;
 
             return is_array($value) ? array_map($format, $value) : $format($value);

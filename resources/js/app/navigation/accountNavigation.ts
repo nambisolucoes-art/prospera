@@ -85,13 +85,13 @@ export function accountNavigation(
       key: 'chart-of-accounts',
       label: 'Plano de contas',
       href: '@/plano-de-contas',
-      iconClass: 'ti-list',
+      iconClass: 'ti-agenda',
     }),
     ...navigationEntryForPermissions(permissions, 'financial-registry', {
       key: 'cost-centers',
       label: 'Centros de custo',
       href: '@/centros-de-custo',
-      iconClass: 'ti-layers',
+      iconClass: 'ti-pie-chart',
     }),
     ...navigationEntryForPermissions(permissions, 'item-units', {
       key: 'item-units',

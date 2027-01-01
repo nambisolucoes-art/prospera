@@ -4,6 +4,8 @@ namespace Database\Seeders\Platform;
 
 use App\Domains\Platform\Application\Actions\Accounts\CreateAccountAction;
 use App\Domains\Platform\Application\Data\Accounts\CreateAccountData;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Database\Seeders\Support\FiscalDocuments;
 use Database\Seeders\Support\SeedCatalog;
 use Database\Seeders\Support\SeedsAccountScenario;
@@ -24,15 +26,17 @@ final class TenantAccountSeeder extends Seeder
 
         $data = CreateAccountData::fromInput([
             'name' => 'Grupo Horizonte Comércio Ltda',
-            'email' => 'contato@grupohorizonte.test',
             'plan' => 'Empresarial',
             'person_type' => 'company',
             'document' => FiscalDocuments::cnpj(SeedCatalog::ACCOUNT_ROOT, '0001'),
             'active' => true,
             'details' => [
                 'trade_name' => 'Grupo Horizonte',
-                'phone' => '7734210000',
-                'whatsapp' => '77999010000',
+                'contacts' => [
+                    ContactList::entry(ContactType::Phone, '7734210000'),
+                    ContactList::entry(ContactType::Whatsapp, '77999010000'),
+                    ContactList::entry(ContactType::Email, 'contato@grupohorizonte.test'),
+                ],
                 'address' => [
                     'postal_code' => '45000000',
                     'street' => 'Avenida Olívia Flores',
@@ -51,8 +55,10 @@ final class TenantAccountSeeder extends Seeder
                 'primary' => [
                     'name' => 'Supermercado Centro',
                     'classification' => 'headquarters',
-                    'phone' => '7734221000',
-                    'email' => 'centro@horizontesupermercados.test',
+                    'contacts' => [
+                        ContactList::entry(ContactType::Phone, '7734221000'),
+                        ContactList::entry(ContactType::Email, 'centro@horizontesupermercados.test'),
+                    ],
                     'address' => [
                         'postal_code' => '45000100',
                         'street' => 'Rua Grande',

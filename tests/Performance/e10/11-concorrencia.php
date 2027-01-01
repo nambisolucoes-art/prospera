@@ -2,6 +2,8 @@
 
 // Concorrência real: processos independentes (fork) disparam requisições HTTP no mesmo instante contra
 // FrankenPHP com dois workers e PostgreSQL. O estado final é conferido no banco, não só pelo status HTTP.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -62,7 +64,7 @@ $p1 = login('platform@e10.test', 'password', 'p1');
 $p2 = login('platform-revoked@e10.test', 'password', 'p2');
 $payload = fn (string $root, string $email) => [
     'name' => 'Colisão Concorrente E10', 'person_type' => 'company', 'document' => cnpj($root),
-    'details' => ['phone' => '7130001111'], 'organization_setup' => 'automatic', 'contractor_classification' => 'headquarters',
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7130001111')]], 'organization_setup' => 'automatic', 'contractor_classification' => 'headquarters',
     'administrator' => ['name' => 'Admin', 'email' => $email, 'mode' => 'manual', 'password' => E10_PASSWORD, 'password_confirmation' => E10_PASSWORD],
 ];
 $results = race([
@@ -143,7 +145,7 @@ check($j, 'Ambos administradores reativados após a prova', DB::table('account_m
 // 5. Mesmo documento cadastrado ao mesmo tempo na mesma empresa (duas sessões).
 $carlos2 = login('carlos@gartan.e10.test', label: 'c2');
 $document = cpf((string) random_int(200000000, 299999999));
-$customer = fn (string $name) => ['person_type' => 'individual', 'name' => $name, 'document' => $document, 'phone' => '7730000000'];
+$customer = fn (string $name) => ['person_type' => 'individual', 'name' => $name, 'document' => $document, 'contacts' => [ContactList::entry(ContactType::Phone, '7730000000')]];
 $results = race([
     fn () => ['status' => $carlos->call('POST', $a1.'/clientes', $customer('Concorrente 1'))['status']],
     fn () => ['status' => $carlos2->call('POST', $a1.'/clientes', $customer('Concorrente 2'))['status']],
@@ -158,7 +160,7 @@ check($j, 'Mesmo CPF simultâneo: uma Pessoa auditada uma vez', DB::table('audit
 // 6. Mesma Pessoa nova vinculada a duas empresas ao mesmo tempo (A1 e A2), pela administradora em duas sessões.
 $ana2 = login('ana@gartan.e10.test', label: 'a2');
 $document = cpf((string) random_int(300000000, 399999999));
-$payload = ['person_type' => 'individual', 'name' => 'Duas empresas', 'document' => $document, 'phone' => '7731111111'];
+$payload = ['person_type' => 'individual', 'name' => 'Duas empresas', 'document' => $document, 'contacts' => [ContactList::entry(ContactType::Phone, '7731111111')]];
 $results = race([
     fn () => ['status' => $ana->call('POST', $a1.'/clientes', $payload)['status']],
     fn () => ['status' => $ana2->call('POST', $a2.'/clientes', $payload)['status']],
@@ -176,10 +178,10 @@ foreach (range(1, 10) as $index) {
 }
 $beforeId = (int) DB::table('audit_records')->max('id');
 $results = race(array_map(fn ($index) => fn () => ['status' => $sessions[$index]->call('PATCH', $a1.'/clientes/'.$commercial['customerA1'], [
-    'phone' => '77'.substr((string) hexdec($run), -4).str_pad((string) $index, 4, '0', STR_PAD_LEFT),
+    'contacts' => [ContactList::entry(ContactType::Phone, '77'.substr((string) hexdec($run), -4).str_pad((string) $index, 4, '0', STR_PAD_LEFT))],
 ])['status']], array_keys($sessions)));
 $events = DB::table('audit_records')->where('id', '>', $beforeId)->where('entity_type', 'person')->where('entity_id', $commercial['person'])->orderBy('id')->get();
-$final = DB::table('people')->where('id', $commercial['person'])->value('phone');
+$final = DB::table('people')->where('id', $commercial['person'])->value('contacts');
 $lastAfter = json_decode((string) $events->last()?->changes, true);
 check($j, 'Escritas concorrentes: dez respostas sem erro', collect($results)->every(fn ($r) => in_array($r['status'], [200, 204], true)), $codes($results));
 check($j, 'Escritas concorrentes: um evento por alteração efetiva', $events->count() === 10, $events->count());
@@ -198,7 +200,7 @@ foreach (range(1, 5) as $round) {
     $document = cnpj((string) random_int(40000000, 49999999));
     $beforeId = (int) DB::table('audit_records')->max('id');
     $results = race([
-        fn () => ['who' => 'cadastro', 'status' => $logistic->call('POST', $a2.'/fornecedores', ['person_type' => 'company', 'name' => 'Fornecedor em corrida', 'document' => $document, 'phone' => '7732222222'])['status']],
+        fn () => ['who' => 'cadastro', 'status' => $logistic->call('POST', $a2.'/fornecedores', ['person_type' => 'company', 'name' => 'Fornecedor em corrida', 'document' => $document, 'contacts' => [ContactList::entry(ContactType::Phone, '7732222222')]])['status']],
         fn () => ['who' => 'inativa', 'status' => $ana->call('PATCH', $a.'/empresas/'.$A['company2'], ['active' => false])['status']],
     ]);
     $supplier = DB::table('suppliers as s')->join('people as p', 'p.id', '=', 's.person_id')->where('p.document', $document)->select('s.*')->first();
@@ -212,7 +214,7 @@ check($j, 'Empresa inativada durante cadastro: cinco rodadas sem 500', collect($
 check($j, 'Empresa inativada durante cadastro: fornecedor só existe se confirmado antes da inativação', collect($rounds)->every(fn ($r) => $r['coherent']), $rounds);
 $ana->call('PATCH', $a.'/empresas/'.$A['company2'], ['active' => false]);
 check($j, 'Empresa inativa recusa cadastro comercial', $logistic->call('POST', $a2.'/fornecedores', [
-    'person_type' => 'company', 'name' => 'Depois', 'document' => cnpj((string) random_int(50000000, 59999999)), 'phone' => '7732222223',
+    'person_type' => 'company', 'name' => 'Depois', 'document' => cnpj((string) random_int(50000000, 59999999)), 'contacts' => [ContactList::entry(ContactType::Phone, '7732222223')],
 ])['status'] !== 200 && DB::table('people')->where('name', 'Depois')->doesntExist());
 $ana->call('PATCH', $a.'/empresas/'.$A['company2'], ['active' => true]);
 
@@ -220,8 +222,8 @@ $unitRounds = [];
 foreach (range(1, 5) as $round) {
     $document = cpf((string) random_int(700000000, 799999999));
     $results = race([
-        fn () => ['who' => 'cadastro', 'status' => $carlos->call('POST', $a1.'/clientes', ['person_type' => 'individual', 'name' => 'Unidade em corrida', 'document' => $document, 'phone' => '7734444444'])['status']],
-        fn () => ['who' => 'unidade', 'status' => $ana->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['phone' => '77345'.random_int(10000, 99999)])['status']],
+        fn () => ['who' => 'cadastro', 'status' => $carlos->call('POST', $a1.'/clientes', ['person_type' => 'individual', 'name' => 'Unidade em corrida', 'document' => $document, 'contacts' => [ContactList::entry(ContactType::Phone, '7734444444')]])['status']],
+        fn () => ['who' => 'unidade', 'status' => $ana->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['contacts' => [ContactList::entry(ContactType::Phone, '77345'.random_int(10000, 99999))]])['status']],
     ]);
     $unitRounds[] = collect($results)->pluck('status', 'who')->all();
 }
@@ -247,7 +249,7 @@ $results = race([
         $statuses = [];
         foreach (range(1, 8) as $i) {
             $statuses[] = $carlos->call('POST', $a1.'/clientes', ['person_type' => 'individual', 'name' => 'Em voo '.$run.' '.$i,
-                'document' => cpf((string) random_int(600000000, 699999999)), 'phone' => '7733333333'])['status'];
+                'document' => cpf((string) random_int(600000000, 699999999)), 'contacts' => [ContactList::entry(ContactType::Phone, '7733333333')]])['status'];
         }
 
         return ['who' => 'escritas', 'status' => $statuses];

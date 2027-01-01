@@ -70,11 +70,7 @@ final readonly class CreateCompanyAction
                 isHeadquarters: $primary->isHeadquarters,
                 active: true,
                 address: $primary->address,
-                phone: $primary->phone,
-                whatsapp: $primary->whatsapp,
-                email: $primary->email,
-                additionalPhones: $primary->additionalPhones,
-                additionalEmails: $primary->additionalEmails,
+                contacts: $primary->contacts,
             );
 
             $primaryCode = $this->availableEstablishmentCode->execute(

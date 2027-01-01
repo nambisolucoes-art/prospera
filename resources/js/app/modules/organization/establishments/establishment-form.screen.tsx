@@ -11,7 +11,7 @@ import FormHelp from '@/components/FormHelp/FormHelp';
 import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import { AddressFields, LookupButton } from '@/app/platform/accounts/ClientFormFields';
-import ContactFields from '@/app/modules/people/ContactFields';
+import ContactTable from '@/app/modules/people/ContactTable';
 import OrganizationProfileNav from '@/app/modules/organization/OrganizationProfileNav';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { organizationEntryHref, organizationFormNavigation } from '@/app/navigation/organizationNavigation';
@@ -213,8 +213,9 @@ export default function EstablishmentForm({
                 </MainFormSection>
                 <AddressFields initial={establishment?.address ?? undefined} errors={errors} namePrefix="address"
                   errorPrefix="address" tourTarget="establishment-address" />
-                <ContactFields values={establishment ?? {}} errors={errors} required={false} namePrefix="" errorPrefix=""
-                  tourTarget="establishment-contact" />
+                <MainFormSection title="Informações de contato" tourTarget="establishment-contact">
+                  <ContactTable initial={establishment?.contacts} errors={errors} readOnly={readOnly} />
+                </MainFormSection>
               </fieldset>
               {!readOnly && (
                 <MainFormActions processing={processing} cancelHref={listHref ?? '@'} />

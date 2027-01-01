@@ -85,8 +85,10 @@ export function tourFor(
         'Digite parte do código ou do nome. A árvore abre os caminhos até os resultados.'),
       at('financial-registry-expand', 'Expandir ou recolher tudo',
         'Use os botões acima da árvore para abrir ou fechar os grupos.'),
+      at('financial-registry-export', 'Exportar em PDF ou CSV',
+        'Abra o PDF em outra guia para imprimir ou baixar, ou baixe o CSV para usar em planilha. Com uma busca aplicada, o arquivo traz só os resultados e seus superiores.'),
       at('financial-registry-tree', 'Árvore de classificações',
-        'Abra os filhos à esquerda. Use o botão + na linha de um sintético ativo para abrir o cadastro com o prefixo fixo e o número final sugerido. No desktop, clique duas vezes no texto da linha para editar em outra guia.'),
+        'Abra os filhos à esquerda. Use o botão + na linha de um sintético ativo para abrir o cadastro com o prefixo fixo e o número final sugerido. No desktop, clique duas vezes no texto da linha para abrir a edição.'),
       at('financial-registry-form', 'Dados do cadastro',
         'No Cadastro, o código informa o superior. No Plano de contas, os filhos herdam a natureza e a classificação do grupo quando definida.'),
     ];
@@ -175,7 +177,7 @@ export function tourFor(
         ? 'Confira a ficha e altere os campos autorizados. Corrigir o tipo de pessoa ou o CPF ou CNPJ vale para todos os vínculos.'
         : 'Selecione Pessoa física para buscar por CPF ou Pessoa jurídica para buscar por CNPJ. Ao preencher o documento completo, aguarde a busca automática ou use a lupa para buscar na hora.'),
       at('person-address', 'Endereço', 'Complete o endereço do cadastro compartilhado conforme suas permissões.'),
-      at('person-contact', 'Contato', 'Informe os dados gerais de contato da pessoa.'),
+      at('person-contact', 'Contato', 'Use o botão de adição da tabela para incluir telefones, WhatsApp e e-mails, cada um com tipo, nome e descrição. O lápis edita a linha e a borracha exclui os contatos selecionados.'),
       at('person-tags', 'Etiquetas', 'A etiqueta do papel vem marcada. Selecione as etiquetas adicionais do módulo.'),
     ]);
   } else if (/^\/conta\/estabelecimento\/[a-z0-9][a-z0-9-]{1,39}\/(clientes|fornecedores)$/.test(path)) {
@@ -435,7 +437,7 @@ export function tourFor(
         'Matriz e Filial são a classificação fiscal que você informa, sem dedução pela ordem do CNPJ. Filiais podem ser cadastradas sem a matriz; quando ela existe e você pode visualizá-la, aparece como referência. Informe o CNPJ completo, com a mesma raiz da empresa. Para um CNPJ numérico, a lupa pode preencher os nomes vazios.',
       ),
       at('establishment-address', 'Endereço', 'Endereço da unidade, com consulta opcional de CEP.'),
-      at('establishment-contact', 'Contatos', 'Telefone, WhatsApp e e-mails da unidade, no mesmo padrão do cadastro da conta.'),
+      at('establishment-contact', 'Contatos', 'Use o botão de adição da tabela para incluir telefones, WhatsApp e e-mails da unidade, cada um com tipo, nome e descrição.'),
     ]);
   } else if (
     /^\/conta\/etiquetas(?:\/(?:cadastrar|\d+\/editar))?$/.test(path)

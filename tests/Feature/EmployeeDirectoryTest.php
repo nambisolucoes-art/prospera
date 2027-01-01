@@ -60,7 +60,8 @@ class EmployeeDirectoryTest extends TestCase
     /** @return array<string,mixed> */
     private function newPerson(string $name = 'Maria Souza', string $document = '52998224725'): array
     {
-        return ['name' => $name, 'person_type' => 'individual', 'document' => $document, 'email' => 'maria@example.test'];
+        return ['name' => $name, 'person_type' => 'individual', 'document' => $document,
+            'contacts' => $this->contacts(email: 'maria@example.test')];
     }
 
     /** @param list<Company> $companies */
@@ -491,9 +492,9 @@ class EmployeeDirectoryTest extends TestCase
         $only = $this->operatorOn($this->roupas, extra: ['account.people.view']);
         $this->actingAs($only);
         $this->patchJson('/conta/colaboradores/'.$person->id, ['name' => 'Forjado', 'person_type' => 'individual',
-            'document' => '11144477735', 'email' => 'forjado@example.test'])->assertForbidden();
+            'document' => '11144477735', 'contacts' => $this->contacts(email: 'forjado@example.test')])->assertForbidden();
         $this->patchJson('/conta/colaboradores/'.$person->id, ['name' => 'Maria Souza', 'person_type' => 'individual',
-            'document' => '52998224725', 'email' => 'outro@example.test'])->assertForbidden();
+            'document' => '52998224725', 'contacts' => $this->contacts(email: 'outro@example.test')])->assertForbidden();
 
         $fresh = $person->fresh();
         $this->assertSame('Maria Souza', $fresh->name);
@@ -518,7 +519,7 @@ class EmployeeDirectoryTest extends TestCase
         // Com as duas permissões, a edição central é aceita.
         $both = $this->operatorOn($this->roupas, extra: $this->peopleSlugs());
         $this->actingAs($both)->patchJson('/conta/colaboradores/'.$person->id, ['name' => 'Maria S. Souza',
-            'person_type' => 'individual', 'document' => '52998224725', 'email' => 'maria@example.test'])
+            'person_type' => 'individual', 'document' => '52998224725', 'contacts' => $this->contacts(email: 'maria@example.test')])
             ->assertNoContent();
         $this->assertSame('Maria S. Souza', $person->fresh()->name);
     }

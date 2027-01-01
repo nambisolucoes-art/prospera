@@ -22,54 +22,8 @@
   margin-block: 20px;
 }
 
-.items-allocation__selection,
-.items-allocation__edit {
-  width: 55px;
-  text-align: center;
-}
-
-.items-allocation__selection {
-  width: 34px;
-}
-
 .items-allocation__percent {
   width: clamp(64px, 17%, 160px);
-}
-
-.items-allocation .checkbox-single {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  margin: 0 auto;
-  padding: 0;
-}
-
-.items-allocation .checkbox-single label {
-  width: 17px;
-  min-height: 17px;
-  padding: 0;
-}
-
-.items-allocation .checkbox-single label::before,
-.items-allocation .checkbox-single label::after,
-.items-allocation .checkbox-single input[type="checkbox"] {
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  margin: 0;
-}
-
-.items-allocation .checkbox-single input[type="checkbox"] {
-  width: 100%;
-  height: 100%;
-}
-
-.items-allocation .checkbox-single input:focus-visible + label::before {
-  box-shadow: 0 0 0 2px var(--bold-color-primary);
-}
-
-.items-allocation__edit .business-list__actions {
-  justify-content: center;
 }
 
 .items-allocation > p {

@@ -1,6 +1,8 @@
 <?php
 
 // Jornada 5: cargos, disponibilidade, atribuições contextuais, vínculos e matriz de operações por ID.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -221,7 +223,7 @@ check($j, 'Lista de usuários limitada às atribuições do escopo do operador',
 check($j, 'Operações negadas preservaram todos os dados e não geraram auditoria', $before === $counts(), [$before, $counts()]);
 
 // O gerente de unidade edita a própria unidade (permissão de estabelecimento sobre o nó).
-$response = $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['phone' => '7734519999']);
+$response = $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['contacts' => [ContactList::entry(ContactType::Phone, '7734519999')]]);
 status($j, 'Gerente de unidade edita a própria unidade', $response, 200);
 
 // Revogação de permissão do cargo vale na requisição seguinte, sem reiniciar o worker.

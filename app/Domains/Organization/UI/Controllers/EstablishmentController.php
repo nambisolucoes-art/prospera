@@ -256,11 +256,7 @@ final class EstablishmentController
                 'state_registration',
                 'municipal_registration',
                 'address',
-                'phone',
-                'whatsapp',
-                'email',
-                'additional_phones',
-                'additional_emails',
+                'contacts',
             ]),
         ];
     }

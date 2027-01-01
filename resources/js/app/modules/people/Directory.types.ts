@@ -1,4 +1,5 @@
 import type { Address } from '@/app/platform/accounts/ClientForm.types';
+import type { Contact } from './contacts';
 
 export type TagRow = {
     active: boolean;
@@ -13,8 +14,6 @@ export type TagRow = {
 export type PersonRow = {
     id: number;
     name: string;
-    email: string | null;
-    phone: string | null;
     tags: TagRow[];
     person_type?: 'individual' | 'company';
     document?: string | null;
@@ -22,9 +21,7 @@ export type PersonRow = {
     state_registration?: string | null;
     municipal_registration?: string | null;
     contact_name?: string | null;
-    whatsapp?: string | null;
-    additional_phones?: string[] | null;
-    additional_emails?: string[] | null;
+    contacts?: Contact[];
     website?: string | null;
     address?: Address | null;
 };

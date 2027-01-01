@@ -4,6 +4,8 @@ namespace Database\Seeders\Organization;
 
 use App\Domains\Organization\Application\Actions\Establishments\CreateEstablishmentAction;
 use App\Domains\Organization\Application\Data\Establishments\CreateEstablishmentData;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Database\Seeders\Support\FiscalDocuments;
 use Database\Seeders\Support\SeedCatalog;
 use Database\Seeders\Support\SeedsAccountScenario;
@@ -38,8 +40,10 @@ final class EstablishmentSeeder extends Seeder
                 'name' => 'Loja Brumado',
                 'classification' => 'branch',
                 'tax_document' => FiscalDocuments::cnpj(SeedCatalog::SUPERMARKET_ROOT, '0002'),
-                'phone' => '7734412000',
-                'email' => 'brumado@horizontesupermercados.test',
+                'contacts' => [
+                    ContactList::entry(ContactType::Phone, '7734412000'),
+                    ContactList::entry(ContactType::Email, 'brumado@horizontesupermercados.test'),
+                ],
                 'address' => $this->address('Avenida João Paulo I', '780', 'Centro', 'Brumado', '46100000'),
             ]],
             [SeedCatalog::SUPERMARKET_ROOT, [
@@ -47,7 +51,9 @@ final class EstablishmentSeeder extends Seeder
                 'name' => 'Loja Guanambi',
                 'classification' => 'branch',
                 'tax_document' => FiscalDocuments::cnpj(SeedCatalog::SUPERMARKET_ROOT, '0003'),
-                'phone' => '7734513000',
+                'contacts' => [
+                    ContactList::entry(ContactType::Phone, '7734513000'),
+                ],
                 'address' => $this->address('Rua Coronel Martins', '102', 'Centro', 'Guanambi', '46430000'),
             ]],
             [SeedCatalog::SUPERMARKET_ROOT, [
@@ -61,7 +67,9 @@ final class EstablishmentSeeder extends Seeder
                 'name' => 'Farmácia Shopping',
                 'classification' => 'branch',
                 'tax_document' => FiscalDocuments::cnpj(SeedCatalog::PHARMACY_ROOT, '0002'),
-                'phone' => '7734245000',
+                'contacts' => [
+                    ContactList::entry(ContactType::Phone, '7734245000'),
+                ],
                 'address' => $this->address('Avenida Juracy Magalhães', '3340', 'Felícia', null, '45000600'),
             ]],
             [SeedCatalog::PHARMACY_ROOT, [

@@ -6,7 +6,7 @@ import AccountOrganizationFields from './AccountOrganizationFields';
 import { formatTaxDocument } from '@/utils/formatTaxDocument';
 import { AddressFields, LookupButton } from './ClientFormFields';
 import type { ClientData } from './ClientForm.types';
-import ContactFields from '@/app/modules/people/ContactFields';
+import ContactTable from '@/app/modules/people/ContactTable';
 import UserFields from '@/app/modules/users/UserFields';
 import { useCnpjLookup } from '@/app/modules/people/useCnpjLookup';
 
@@ -64,7 +64,10 @@ export default function ClientForm({
               options={[{ value: '1', label: 'Ativa' }, { value: '0', label: 'Inativa' }]} />}
           </MainFormSection>
           <AddressFields initial={client?.details?.address} errors={errors} />
-          <ContactFields client={client} errors={errors} required={required} />
+          <MainFormSection title="Informações de contato" tourTarget="account-contact">
+            <ContactTable initial={client?.details?.contacts} errors={errors} required={required}
+              namePrefix="details" errorPrefix="details" />
+          </MainFormSection>
           {!client && <AccountOrganizationFields errors={errors} contractorIsCompany={company} />}
           {!client && (
             <MainFormSection title="Administrador da conta">

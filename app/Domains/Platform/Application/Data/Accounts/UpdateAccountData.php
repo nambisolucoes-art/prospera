@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Platform\Application\Data\Accounts;
 
 use App\Domains\Platform\Domain\Models\Client;
+use App\Support\Contacts\ContactList;
 use App\Support\TaxDocument;
 use Closure;
 use Illuminate\Support\Arr;
@@ -20,7 +21,6 @@ final readonly class UpdateAccountData
     /** @param  array<string,mixed>|null  $details */
     public function __construct(
         public string $name,
-        public ?string $email,
         public ?string $plan,
         public ?string $personType,
         public ?string $document,
@@ -39,13 +39,8 @@ final readonly class UpdateAccountData
 
         $validated = Validator::validate($input, self::rules($input, $client), self::messages());
 
-        foreach (['additional_phones', 'additional_emails'] as $field) {
-            if (isset($validated['details'][$field])) {
-                $validated['details'][$field] = array_values(array_filter(
-                    $validated['details'][$field],
-                    static fn (?string $value): bool => filled($value),
-                ));
-            }
+        if (array_key_exists('contacts', $validated['details'] ?? [])) {
+            $validated['details']['contacts'] = ContactList::fromValidated($validated['details']['contacts']);
         }
 
         // Campos ausentes no envio mantêm o valor atual da conta.
@@ -55,7 +50,6 @@ final readonly class UpdateAccountData
 
         return new self(
             name: $validated['name'],
-            email: $value('email'),
             plan: $value('plan'),
             personType: $value('person_type'),
             document: $value('document'),
@@ -74,7 +68,7 @@ final readonly class UpdateAccountData
             $input['document'] = TaxDocument::normalize($input['document']);
         }
 
-        foreach (['name', 'email', 'plan'] as $field) {
+        foreach (['name', 'plan'] as $field) {
             if (is_string($input[$field] ?? null)) {
                 $input[$field] = trim($input[$field]);
             }
@@ -84,25 +78,16 @@ final readonly class UpdateAccountData
             return $input;
         }
 
-        $normalize = static fn (string $value): string => preg_replace('/[.\/()\s-]+/', '', $value) ?? $value;
-
         if (is_string($input['details']['address']['postal_code'] ?? null)) {
-            $input['details']['address']['postal_code'] = $normalize($input['details']['address']['postal_code']);
+            $input['details']['address']['postal_code'] = preg_replace(
+                '/[.\/()\s-]+/',
+                '',
+                $input['details']['address']['postal_code'],
+            );
         }
 
-        foreach (['phone', 'whatsapp'] as $field) {
-            if (is_string($input['details'][$field] ?? null)) {
-                $input['details'][$field] = $normalize($input['details'][$field]);
-            }
-        }
-
-        foreach (['additional_phones' => $normalize, 'additional_emails' => 'trim'] as $field => $sanitize) {
-            if (is_array($input['details'][$field] ?? null)) {
-                $input['details'][$field] = array_map(
-                    static fn (mixed $value): mixed => is_string($value) ? $sanitize($value) : $value,
-                    $input['details'][$field],
-                );
-            }
+        if (array_key_exists('contacts', $input['details'])) {
+            $input['details']['contacts'] = ContactList::normalize($input['details']['contacts']);
         }
 
         return $input;
@@ -122,7 +107,6 @@ final readonly class UpdateAccountData
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['sometimes', 'nullable', 'email', 'max:255'],
             'plan' => ['nullable', 'string', 'max:100'],
             'person_type' => [Rule::requiredIf($documentRequired), 'nullable', Rule::in(['company', 'individual'])],
             'document' => [
@@ -140,7 +124,7 @@ final readonly class UpdateAccountData
                 Rule::unique(Client::class, 'document')->ignore($client),
             ],
             'active' => ['sometimes', 'boolean'],
-            'details' => ['sometimes', 'array:trade_name,address,phone,whatsapp,additional_phones,additional_emails'],
+            'details' => ['sometimes', 'array:trade_name,address,contacts'],
             'details.trade_name' => [Rule::excludeIf(! $company), 'nullable', 'string', 'max:255'],
             'details.address' => ['sometimes', 'array:postal_code,street,number,complement,neighborhood,city,state'],
             'details.address.postal_code' => ['nullable', 'digits:8'],
@@ -150,12 +134,7 @@ final readonly class UpdateAccountData
             'details.address.neighborhood' => ['nullable', 'string', 'max:255'],
             'details.address.city' => ['nullable', 'string', 'max:255'],
             'details.address.state' => ['nullable', Rule::in(explode(' ', self::STATES))],
-            'details.whatsapp' => ['nullable', 'regex:/^\d{10,11}$/'],
-            'details.additional_phones' => ['sometimes', 'array', 'list', 'max:20'],
-            'details.additional_phones.*' => ['nullable', 'string', 'regex:/^\d{10,11}$/'],
-            'details.additional_emails' => ['sometimes', 'array', 'list', 'max:20'],
-            'details.additional_emails.*' => ['nullable', 'string', 'email', 'max:255'],
-            'details.phone' => [Rule::requiredIf($documentRequired), 'nullable', 'regex:/^\d{10,11}$/'],
+            ...ContactList::rules('details.contacts', phoneRequired: $documentRequired),
         ];
     }
 
@@ -166,18 +145,10 @@ final readonly class UpdateAccountData
             'string' => 'Informe um texto válido.',
             'max' => ['string' => 'Use até :max caracteres.'],
             'array' => 'Revise as informações deste grupo.',
-            'list' => 'Informe uma lista válida de contatos.',
             'name.required' => 'Informe o nome ou a razão social.',
-            'email.email' => 'Informe um e-mail de contato válido.',
             'details.address.postal_code.digits' => 'Informe um CEP com 8 dígitos.',
             'details.address.state.in' => 'Selecione um estado válido.',
-            'details.phone.required' => 'Informe um telefone.',
-            'details.phone.regex' => 'Informe um telefone com DDD e 10 ou 11 dígitos.',
-            'details.whatsapp.regex' => 'Informe um WhatsApp com DDD e 10 ou 11 dígitos.',
-            'details.additional_phones.max' => 'Adicione até 20 telefones adicionais.',
-            'details.additional_phones.*.regex' => 'Informe um telefone com DDD e 10 ou 11 dígitos.',
-            'details.additional_emails.max' => 'Adicione até 20 e-mails adicionais.',
-            'details.additional_emails.*.email' => 'Informe um e-mail válido.',
+            ...ContactList::messages('details.contacts'),
             'person_type.required' => 'Selecione o tipo de pessoa.',
             'person_type.in' => 'Selecione um tipo de pessoa válido.',
             'document.required' => 'Informe o CPF ou CNPJ.',

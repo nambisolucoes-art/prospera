@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $trade_name
  * @property string|null $tax_document
  * @property array<string,string|null>|null $address
+ * @property list<array{type: string, name: string, value: string, active: bool}> $contacts
  * @property bool $is_headquarters
  * @property bool $is_primary
  * @property bool $active
@@ -44,11 +45,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'is_primary',
     'active',
     'address',
-    'phone',
-    'whatsapp',
-    'email',
-    'additional_phones',
-    'additional_emails',
+    'contacts',
     'show_public_address',
     'timezone',
 ])]
@@ -60,8 +57,7 @@ class Establishment extends Model implements Auditable
         'is_headquarters' => false,
         'is_primary' => false,
         'active' => true,
-        'additional_phones' => '[]',
-        'additional_emails' => '[]',
+        'contacts' => '[]',
         'show_public_address' => false,
         'timezone' => IanaTimezone::DEFAULT,
     ];
@@ -73,8 +69,7 @@ class Establishment extends Model implements Auditable
             'is_primary' => 'boolean',
             'active' => 'boolean',
             'address' => 'array',
-            'additional_phones' => 'array',
-            'additional_emails' => 'array',
+            'contacts' => 'array',
             'show_public_address' => 'boolean',
         ];
     }
@@ -121,11 +116,7 @@ class Establishment extends Model implements Auditable
             'address.neighborhood' => 'Bairro',
             'address.city' => 'Cidade',
             'address.state' => 'Estado',
-            'phone' => 'Telefone',
-            'whatsapp' => 'WhatsApp',
-            'email' => 'E-mail',
-            'additional_phones' => 'Telefones adicionais',
-            'additional_emails' => 'E-mails adicionais',
+            'contacts' => 'Contatos',
             'show_public_address' => 'Exibir endereço',
             'timezone' => 'Fuso horário',
         ];
@@ -152,11 +143,7 @@ class Establishment extends Model implements Auditable
             'is_headquarters' => $data->isHeadquarters,
             'active' => $data->active,
             'address' => $data->address,
-            'phone' => $data->phone,
-            'whatsapp' => $data->whatsapp,
-            'email' => $data->email,
-            'additional_phones' => $data->additionalPhones,
-            'additional_emails' => $data->additionalEmails,
+            'contacts' => $data->contacts,
         ]);
     }
 
@@ -171,11 +158,7 @@ class Establishment extends Model implements Auditable
             'is_headquarters' => $data->isHeadquarters,
             'active' => $data->active,
             'address' => $data->address,
-            'phone' => $data->phone,
-            'whatsapp' => $data->whatsapp,
-            'email' => $data->email,
-            'additional_phones' => $data->additionalPhones,
-            'additional_emails' => $data->additionalEmails,
+            'contacts' => $data->contacts,
         ]);
     }
 

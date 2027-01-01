@@ -49,8 +49,7 @@ class SupplierDirectoryTest extends TestCase
     {
         return [
             'name' => 'Fornecedor de teste',
-            'email' => 'fornecedor@example.test',
-            'phone' => '71999999999',
+            'contacts' => $this->contacts(email: 'fornecedor@example.test', phone: '71999999999'),
             'tag_ids' => [],
             'person_type' => 'individual',
             'document' => $document,
@@ -317,8 +316,7 @@ class SupplierDirectoryTest extends TestCase
             'name' => 'Pessoa compartilhada',
             'person_type' => 'individual',
             'document' => '529.982.247-25',
-            'phone' => '(71) 99999-9999',
-            'whatsapp' => '(71) 98888-8888',
+            'contacts' => $this->contacts(phone: '(71) 99999-9999', whatsapp: '(71) 98888-8888'),
             'address' => ['city' => 'Salvador', 'state' => 'BA'],
         ];
 
@@ -327,8 +325,7 @@ class SupplierDirectoryTest extends TestCase
         $person = Person::where('name', $input['name'])->sole();
 
         $this->assertSame('52998224725', $person->document);
-        $this->assertSame('71999999999', $person->phone);
-        $this->assertSame('71988888888', $person->whatsapp);
+        $this->assertSame($this->contacts(phone: '71999999999', whatsapp: '71988888888'), $person->contacts);
         $this->assertDatabaseCount('suppliers', 0);
 
         // O fornecedor reaproveita a mesma Pessoa; a relação não guarda identificação nem endereço.
@@ -360,6 +357,8 @@ class SupplierDirectoryTest extends TestCase
     public function test_migration_preserves_existing_supplier_identity_on_its_person(): void
     {
         $owner = $this->owner();
+        $contacts = require database_path('migrations/2027_01_01_000001_replace_contact_fields_with_contact_lists.php');
+        $contacts->down();
         $commercial = require database_path('migrations/2026_11_21_000001_add_company_to_commercial_relations.php');
         $migration = require database_path('migrations/2026_11_18_000008_move_shared_supplier_fields_to_people.php');
         (require database_path('migrations/2026_11_21_000002_add_commercial_tags.php'))->down();
@@ -390,6 +389,8 @@ class SupplierDirectoryTest extends TestCase
         $this->assertSame('Salvador', $person->address['city']);
         $this->assertTrue((bool) DB::table('suppliers')->where('person_id', $personId)->value('active'));
         $commercial->up();
+        $contacts->up();
+        $this->assertSame('71988888888', $person->fresh()->contacts[0]['value']);
         $supplier = $person->suppliers()->sole();
         $this->assertTrue($supplier->active);
         $this->assertSame($this->companies[$this->accountId($owner)]->id, $supplier->company_id);

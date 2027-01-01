@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, mixed>|null $details
  * @property array<string, array{plan_required: bool, cost_center_required: bool}>|null $accounting_requirements
  */
-#[Fillable(['name', 'email', 'person_type', 'document', 'active', 'details', 'plan'])]
+#[Fillable(['name', 'person_type', 'document', 'active', 'details', 'plan'])]
 class Client extends Model implements Auditable
 {
     use AuditsChanges;
@@ -41,16 +41,12 @@ class Client extends Model implements Auditable
         return [
             'code' => 'Código da URL',
             'name' => 'Nome',
-            'email' => 'E-mail',
             'person_type' => 'Tipo de pessoa',
             'document' => 'Documento',
             'active' => 'Situação',
             'plan' => 'Plano',
             'details.trade_name' => 'Nome fantasia',
-            'details.phone' => 'Telefone',
-            'details.whatsapp' => 'WhatsApp',
-            'details.additional_phones' => 'Telefones adicionais',
-            'details.additional_emails' => 'E-mails adicionais',
+            'details.contacts' => 'Contatos',
             'details.address.postal_code' => 'CEP',
             'details.address.street' => 'Logradouro',
             'details.address.number' => 'Número',
@@ -114,7 +110,6 @@ class Client extends Model implements Auditable
     {
         return new self([
             'name' => $data->name,
-            'email' => $data->email,
             'plan' => $data->plan,
             'person_type' => $data->personType,
             'document' => $data->document,
@@ -125,22 +120,19 @@ class Client extends Model implements Auditable
 
     public function revise(UpdateAccountDTO $data): void
     {
-        // Os detalhes enviados se somam aos atuais; listas de contatos são substituídas inteiras.
+        // Os detalhes enviados se somam aos atuais; a lista de contatos é substituída inteira.
         $details = $this->details;
 
         if ($data->details !== null) {
             $details = array_replace_recursive($this->details ?? [], $data->details);
 
-            foreach (['additional_phones', 'additional_emails'] as $field) {
-                if (isset($data->details[$field])) {
-                    $details[$field] = $data->details[$field];
-                }
+            if (isset($data->details['contacts'])) {
+                $details['contacts'] = $data->details['contacts'];
             }
         }
 
         $this->fill([
             'name' => $data->name,
-            'email' => $data->email,
             'plan' => $data->plan,
             'person_type' => $data->personType,
             'document' => $data->document,

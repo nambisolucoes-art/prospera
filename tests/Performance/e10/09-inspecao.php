@@ -1,6 +1,8 @@
 <?php
 
 // Jornada 9: inspeção SaaS de ponta a ponta, com autoria real e isolamento da conta inspecionada.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -50,7 +52,7 @@ status($j, 'Após encerrar, a plataforma não lê a conta', $platform->call('GET
 status($j, 'Início em leitura e edição representando o Carlos', $platform->call('POST', '/saas/contas/'.$A['id'].'/inspecao', ['user_id' => $carlosId, 'mode' => 'edit']), 200);
 $editId = DB::table('audit_records')->where('event', 'inspection-started')->orderByDesc('id')->value('inspection_id');
 $commercial = state()['commercial'];
-status($j, 'Edição de cliente da A1 com a autoridade do Carlos', $platform->call('PATCH', $a.'/empresa/'.$A['company_code'].'/clientes/'.$commercial['customerA1'], ['whatsapp' => '7798888'.random_int(1000, 9999)]), [200, 204]);
+status($j, 'Edição de cliente da A1 com a autoridade do Carlos', $platform->call('PATCH', $a.'/empresa/'.$A['company_code'].'/clientes/'.$commercial['customerA1'], ['contacts' => [ContactList::entry(ContactType::Whatsapp, '7798888'.random_int(1000, 9999))]]), [200, 204]);
 $write = DB::table('audit_records')->where('entity_type', 'person')->where('entity_id', $commercial['person'])->orderByDesc('id')->first();
 check($j, 'Autor real é a plataforma; representado é o Carlos; mesma inspeção', (int) $write->actor_id === $platformId
     && (int) $write->represented_user_id === $carlosId && $write->inspection_id === $editId && $write->context === 'platform-account'

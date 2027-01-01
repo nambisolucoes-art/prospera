@@ -1,6 +1,7 @@
 import { forwardRef, type ReactNode, type TableHTMLAttributes } from 'react';
 import type { TableDefinition } from './Table.types';
 import TableLabel from '@/components/TableLabel/TableLabel';
+import { editRowOnDoubleClick } from '@/utils/editRowOnDoubleClick';
 import './Table.css';
 export function tableAttributes(
   attributes: Record<string, string>,
@@ -38,6 +39,7 @@ const Table = forwardRef<HTMLTableElement, TableProps>(function Table(
     appearance = 'standard',
     headerTone = 'default',
     children,
+    onDoubleClick,
     ...props
   },
   ref,
@@ -46,6 +48,10 @@ const Table = forwardRef<HTMLTableElement, TableProps>(function Table(
     <table
       {...props}
       ref={ref}
+      onDoubleClick={(event) => {
+        onDoubleClick?.(event);
+        editRowOnDoubleClick(event, 'tr');
+      }}
       className={`${appearance === 'standard' ? 'boldTable ' : ''}table ${headerTone === 'primary' ? 'table--primary-header' : ''} ${striped ? 'table-striped' : ''} ${bordered ? 'table-bordered' : ''} ${hover ? 'table-hover' : ''} ${condensed ? 'table-condensed' : ''} ${className}`}
     >
       {children}

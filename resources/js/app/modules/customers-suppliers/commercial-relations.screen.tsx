@@ -109,7 +109,7 @@ export default function CommercialRelations({ role, relations, companies, filter
                       onClick={(event) => { trigger.current = event.currentTarget; setPreview(relation); }} />
                   )}
                   {writable && relation.company.active && relation.can_edit && (
-                    <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" title={`Editar ${text.singular}`}
+                    <Button iconOnly tone="primary" rowEdit leftIconClass="fa fa-pencil" title={`Editar ${text.singular}`}
                       aria-label={`Editar ${text.singular} ${relation.name} em ${relation.company.name}`}
                       onClick={(event) => record.remote(event.currentTarget, CommercialRegistration, contextualUrl(`~/${text.segment}/${relation.company.code}/${relation.id}/editar`, url))} />
                   )}

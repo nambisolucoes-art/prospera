@@ -2,7 +2,6 @@ import Button from '@/components/Button/Button';
 import CardBox from '@/components/CardBox/CardBox';
 import Label from '@/components/Label/Label';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
-import '@/app/modules/people/ContactFields.css';
 import './Institutional.css';
 
 type Owner = {

@@ -33,7 +33,6 @@ final readonly class CreateAccountAction
     {
         $accountDTO = new CreateAccountDTO(
             name: $data->name,
-            email: $data->email,
             plan: $data->plan,
             personType: $data->personType,
             document: $data->document,

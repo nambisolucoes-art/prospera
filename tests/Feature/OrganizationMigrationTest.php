@@ -26,7 +26,7 @@ final class OrganizationMigrationTest extends TestCase
             'person_type' => 'individual',
             'document' => '52998224725',
             'active' => true,
-            'details' => ['address' => ['city' => 'Guanambi', 'state' => 'BA'], 'phone' => '77998521027'],
+            'details' => ['address' => ['city' => 'Guanambi', 'state' => 'BA'], 'contacts' => $this->contacts(phone: '77998521027')],
         ]);
 
         $migration = $this->migration('2026_11_20_000006_provision_account_companies');
@@ -47,7 +47,7 @@ final class OrganizationMigrationTest extends TestCase
         $this->assertTrue($primary->active);
         $this->assertSame('Unidade principal', $primary->name);
         $this->assertNull($primary->address);
-        $this->assertNull($primary->phone);
+        $this->assertSame([], $primary->contacts ?? []);
 
         // Autoria de sistema e a mesma operação para empresa e unidade.
         $events = AuditRecord::whereIn('entity_type', ['company', 'establishment'])->get();

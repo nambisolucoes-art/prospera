@@ -119,7 +119,7 @@ export default function CompanyCatalog({ config, page, filters, companies }: {
                     <Button
                       iconOnly
                       tone="primary"
-                      leftIconClass="fa fa-pencil"
+                      rowEdit leftIconClass="fa fa-pencil"
                       title="Editar cadastro"
                       aria-label={`Editar ${config.noun} ${row.name}`}
                       onClick={(event) => record.open(event.currentTarget, (close) =>

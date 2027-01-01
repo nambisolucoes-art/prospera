@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import Modal from '@/components/Modal/Modal';
 import { formatMasked } from './ClientFormFields';
 import { formatTaxDocument } from '@/utils/formatTaxDocument';
-import { contactNumber, type ClientData } from './ClientForm.types';
+import type { ClientData } from './ClientForm.types';
+import ContactPreview from '@/app/modules/people/ContactPreview';
 import PreviewSection from '@/app/shared/PreviewSection';
 import './AccountPreview.css';
 
@@ -45,17 +46,7 @@ export default function AccountPreview({ id, name, onClose }: { id: number; name
             <dt>CEP</dt><dd>{formatMasked(address?.postal_code ?? '', 'cep') || 'Não informado'}</dd>
           </PreviewSection>
           <PreviewSection title="Informações de contato">
-            <dt>Telefone</dt><dd>{formatMasked(contactNumber(account.details, 'phone'), 'phone') || 'Não informado'}</dd>
-            {!!account.details?.additional_phones?.length && <>
-              <dt>Telefones adicionais</dt>
-              <dd>{account.details.additional_phones.map((phone) => formatMasked(phone, 'phone')).join(', ')}</dd>
-            </>}
-            <dt>WhatsApp</dt><dd>{formatMasked(contactNumber(account.details, 'whatsapp'), 'phone') || 'Não informado'}</dd>
-            <dt>E-mail</dt><dd>{account.email || 'Não informado'}</dd>
-            {!!account.details?.additional_emails?.length && <>
-              <dt>E-mails adicionais</dt>
-              <dd>{account.details.additional_emails.join(', ')}</dd>
-            </>}
+            <ContactPreview contacts={account.details?.contacts} />
           </PreviewSection>
           <PreviewSection title="Administrador da conta">
             <dt>Nome</dt><dd>{account.administrator?.name || 'Não informado'}</dd>

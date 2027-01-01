@@ -113,7 +113,7 @@ export default function ItemAllocationTable({
           disabled={disabled || !canDelete} onClick={() => open({ mode: 'delete' })} />
       </>}
       header={<>
-        {!readOnly && <th scope="col" className="items-allocation__selection">
+        {!readOnly && <th scope="col" className="form-table__selection">
           <ChoiceControl type="checkbox" tone="primary" id={id} single checked={allSelected}
             aria-label="Selecionar os centros de custo desta página"
             disabled={disabled || visibleIds.length === 0}
@@ -122,7 +122,7 @@ export default function ItemAllocationTable({
         </th>}
         <th scope="col">Centro de custo</th>
         <th scope="col" className="items-allocation__percent">Percentual</th>
-        {!readOnly && <th scope="col" className="items-allocation__edit">Ações</th>}
+        {!readOnly && <th scope="col" className="form-table__edit">Ações</th>}
       </>}
       footer={
         <MainTablePagination tour={false} total={rates.length} from={rates.length ? offset + 1 : null}
@@ -143,7 +143,7 @@ export default function ItemAllocationTable({
         const index = offset + rowIndex;
         const center = names.get(rate.center_id) ?? 'Centro de custo inacessível';
         return <tr key={rate.center_id}>
-          {!readOnly && <td>
+          {!readOnly && <td className="form-table__selection">
             <ChoiceControl type="checkbox" tone="primary" id={id + '-' + rate.center_id} single
               aria-label={'Selecionar ' + center} checked={selected.includes(rate.center_id)}
               onChange={(checked) => setSelected(checked
@@ -161,9 +161,9 @@ export default function ItemAllocationTable({
               {errors[name + '.' + index + '.percent']}
             </span>}
           </td>
-          {!readOnly && <td className="items-allocation__edit">
+          {!readOnly && <td className="form-table__edit">
             <div className="business-list__actions">
-              <Button tone="primary" iconOnly leftIconClass="fa fa-pencil" title="Editar rateio"
+              <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-pencil" title="Editar rateio"
                 aria-label={'Editar rateio de ' + center} aria-haspopup="dialog"
                 onClick={() => open({ mode: 'edit', rate })} />
             </div>

@@ -1,6 +1,8 @@
 <?php
 
 // Jornada 8: auditoria contextual sobre os eventos reais produzidos pelas jornadas anteriores.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -106,11 +108,11 @@ check($j, 'Plataforma não vê as relações comerciais criadas nas contas', DB:
 
 // Alteração sem mudança efetiva não gera evento; alteração efetiva gera um, com o nó da unidade.
 $before = DB::table('audit_records')->count();
-$phone = DB::table('establishments')->where('id', $A['brumado'])->value('phone');
-status($j, 'Salvar unidade sem mudança', $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['phone' => $phone]), 200);
+$contacts = json_decode((string) DB::table('establishments')->where('id', $A['brumado'])->value('contacts'), true);
+status($j, 'Salvar unidade sem mudança', $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['contacts' => $contacts]), 200);
 check($j, 'Sem mudança efetiva, nenhum evento', DB::table('audit_records')->count() === $before);
 $newPhone = '773451'.random_int(1000, 9999);
-status($j, 'Alteração efetiva da unidade', $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['phone' => $newPhone]), 200);
+status($j, 'Alteração efetiva da unidade', $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['contacts' => [ContactList::entry(ContactType::Phone, $newPhone)]]), 200);
 $last = DB::table('audit_records')->orderByDesc('id')->first();
 check($j, 'Um evento com nó da unidade, autor real e antes e depois', DB::table('audit_records')->count() === $before + 1
     && (int) $last->establishment_id === $A['brumado'] && (int) $last->company_id === $A['company']
@@ -118,7 +120,7 @@ check($j, 'Um evento com nó da unidade, autor real e antes e depois', DB::table
 
 // Falha de validação depois de uma escrita parcial desfaz o histórico (EnforceAudit).
 $before = DB::table('audit_records')->count();
-status($j, 'Edição com dado inválido', $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['name' => 'Nome válido', 'email' => 'invalido']), 422);
+status($j, 'Edição com dado inválido', $manager->call('PATCH', $a.'/estabelecimentos/'.$A['brumado'], ['name' => 'Nome válido', 'contacts' => [ContactList::entry(ContactType::Email, 'invalido')]]), 422);
 check($j, 'Resposta 422 sem evento e sem alteração', DB::table('audit_records')->count() === $before
     && DB::table('establishments')->where('id', $A['brumado'])->value('name') !== 'Nome válido');
 

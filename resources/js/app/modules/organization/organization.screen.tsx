@@ -103,7 +103,7 @@ export default function Organization({ account, companies, focusedCompany, estab
       {row.can_view && <Button iconOnly tone="primary" leftIconClass="fa fa-info"
         aria-label={`Visualizar ${noun} ${label}`} aria-haspopup="dialog"
         onClick={(event) => setPreview({ kind, row, trigger: event.currentTarget })} />}
-      {writable && row.can_update && <Button iconOnly tone="primary" leftIconClass="fa fa-pencil"
+      {writable && row.can_update && <Button iconOnly tone="primary" rowEdit leftIconClass="fa fa-pencil"
         aria-label={`Editar ${noun} ${label}`} onClick={(event) => {
           const href = `@/${segment}/${row.id}/editar?origem=organizacao`;
           if (kind === 'company') record.remote(event.currentTarget, CompanyForm, href);
@@ -191,7 +191,7 @@ export default function Organization({ account, companies, focusedCompany, estab
         { id: 'actions', label: 'Ações', width: 128, compactWidth: 120, locked: true, render: (row) => row.kind === 'account'
           ? <div className="business-list__actions">
               {writable && can('account.account-data.update') &&
-                <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" aria-label="Editar dados da conta"
+                <Button iconOnly tone="primary" rowEdit leftIconClass="fa fa-pencil" aria-label="Editar dados da conta"
                   onClick={(event) => record.remote(event.currentTarget, AccountForm, '@/editar?origem=organizacao')} />}
             </div>
           : rowActions(row.kind, row.data) },

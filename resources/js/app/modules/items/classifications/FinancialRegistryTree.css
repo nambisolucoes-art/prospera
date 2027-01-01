@@ -1,5 +1,6 @@
 .financial-tree {
   --financial-tree-indent: 22px;
+  container: financial-tree / inline-size;
 }
 
 .financial-tree__toolbar {
@@ -16,21 +17,23 @@
 
 .financial-tree__toolbar .textInput { height: 32px; font-size: var(--bold-form-label-size); }
 
-.financial-tree__expand-actions {
+.financial-tree__toolbar-actions {
   display: flex;
   flex: none;
   gap: 3px;
 }
 
-.financial-tree__expand-actions .button {
+.financial-tree__toolbar-actions .button {
   width: 32px;
   min-width: 32px;
   height: 32px;
   padding: 0;
 }
 
-.financial-tree__expand-actions .fa-plus-circle { color: #9cdef0; }
-.financial-tree__expand-actions .fa-minus-circle { color: #ffdda7; }
+.financial-tree__toolbar-actions .fa-plus-circle { color: #9cdef0; }
+.financial-tree__toolbar-actions .fa-minus-circle { color: #ffdda7; }
+.financial-tree__toolbar-actions .fa-file-pdf-o { color: #bd3545; }
+.financial-tree__toolbar-actions .fa-file-excel-o { color: #15843c; }
 
 .financial-tree__branch {
   margin: 0;
@@ -106,9 +109,37 @@
 .financial-tree__icon--expense { color: #bd3545; }
 .financial-tree__icon--cost { color: #9a6700; }
 
+/* Larguras fixas a partir da direita alinham as colunas em todos os níveis da árvore. */
+@container financial-tree (min-width: 720px) {
+  .financial-tree__row .organization-tree__entry {
+    flex-wrap: nowrap;
+  }
+
+  .financial-tree__row .organization-tree__entry > strong {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .financial-tree__column {
+    flex: 0 0 clamp(110px, 14cqi, 220px);
+  }
+
+  .financial-tree__row .organization-tree__actions {
+    flex-basis: 116px;
+  }
+}
+
 @media (max-width: 480px) {
   .financial-tree {
     --financial-tree-indent: 10px;
+  }
+
+  .financial-tree__toolbar {
+    flex-wrap: wrap;
+  }
+
+  .financial-tree__toolbar .business-list__search {
+    flex-basis: 100%;
   }
 
   .financial-tree .financial-tree__row {

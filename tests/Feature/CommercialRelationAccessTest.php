@@ -54,7 +54,7 @@ final class CommercialRelationAccessTest extends TestCase
         $this->actingAs($this->owner)->postJson('/conta/empresa/'.$this->roupas->code.'/clientes', [
             'name' => 'João da Silva',
             'document' => '52998224725',
-            'email' => 'joao@example.test',
+            'contacts' => $this->contacts(email: 'joao@example.test'),
             'add_companies' => [$this->express->code],
         ])->assertNoContent();
         $this->joao = Person::where('document', '52998224725')->sole();
@@ -178,8 +178,8 @@ final class CommercialRelationAccessTest extends TestCase
         $this->assertSame('João da Silva', $this->joao->fresh()->name);
 
         // Contato central: uma empresa coberta basta, e a mudança vale para todas.
-        $this->editJoao(['phone' => '71988887777'])->assertNoContent();
-        $this->assertSame('71988887777', $this->joao->fresh()->phone);
+        $this->editJoao(['contacts' => $this->contacts(phone: '71988887777')])->assertNoContent();
+        $this->assertSame('71988887777', $this->joao->fresh()->contacts[0]['value']);
 
         // Relação de outra empresa: pela seleção forjada (403) e por ID na URL (404), sem efeito.
         $this->editJoao(['remove_companies' => [$this->express->code]])->assertForbidden();
@@ -227,8 +227,7 @@ final class CommercialRelationAccessTest extends TestCase
         }
 
         $this->editJoao([
-            'phone' => '71988887777',
-            'email' => 'novo-contato@example.test',
+            'contacts' => $this->contacts(phone: '71988887777', email: 'novo-contato@example.test'),
             'address' => ['city' => 'Guanambi'],
         ])->assertNoContent();
         $this->assertSame('novo-contato@example.test', $this->joao->fresh()->email);
@@ -244,8 +243,8 @@ final class CommercialRelationAccessTest extends TestCase
             $reader = $this->operator($this->gartan, [[$readerRole, $this->companyNode($company)]]);
             $this->actingAs($reader)->getJson($this->relationUrl($company, $segment).'/visualizar')
                 ->assertOk()
-                ->assertJsonPath('email', 'novo-contato@example.test')
-                ->assertJsonPath('phone', '71988887777')
+                ->assertJsonPath('contacts.0.value', '71988887777')
+                ->assertJsonPath('contacts.1.value', 'novo-contato@example.test')
                 ->assertJsonPath('address.city', 'Guanambi');
         }
 
@@ -329,10 +328,10 @@ final class CommercialRelationAccessTest extends TestCase
         $this->postJson('/conta/empresa/'.$this->roupas->code.'/clientes', ['person_id' => $this->joao->id])
             ->assertNotFound();
         $this->patchJson($this->relationUrl($this->roupas).'/inativar')->assertNotFound();
-        $this->editJoao(['whatsapp' => '71977776666'])->assertNotFound();
+        $this->editJoao(['contacts' => $this->contacts(whatsapp: '71977776666')])->assertNotFound();
 
         $this->assertTrue(Customer::where('company_id', $this->roupas->id)->sole()->active);
-        $this->assertNull($this->joao->fresh()->whatsapp);
+        $this->assertSame($this->contacts(email: 'joao@example.test'), $this->joao->fresh()->contacts);
     }
 
     public function test_role_specific_operators_and_different_roles_per_company(): void
@@ -520,8 +519,8 @@ final class CommercialRelationAccessTest extends TestCase
         $this->patchJson($customerUrl, ['edit_tags' => true])->assertNoContent();
         $this->assertDatabaseMissing('customers_tags', ['relation_id' => $customer->id]);
 
-        $this->actingAs($this->owner)->patchJson($supplierUrl, ['phone' => '77999991111'])->assertNoContent();
-        $this->assertSame('77999991111', $this->joao->refresh()->phone);
+        $this->actingAs($this->owner)->patchJson($supplierUrl, ['contacts' => $this->contacts(phone: '77999991111')])->assertNoContent();
+        $this->assertSame('77999991111', $this->joao->refresh()->contacts[0]['value']);
     }
 
     public function test_discovery_uses_the_selected_person_type_for_cpf_and_cnpj(): void

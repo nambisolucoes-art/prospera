@@ -8,6 +8,8 @@ use App\Domains\People\Application\Data\CommercialRelations\CommercialTagsData;
 use App\Domains\People\Application\Data\CommercialRelations\RegisterCommercialRelationData;
 use App\Domains\People\Application\Data\People\CreatePersonData;
 use App\Domains\People\Domain\Enums\CommercialRole;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Database\Seeders\Support\FiscalDocuments;
 use Database\Seeders\Support\SeedCatalog;
 use Database\Seeders\Support\SeedsAccountScenario;
@@ -113,9 +115,11 @@ final class CustomerSeeder extends Seeder
             'person_type' => 'individual',
             'name' => $name,
             'document' => FiscalDocuments::cpf($cpfBase),
-            'email' => $email,
-            'phone' => $phone,
-            'whatsapp' => $phone,
+            'contacts' => [
+                ...($email === null ? [] : [ContactList::entry(ContactType::Email, $email)]),
+                ContactList::entry(ContactType::Phone, $phone),
+                ContactList::entry(ContactType::Whatsapp, $phone),
+            ],
             'address' => $this->address($neighborhood),
         ];
     }
@@ -128,8 +132,10 @@ final class CustomerSeeder extends Seeder
             'name' => $name,
             'trade_name' => $tradeName,
             'document' => FiscalDocuments::cnpj($root, '0001'),
-            'email' => $email,
-            'phone' => $phone,
+            'contacts' => [
+                ContactList::entry(ContactType::Email, $email),
+                ContactList::entry(ContactType::Phone, $phone),
+            ],
             'contact_name' => 'Setor de compras',
             'address' => $this->address('Centro'),
         ];

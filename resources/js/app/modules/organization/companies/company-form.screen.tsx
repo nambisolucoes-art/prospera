@@ -11,7 +11,7 @@ import { useApiPage } from '@/hooks/useApiPage';
 import type { SessionProps } from '@/types/Session.types';
 import { AddressFields } from '@/app/platform/accounts/ClientFormFields';
 import CompanyDocumentField from './CompanyDocumentField';
-import ContactFields from '@/app/modules/people/ContactFields';
+import ContactTable from '@/app/modules/people/ContactTable';
 import OrganizationProfileNav from '@/app/modules/organization/OrganizationProfileNav';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { organizationEntryHref, organizationFormNavigation } from '@/app/navigation/organizationNavigation';
@@ -139,7 +139,7 @@ export default function CompanyForm({
                         </FormHelp>
                       )}
                       <AddressFields embedded errors={errors} namePrefix="primary[address]" errorPrefix="primary.address" />
-                      <ContactFields embedded values={{}} errors={errors} required={false} namePrefix="primary" errorPrefix="primary" />
+                      <ContactTable initial={[]} errors={errors} namePrefix="primary" errorPrefix="primary" />
                     </MainFormSection>
                   </>
                 )}

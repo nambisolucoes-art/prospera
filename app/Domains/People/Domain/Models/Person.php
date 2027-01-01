@@ -15,6 +15,7 @@ use App\Domains\Suppliers\Domain\Models\Supplier;
 use App\Domains\Tags\Domain\Concerns\NamesAuditedTags;
 use App\Domains\Tags\Domain\Models\Tag;
 use App\Models\User;
+use App\Support\Contacts\ContactList;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -24,12 +25,13 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @property string|null $document
+ * @property string|null $email Primeiro e-mail ativo dos contatos, derivado deles para busca e listagem
+ * @property list<array{type: string, name: string, value: string, active: bool}> $contacts
  * @property string $person_type
  */
 #[Fillable([
     'name',
     'email',
-    'phone',
     'account_id',
     'person_type',
     'document',
@@ -37,11 +39,9 @@ use Illuminate\Validation\ValidationException;
     'state_registration',
     'municipal_registration',
     'contact_name',
-    'whatsapp',
     'website',
     'address',
-    'additional_phones',
-    'additional_emails',
+    'contacts',
 ])]
 class Person extends Model implements Auditable
 {
@@ -66,11 +66,7 @@ class Person extends Model implements Auditable
      * Contatos e endereço centrais: alterá-los exige cobrir pelo menos uma empresa relacionada.
      */
     public const CONTACT_FIELDS = [
-        'email',
-        'phone',
-        'whatsapp',
-        'additional_phones',
-        'additional_emails',
+        'contacts',
         'website',
         'contact_name',
         'address',
@@ -78,16 +74,14 @@ class Person extends Model implements Auditable
 
     protected $attributes = [
         'person_type' => 'individual',
-        'additional_phones' => '[]',
-        'additional_emails' => '[]',
+        'contacts' => '[]',
     ];
 
     protected function casts(): array
     {
         return [
             'address' => 'array',
-            'additional_phones' => 'array',
-            'additional_emails' => 'array',
+            'contacts' => 'array',
         ];
     }
 
@@ -101,10 +95,7 @@ class Person extends Model implements Auditable
     {
         return [
             'name' => 'Nome',
-            'email' => 'E-mail',
-            'phone' => 'Telefone',
-            'additional_phones' => 'Telefones adicionais',
-            'additional_emails' => 'E-mails adicionais',
+            'contacts' => 'Contatos',
             'account_id' => 'Conta',
             'person_type' => 'Tipo de pessoa',
             'document' => 'CPF ou CNPJ',
@@ -112,7 +103,6 @@ class Person extends Model implements Auditable
             'state_registration' => 'Inscrição estadual',
             'municipal_registration' => 'Inscrição municipal',
             'contact_name' => 'Pessoa de contato',
-            'whatsapp' => 'WhatsApp',
             'website' => 'Site',
             'address.postal_code' => 'CEP',
             'address.street' => 'Logradouro',
@@ -124,24 +114,27 @@ class Person extends Model implements Auditable
         ];
     }
 
+    /** @return array<string,string> */
+    public static function unauditedFields(): array
+    {
+        return ['email' => 'Primeiro e-mail ativo dos contatos, gravado para a busca e as listagens.'];
+    }
+
     public static function register(CreatePersonDTO $data, int $accountId): self
     {
         return new self([
             'account_id' => $accountId,
             'name' => $data->name,
-            'email' => $data->email,
-            'phone' => $data->phone,
+            'email' => ContactList::primaryEmail($data->contacts),
             'person_type' => $data->personType,
             'document' => $data->document,
             'trade_name' => $data->tradeName,
             'state_registration' => $data->stateRegistration,
             'municipal_registration' => $data->municipalRegistration,
             'contact_name' => $data->contactName,
-            'whatsapp' => $data->whatsapp,
             'website' => $data->website,
             'address' => $data->address,
-            'additional_phones' => $data->additionalPhones,
-            'additional_emails' => $data->additionalEmails,
+            'contacts' => $data->contacts,
         ]);
     }
 
@@ -149,19 +142,16 @@ class Person extends Model implements Auditable
     {
         $this->fill([
             'name' => $data->name,
-            'email' => $data->email,
-            'phone' => $data->phone,
+            'email' => ContactList::primaryEmail($data->contacts),
             'person_type' => $data->personType,
             'document' => $data->document,
             'trade_name' => $data->tradeName,
             'state_registration' => $data->stateRegistration,
             'municipal_registration' => $data->municipalRegistration,
             'contact_name' => $data->contactName,
-            'whatsapp' => $data->whatsapp,
             'website' => $data->website,
             'address' => $data->address,
-            'additional_phones' => $data->additionalPhones,
-            'additional_emails' => $data->additionalEmails,
+            'contacts' => $data->contacts,
         ]);
     }
 

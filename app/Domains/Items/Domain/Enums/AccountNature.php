@@ -10,4 +10,14 @@ enum AccountNature: string
     case Liability = 'liability';
     case Equity = 'equity';
     case Result = 'result';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Asset => 'Ativo',
+            self::Liability => 'Passivo',
+            self::Equity => 'Patrimônio Líquido',
+            self::Result => 'Resultado',
+        };
+    }
 }

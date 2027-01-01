@@ -274,7 +274,7 @@ final class ContextualAccessTest extends TestCase
             'account_id' => $account->id,
             'name' => 'Pessoa candidata',
             'email' => 'contato@example.test',
-            'phone' => '71988887777',
+            'contacts' => $this->contacts(email: 'contato@example.test', phone: '71988887777'),
         ]);
         $foreign = Person::create(['account_id' => $other->id, 'name' => 'Pessoa candidata externa']);
         $role = $this->role($account, 'Operador', ['account.establishments.list']);
@@ -298,7 +298,7 @@ final class ContextualAccessTest extends TestCase
         $this->assertSame($person->id, $this->membership($identity)->person_id);
         $this->assertSame('Pessoa candidata', $identity->name);
         $this->assertSame('contato@example.test', $person->fresh()->email);
-        $this->assertSame('71988887777', $person->fresh()->phone);
+        $this->assertSame('71988887777', $person->fresh()->contacts[1]['value']);
         $this->assertSame($people, Person::count());
         $this->getJson('/conta/usuarios/pessoas?q=candidata')->assertJsonCount(0, 'people');
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Support\Contacts\ContactList;
+
 /**
  * Saneamento puro dos campos de contato e endereço recebidos nos cadastros: texto vazio vira `null`, telefones
  * ficam só com dígitos, e-mails em minúsculas e o endereço aparado. Não valida nada: as regras ficam em cada Data.
@@ -48,35 +50,10 @@ final class ContactInput
             }
         }
 
-        foreach (['additional_phones', 'additional_emails'] as $field) {
-            if (! is_array($values[$field] ?? null)) {
-                continue;
-            }
-
-            $normalize = static function (mixed $value) use ($field): mixed {
-                if (! is_string($value)) {
-                    return $value;
-                }
-
-                if ($field === 'additional_phones') {
-                    return preg_replace('/[.\/()\s-]+/', '', trim($value));
-                }
-
-                return mb_strtolower(trim($value));
-            };
-
-            $values[$field] = array_values(array_map($normalize, $values[$field]));
+        if (array_key_exists('contacts', $values)) {
+            $values['contacts'] = ContactList::normalize($values['contacts']);
         }
 
         return $values;
-    }
-
-    /**
-     * @param  array<int,mixed>|null  $list
-     * @return list<mixed>
-     */
-    public static function filled(?array $list): array
-    {
-        return array_values(array_filter($list ?? [], static fn (mixed $value): bool => filled($value)));
     }
 }

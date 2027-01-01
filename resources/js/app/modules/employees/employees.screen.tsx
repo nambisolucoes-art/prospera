@@ -152,7 +152,7 @@ export default function Employees({ employees, filters, filterOptions, companies
                       onClick={(event) => { trigger.current = event.currentTarget; setPreview(row); }} />
                   )}
                   {writable && row.can_edit && (
-                    <Button iconOnly tone="primary" leftIconClass="fa fa-pencil" title="Editar colaborador"
+                    <Button iconOnly tone="primary" rowEdit leftIconClass="fa fa-pencil" title="Editar colaborador"
                       aria-label={`Editar colaborador ${row.name}`} onClick={(event) => record.remote(event.currentTarget, EmployeeForm, `@/colaboradores/${row.id}/editar`)} />
                   )}
                 </div>

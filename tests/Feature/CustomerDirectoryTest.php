@@ -51,8 +51,7 @@ class CustomerDirectoryTest extends TestCase
             'tag_ids' => [],
             'person_type' => 'individual',
             'document' => '52998224725',
-            'additional_phones' => ['71999991234'],
-            'additional_emails' => ['contato@example.test'],
+            'contacts' => $this->contacts(phone: '71999991234', email: 'contato@example.test'),
             'address' => ['city' => 'Salvador', 'state' => 'BA'],
         ];
     }
@@ -76,7 +75,8 @@ class CustomerDirectoryTest extends TestCase
         $this->assertTrue($customer->active);
         $this->assertTrue($person->suppliers()->sole()->active);
         $this->assertFalse($person->user()->exists());
-        $this->assertSame(['71999991234'], $person->additional_phones);
+        $this->assertSame($payload['contacts'], $person->contacts);
+        $this->assertSame('contato@example.test', $person->email);
         $this->assertFalse(Schema::hasColumn('customers', 'document'));
         $this->assertDatabaseMissing('person_tag', ['person_id' => $person->id]);
 
@@ -85,7 +85,7 @@ class CustomerDirectoryTest extends TestCase
         $this->getJson($this->customers().'/'.$customer->id.'/visualizar')
             ->assertOk()
             ->assertJsonPath('document', '52998224725')
-            ->assertJsonPath('additional_emails.0', 'contato@example.test')
+            ->assertJsonPath('contacts.1.value', 'contato@example.test')
             ->assertJsonPath('tags.0.name', 'Cliente');
 
         $audit = AuditRecord::where('entity_type', 'customer')->sole();
@@ -122,7 +122,7 @@ class CustomerDirectoryTest extends TestCase
         $this->assertFalse($customer->fresh()->active);
         $this->assertTrue($person->suppliers()->sole()->active);
         $this->assertSame($payload['document'], $person->fresh()->document);
-        $this->assertSame($payload['additional_emails'], $person->fresh()->additional_emails);
+        $this->assertSame($payload['contacts'], $person->fresh()->contacts);
         $this->getJson($this->listing().'?status=active')->assertJsonPath('relations.total', 0);
         $this->getJson($this->listing().'?status=inactive')->assertJsonPath('relations.data.0.active', false);
 

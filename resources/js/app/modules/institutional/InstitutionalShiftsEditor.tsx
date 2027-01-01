@@ -1,7 +1,7 @@
 import CompactButton from '@/components/CompactButton/CompactButton';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import ClockPicker from '@/components/ClockPicker/ClockPicker';
-import '@/app/modules/people/ContactFields.css';
+import './InstitutionalShiftsEditor.css';
 import type { HoursShift } from './InstitutionalProfile.types';
 
 export const blankShift = (): HoursShift => ({ start: '08:00', end: '12:00' });
@@ -27,7 +27,7 @@ function ShiftRow({ name, idPrefix, shift, error, onChange, onRemove }: {
       </div>
       <ChoiceControl type="checkbox" tone="primary" id={`${idPrefix}-end-of-day`} label="Até o fim do dia (24:00)"
         checked={endOfDay} onChange={(checked) => onChange({ ...shift, end: checked ? '24:00' : '12:00' })} />
-      <button type="button" className="inputGroup__button contact-fields__remove waves-effect waves-light"
+      <button type="button" className="inputGroup__button shift-remove waves-effect waves-light"
         aria-label={`Remover ${name}`} title="Remover turno" onClick={onRemove}>
         <i className="fa fa-times" aria-hidden="true" />
       </button>

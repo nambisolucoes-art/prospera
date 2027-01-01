@@ -97,7 +97,7 @@ export default function AccessList({
                         onClick={(event) => record.remote(event.currentTarget, RoleForm, `${base}/${row.id}/editar`)}
                         iconOnly
                         tone="primary"
-                        leftIconClass="fa fa-pencil"
+                        rowEdit leftIconClass="fa fa-pencil"
                         title="Editar cadastro"
                         aria-label={`Editar ${row.name}`}
                       />

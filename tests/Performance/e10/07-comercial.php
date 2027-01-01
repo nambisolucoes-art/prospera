@@ -1,6 +1,8 @@
 <?php
 
 // Jornada 7: Clientes e Fornecedores sobre o cadastro central interno de Pessoas (E07).
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -35,8 +37,10 @@ $response = $carlos->call('POST', $a1.'/clientes', [
     'person_type' => 'individual',
     'name' => 'Marta Queiroz',
     'document' => $document,
-    'email' => 'marta@cliente.e10.test',
-    'phone' => '(77) 3451-1000',
+    'contacts' => [
+        ContactList::entry(ContactType::Email, 'marta@cliente.e10.test'),
+        ContactList::entry(ContactType::Phone, '(77) 3451-1000'),
+    ],
     'address' => ['postal_code' => '46430-000', 'street' => 'Rua Central', 'number' => '10', 'city' => 'Guanambi', 'state' => 'BA'],
     'tag_ids' => [$tag('Cliente VIP')],
 ]);
@@ -69,8 +73,8 @@ check($j, 'Etiqueta da A1 não aparece na relação da A2', in_array('Cliente VI
     [$names($a1Show), $names($a2Show)]);
 
 // 5 e 6. Dados centrais compartilhados; contatos editáveis por quem cobre uma empresa; identificação protegida.
-status($j, 'Carlos altera o telefone central pela A1', $carlos->call('PATCH', $a1.'/clientes/'.$customerA1->id, ['phone' => '77999990000']), [200, 204]);
-check($j, 'Telefone central alterado vale para a A2', DB::table('people')->where('id', $person->id)->value('phone') === '77999990000');
+status($j, 'Carlos altera o telefone central pela A1', $carlos->call('PATCH', $a1.'/clientes/'.$customerA1->id, ['contacts' => [ContactList::entry(ContactType::Phone, '77999990000')]]), [200, 204]);
+check($j, 'Telefone central alterado vale para a A2', str_contains((string) DB::table('people')->where('id', $person->id)->value('contacts'), '77999990000'));
 $before = DB::table('people')->where('id', $person->id)->first();
 status($j, 'Carlos não altera o nome (relação na A2 não coberta)', $carlos->call('PATCH', $a1.'/clientes/'.$customerA1->id, ['name' => 'Marta Alterada']), 403);
 status($j, 'Carlos não altera o documento por envio forjado', $carlos->call('PATCH', $a1.'/clientes/'.$customerA1->id, ['document' => cpf('999888777')]), [403, 422]);
@@ -97,7 +101,7 @@ check($j, 'Listagem pesquisável da A1 mostra só a relação da A1 ao operador 
 
 // 11. Sem permissão.
 status($j, 'Consulta não cadastra cliente', $consult->call('POST', $a1.'/clientes', ['person_type' => 'individual', 'name' => 'X', 'document' => cpf('700800900')]), 403);
-status($j, 'Consulta não altera cliente', $consult->call('PATCH', $a1.'/clientes/'.$customerA1->id, ['phone' => '77000000000']), 403);
+status($j, 'Consulta não altera cliente', $consult->call('PATCH', $a1.'/clientes/'.$customerA1->id, ['contacts' => [ContactList::entry(ContactType::Phone, '77000000000')]]), 403);
 status($j, 'Consulta não busca documento para cadastro', $consult->call('POST', $a1.'/clientes/pessoa', ['person_type' => 'individual', 'documento' => $document]), 403);
 status($j, 'Carlos não lê relação da A2', $carlos->call('GET', $a2.'/clientes/'.$customerA2->id.'/visualizar'), [403, 404]);
 
@@ -107,7 +111,7 @@ check($j, 'Busca na B não revela a Pessoa da A', $foundB['status'] === 200 && a
     && $foundB['body']['person'] === null, $foundB['body']);
 status($j, 'B não vincula a Pessoa da A pelo ID', $bruno->call('POST', $b.'/empresa/'.$B['company_code'].'/clientes', ['person_id' => $person->id]), [403, 404, 422]);
 status($j, 'B cria a própria Pessoa com o mesmo CPF', $bruno->call('POST', $b.'/empresa/'.$B['company_code'].'/clientes', [
-    'person_type' => 'individual', 'name' => 'Marta na B', 'document' => $document, 'phone' => '7130000000',
+    'person_type' => 'individual', 'name' => 'Marta na B', 'document' => $document, 'contacts' => [ContactList::entry(ContactType::Phone, '7130000000')],
 ]), [200, 204]);
 $personB = DB::table('people')->where('account_id', $B['id'])->where('document', $document)->first();
 check($j, 'Pessoas distintas por conta com o mesmo CPF', $personB && $personB->id !== $person->id && $personB->name === 'Marta na B'
@@ -118,7 +122,7 @@ status($j, 'A não lê o cliente da B pelo ID', $ana->call('GET', $a1.'/clientes
 $logistic = login('logistica@gartan.e10.test');
 status($j, 'Fornecedor PJ na A2 pelo cargo restrito', $logistic->call('POST', $a2.'/fornecedores', [
     'person_type' => 'company', 'name' => 'Transportes Serra Ltda', 'trade_name' => 'Serra Transportes',
-    'document' => $supplierDocument, 'phone' => '7734001122',
+    'document' => $supplierDocument, 'contacts' => [ContactList::entry(ContactType::Phone, '7734001122')],
 ]), [200, 204]);
 status($j, 'Cargo restrito à A2 não cria fornecedor na A1', $logistic->call('POST', $a1.'/fornecedores', [
     'person_type' => 'company', 'name' => 'Indevida', 'document' => cnpj('30405061', '0001'),

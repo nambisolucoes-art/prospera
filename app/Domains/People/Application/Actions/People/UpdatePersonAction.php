@@ -47,19 +47,15 @@ final readonly class UpdatePersonAction
 
             $personDTO = new UpdatePersonDTO(
                 name: $data->name,
-                email: $data->email,
-                phone: $data->phone,
                 personType: $data->personType,
                 document: $data->document,
                 tradeName: $data->tradeName,
                 stateRegistration: $data->stateRegistration,
                 municipalRegistration: $data->municipalRegistration,
                 contactName: $data->contactName,
-                whatsapp: $data->whatsapp,
                 website: $data->website,
                 address: $data->address,
-                additionalPhones: $data->additionalPhones,
-                additionalEmails: $data->additionalEmails,
+                contacts: $data->contacts,
             );
 
             $lockedPerson->revise($personDTO);

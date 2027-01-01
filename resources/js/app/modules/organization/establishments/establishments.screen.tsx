@@ -99,7 +99,7 @@ export default function Establishments({
                       onClick={(event) => record.remote(event.currentTarget, EstablishmentForm, `@/estabelecimentos/${establishment.id}/editar`)}
                       iconOnly
                       tone="primary"
-                      leftIconClass="fa fa-pencil"
+                      rowEdit leftIconClass="fa fa-pencil"
                       title="Editar cadastro"
                       aria-label={`Editar estabelecimento ${establishment.name}`}
                     />

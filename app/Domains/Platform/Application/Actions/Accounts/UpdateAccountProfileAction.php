@@ -20,7 +20,6 @@ final readonly class UpdateAccountProfileAction
         AuditLog::transaction(function () use ($data, $client): void {
             $accountDTO = new UpdateAccountDTO(
                 name: $data->name,
-                email: $data->email,
                 plan: $client->plan,
                 personType: $client->person_type,
                 document: $client->document,

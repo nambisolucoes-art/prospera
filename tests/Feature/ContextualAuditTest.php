@@ -207,7 +207,7 @@ final class ContextualAuditTest extends TestCase
         $ana = $this->produceEvents();
         $before = AuditRecord::count();
 
-        $this->patchJson($this->customersUrl($ana), ['name' => 'Ana Compartilhada', 'phone' => '77998521027'])
+        $this->patchJson($this->customersUrl($ana), ['name' => 'Ana Compartilhada', 'contacts' => $this->contacts(phone: '77998521027')])
             ->assertNoContent();
 
         $events = AuditRecord::where('id', '>', AuditRecord::orderBy('id')->skip($before - 1)->value('id'))->get();
@@ -226,7 +226,7 @@ final class ContextualAuditTest extends TestCase
             ->assertOk()
             ->assertJsonPath('level', 'tenant')
             ->assertJsonPath('company', null)
-            ->assertJsonPath('changes.0.after', '(77) 99852-1027');
+            ->assertJsonPath('changes.0.after', ['Telefone: (77) 99852-1027']);
     }
 
     public function test_historical_identification_survives_later_changes(): void
@@ -347,7 +347,7 @@ final class ContextualAuditTest extends TestCase
             "create trigger e08_audit_failure before insert on audit_records begin select raise(abort, 'falha'); end",
         );
         Log::spy();
-        $this->postJson($this->customersUrl(), ['name' => 'Sem histórico', 'email' => 'privado@example.test'])
+        $this->postJson($this->customersUrl(), ['name' => 'Sem histórico', 'contacts' => $this->contacts(email: 'privado@example.test')])
             ->assertServerError()
             ->assertDontSee('privado@example.test');
         DB::statement('drop trigger e08_audit_failure');
@@ -738,7 +738,7 @@ final class ContextualAuditTest extends TestCase
             'name' => 'Contratante E08',
             'person_type' => 'company',
             'document' => '99.888.777/0001-00',
-            'details' => ['phone' => '(77) 3451-0000'],
+            'details' => ['contacts' => $this->contacts(phone: '(77) 3451-0000')],
             'organization_setup' => 'manual',
             'administrator' => [
                 'name' => 'Administrador E08',
