@@ -11,8 +11,6 @@ use App\Domains\Finance\Application\Actions\Entries\CancelEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateCounterpartyAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\ExportEntriesAction;
-use App\Domains\Finance\Application\Actions\Entries\RescheduleInstallmentAction;
-use App\Domains\Finance\Application\Actions\Entries\UndoRescheduleAction;
 use App\Domains\Finance\Application\Actions\Entries\UpdateEntryAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateRefundAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateSettlementAction;
@@ -21,8 +19,6 @@ use App\Domains\Finance\Application\Actions\Settlements\ReverseSettlementAction;
 use App\Domains\Finance\Application\Data\Entries\CancelEntryData;
 use App\Domains\Finance\Application\Data\Entries\CreateEntryData;
 use App\Domains\Finance\Application\Data\Entries\ListEntriesData;
-use App\Domains\Finance\Application\Data\Entries\RescheduleInstallmentData;
-use App\Domains\Finance\Application\Data\Entries\UndoRescheduleData;
 use App\Domains\Finance\Application\Data\Entries\UpdateEntryData;
 use App\Domains\Finance\Application\Data\Settlements\CreateRefundData;
 use App\Domains\Finance\Application\Data\Settlements\CreateSettlementData;
@@ -306,47 +302,6 @@ final readonly class EntryController
         ApiPage::toast('Devolução estornada.');
 
         return response()->json($result);
-    }
-
-    public function reschedule(
-        Request $request,
-        OrganizationContext $context,
-        RescheduleInstallmentAction $reschedule,
-        int $id,
-        int $installment,
-        string $direction,
-    ): JsonResponse {
-        $data = RescheduleInstallmentData::fromInput($request->all());
-        $reschedule->execute(
-            $data,
-            AccessNode::tenant($context->accountId()),
-            EntryDirection::from($direction),
-            $id,
-            $installment,
-        );
-        ApiPage::toast($data->correction ? 'Vencimento corrigido.' : 'Vencimento alterado.');
-
-        return response()->json([]);
-    }
-
-    public function undoReschedule(
-        Request $request,
-        OrganizationContext $context,
-        UndoRescheduleAction $undo,
-        int $id,
-        int $installment,
-        string $direction,
-    ): JsonResponse {
-        $undo->execute(
-            UndoRescheduleData::fromInput($request->all()),
-            AccessNode::tenant($context->accountId()),
-            EntryDirection::from($direction),
-            $id,
-            $installment,
-        );
-        ApiPage::toast('Vencimento anterior restaurado.');
-
-        return response()->json([]);
     }
 
     /** As listas de busca chegam aos poucos, conforme a rolagem. */

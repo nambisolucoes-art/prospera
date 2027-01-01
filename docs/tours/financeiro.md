@@ -10,7 +10,7 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Contas a receber e a pagar | `entry-export` | O botão de PDF abre o menu com Retrato, Paisagem e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela. |
 | Contas a receber e a pagar | `entry-data` | A descrição é o nome do título na listagem. Em branco, vale o nome do item. Clique na contraparte para abrir a lista e busque por nome, CPF ou CNPJ. A competência acompanha a emissão até você escolher outra. |
 | Contas a receber e a pagar | `entry-items` | Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui. |
-| Contas a receber e a pagar | `entry-installments` | Use + para adicionar uma parcela ou o raio para gerar várias com simulação. Depois de salva, use Mudar vencimento. |
+| Contas a receber e a pagar | `entry-installments` | Use + para adicionar uma parcela ou o raio para gerar várias com simulação. O lápis edita a parcela, inclusive o vencimento. |
 | Contas a receber e a pagar | `entry-settle` | Marque para dar baixa junto com o cadastro, no todo ou em parte. Cada forma tem a própria data. |
 | Contas a receber e a pagar | `entry-history` | Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico. |
 | Contas a receber e a pagar | `entry-attachments` | Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha. |

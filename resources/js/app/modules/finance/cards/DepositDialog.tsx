@@ -44,7 +44,7 @@ export default function DepositDialog({ operation, onClose, onSaved }: {
   </ReverseDialog>;
 
   return <Modal open bootstrap manageFocus size="large" title={deposit ? `Depósito ${deposit.number}` : 'Depósito'} onClose={onClose}
-    footer={<><Button tone="white" onClick={onClose}>Fechar</Button>
+    footer={<>
       {writable && can('card-receivables.clear') && <Button tone="primary" onClick={() => setMode('correct')}>Corrigir</Button>}
       {writable && <Button tone="danger" onClick={() => setMode('reverse')}>Estornar</Button>}</>}>
     {failure && <p role="alert" className="formField__error">{failure}</p>}

@@ -1,7 +1,9 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
+import './MainTable.css';
 
 export type ExpandedRows<Row> = { rows: Row[]; footer?: ReactNode };
 
+// Linhas ou conteúdo que abrem abaixo de uma linha, com a mesma animação em listagens e em tabelas de ficha.
 export default function MainTableBranch<Row>({ branch, columnCount, rowKey, renderCells }: {
   branch?: ExpandedRows<Row>;
   columnCount: number;

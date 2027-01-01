@@ -31,7 +31,7 @@ export default function ItemUnits({ units, abilities }: {
                 aria-label={'Editar ' + entry.name} onClick={(event) => record.open(event.currentTarget, (close) =>
                   <ItemRegistryEditor unit edit={{ base, entry }} onClose={close} />,
                 )} />}
-              {abilities.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-trash"
+              {abilities.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser"
                 aria-label={'Excluir ' + entry.name} onClick={() => setEdit({ base, entry, remove: true })} />}
             </div>,
         }] : []),

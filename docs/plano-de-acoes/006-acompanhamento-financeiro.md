@@ -74,7 +74,7 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | T23 | A devolução mostra só o dinheiro que voltou, e o abatimento fica nos detalhes | Abatimento não é caixa |
 | T24 | Devolução exige dinheiro. Só abater saldo, sem devolver, fica fora | O 005, 6.10, trata de restituição que ocorreu |
 | T26 | Na devolução, frete e outros valores do item seguem com ele, somados por centro de custos | O parâmetro de devolução dá uma classificação só, e a soma por centro é a mesma |
-| T27 | O botão se chama Mudar vencimento. A janela, a marca e o filtro continuam Reparcelar e Reparcelada | Operador entende reparcelar como dividir a dívida. Conceito do 005, 6.8, mantido |
+| T27 | ~~O botão se chama Mudar vencimento~~. Revisto em T76 | Operador entende reparcelar como dividir a dívida. Conceito do 005, 6.8, mantido |
 | T28 | Com cancelamento integral valendo, nenhuma outra devolução do título é estornada antes dele | Ele foi calculado sobre as operações anteriores |
 | T29 | Venda no débito tem prazo próprio na maquineta (`debit_days`, padrão 1 dia) | O plano previa um prazo só, e débito não cai em 30 dias |
 | T30 | Taxa do parcelado por faixas contínuas: cada faixa começa onde a anterior terminou | Impede faixa sobreposta ou com buraco. Uma faixa só basta ao caso comum |
@@ -120,6 +120,10 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 211) são a matriz de requisitos e o
 | T70 | Cada recebimento ou pagamento tem a própria data. Datas diferentes no mesmo registro viram uma baixa por data, na mesma operação | Pedido do responsável. Mantém caixa, estorno e extrato por data |
 | T71 | Contrapartes e itens carregam ao abrir o campo, em páginas de 30, sem mínimo de letras. O documento completo aparece só para quem pode consultar o cadastro; para os demais, fica mascarado. Substitui o mínimo de 3 letras e o limite de 20 do plano 005 | Pedido do responsável. A busca segue restrita à conta e com limite de chamadas |
 | T72 | Desconto, juros e multa ficam sempre à vista, ao lado de cada parcela da baixa. A simulação do cartão mantém a tabela anterior no lugar, com o loader, até a nova chegar | Pedido do responsável. Peças compartilhadas: `BusyRegion` e `useSimulation` |
+| T73 | A coluna Situação mostra só a situação. Baixa, reparcelamento, devolução, estorno e desconto da operadora viram ícones na coluna Ocorrências, e cada um abre os detalhes na própria listagem | Pedido do responsável. O reparcelamento continua fora da situação, porque a parcela reparcelada segue em aberto, parcial ou quitada |
+| T74 | Recebimentos e pagamentos registrados abrem os detalhes na própria linha, com o botão ⊕ à esquerda e a animação da listagem (`RowToggle` e `MainTableBranch`). Organização, Plano de contas e Centros de custos usam o mesmo botão | Pedido do responsável: reaproveitar o componente que já existia |
+| T75 | O vencimento da parcela em aberto ou parcial é editado no lápis, sem motivo. Cada mudança entra no histórico da parcela, e a data original não muda. Quitada segue travada. Parcela com mudança de data não pode ser excluída, porque o histórico é imutável | O responsável separou editar a data de renegociar |
+| T76 | Sai a renegociação por parcela: botão, janela, rotas e desfazer. Renegociar passa a ser do título inteiro (plano 005, 6.8) | Pedido do responsável |
 | T25 | Reparcelar não consulta o bloqueio por data | O 005, 4.7, limita o bloqueio a data efetiva e emissão |
 
 ## Problemas e correções

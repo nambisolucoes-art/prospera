@@ -1,11 +1,17 @@
-.fact-list { margin: 0; font-size: 13px; }
-.fact-list > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 5px 0; }
-.fact-list > div + div { border-top: 1px solid var(--bold-color-border); }
-.fact-list dt { font-weight: 600; }
+/* Mesmo desenho das fichas de Cliente e Etiquetas: rótulo à direita, sem linha entre os pares. */
+.fact-list { display: grid; gap: 2px; margin: 0; }
+.fact-list > div { display: grid; grid-template-columns: minmax(112px, 160px) minmax(0, 1fr); gap: 20px; }
+.fact-list dt { font-weight: 700; text-align: end; overflow-wrap: anywhere; }
 .fact-list dd { margin: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 480px) {
-  .fact-list > div { grid-template-columns: 105px minmax(0, 1fr); }
+  .fact-list { gap: 3px; }
+  .fact-list > div { grid-template-columns: minmax(84px, 1fr) minmax(0, 2fr); gap: 12px; }
 }
-.fact-list a { color: var(--bold-color-primary); text-decoration: underline; }
+.fact-list a { color: inherit; text-decoration: none; }
+.fact-list a:is(:hover, :focus-visible) { color: var(--bold-color-primary); text-decoration: underline; }
 .fact-list + .form-table { margin-top: 16px; }
+
+.fact-list.fact-list--blocks { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px 24px; }
+.fact-list--blocks > div { display: block; }
+.fact-list--blocks dt { text-align: start; font-size: 12px; }

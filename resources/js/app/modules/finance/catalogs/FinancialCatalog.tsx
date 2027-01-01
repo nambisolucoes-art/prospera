@@ -125,7 +125,7 @@ export default function FinancialCatalog<Row extends CatalogRow>({
                 iconOnly leftIconClass={row.active ? 'fa fa-ban' : 'fa fa-check'} title={row.active ? 'Inativar' : 'Ativar'}
                 aria-label={`${row.active ? 'Inativar' : 'Ativar'} ${row.name}`} aria-haspopup="dialog"
                 onClick={() => confirm(row, row.active ? 'deactivate' : 'activate')} />}
-              {writable && abilities.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Excluir"
+              {writable && abilities.delete && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Excluir"
                 aria-label={`Excluir ${row.name}`} aria-haspopup="dialog" onClick={() => confirm(row, 'delete')} />}
             </div>,
         }] : []),

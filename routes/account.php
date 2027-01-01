@@ -152,10 +152,6 @@ Route::middleware(['auth', 'verified', 'account'])
                             ->defaults('direction', $direction);
                         Route::post('{id}/devolucoes/{operation}/estornar', 'reverseRefund')->whereNumber(['id', 'operation'])
                             ->name('reverse-refund')->defaults('direction', $direction);
-                        Route::post('{id}/parcelas/{installment}/reparcelar', 'reschedule')
-                            ->whereNumber(['id', 'installment'])->name('reschedule')->defaults('direction', $direction);
-                        Route::post('{id}/parcelas/{installment}/desfazer-reparcelamento', 'undoReschedule')
-                            ->whereNumber(['id', 'installment'])->name('undo-reschedule')->defaults('direction', $direction);
                     });
                 Route::prefix($segment.'/{id}/anexos')->name($direction.'s.attachments.')->whereNumber(['id', 'attachment'])
                     ->controller(EntryAttachmentController::class)->group(function () use ($direction): void {

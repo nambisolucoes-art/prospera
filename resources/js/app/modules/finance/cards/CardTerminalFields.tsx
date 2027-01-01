@@ -79,7 +79,7 @@ export default function CardTerminalFields({ errors, entry, options }: { errors:
               value={rate.to} error={errors[`rates.${index}.to`]} onChange={(event) => change(index, { to: event.target.value })} />
             <Field label="Taxa (%)" name={`rates[${index}][percent]`} layout="stacked" inputMode="decimal" maxLength={5} value={rate.percent}
               error={errors[`rates.${index}.percent`]} onChange={(event) => change(index, { percent: event.target.value })} />
-            {index > 0 && <Button tone="danger" iconOnly leftIconClass="fa fa-trash" title="Remover" aria-label={`Remover faixa ${index + 1}`}
+            {index > 0 && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Remover" aria-label={`Remover faixa ${index + 1}`}
               onClick={() => setRates(rates.filter((_, row) => row !== index))} />}
           </div>;
         })}

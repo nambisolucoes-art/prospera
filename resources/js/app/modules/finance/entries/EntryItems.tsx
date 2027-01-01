@@ -59,7 +59,7 @@ export default function EntryItems({ suggestedPrice, onChange, ...props }: Props
   const failure = (position: number) => Object.values(rowErrors(errors, `items.${position}.`))[0];
 
   return <>
-    <EditableTable label="Itens" rows={items} rowKey={({ key }) => key} rowName={(item) => item.description || item.item?.label || 'item'}
+    <EditableTable label="Itens" required error={errors.items} rowInvalid={(index) => failure(index) !== undefined} rows={items} rowKey={({ key }) => key} rowName={(item) => item.description || item.item?.label || 'item'}
       empty="Nenhum item adicionado." addLabel="Adicionar item" editLabel="Editar" removable={({ removable }) => removable}
       onAdd={() => setEditing({ ...emptyItem(), ...(suggestedPrice && !items.length ? { unit_price: suggestedPrice } : {}) })}
       onEdit={setEditing} onRemove={(keys) => onChange(items.filter(({ key }) => !keys.includes(key)))}
@@ -73,7 +73,6 @@ export default function EntryItems({ suggestedPrice, onChange, ...props }: Props
         { label: 'Total bruto', className: 'form-table__wide form-table__amount', render: (_, index) => formatCents(composition.rows[index].gross) },
         { label: 'Total líquido', className: 'form-table__amount', render: (_, index) => formatCents(composition.rows[index].net) },
       ]} />
-    {errors.items && <p role="alert" className="formField__error">{errors.items}</p>}
     {editing && <ItemDialog {...props} initial={editing} onClose={() => setEditing(undefined)} onSave={(saved) => onChange(items.some(({ key }) => key === saved.key)
       ? items.map((item) => item.key === saved.key ? saved : item) : [...items, saved])} />}
   </>;

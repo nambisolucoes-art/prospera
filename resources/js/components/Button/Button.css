@@ -403,6 +403,12 @@
   line-height: 1.5;
 }
 
+/* A borda vira preenchimento: o bloco do ícone vai até as bordas, sem contorno claro em volta. */
+.button.button--xs:has(> .button__label) {
+  padding: 2px 6px;
+  border: 0;
+}
+
 .button.button--md {
   padding: 6px 12px;
 }

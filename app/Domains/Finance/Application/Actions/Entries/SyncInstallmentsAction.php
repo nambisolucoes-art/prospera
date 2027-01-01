@@ -9,6 +9,7 @@ use App\Domains\Finance\Domain\Enums\SettlementBehavior;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Support\Money;
 use Illuminate\Container\Attributes\Tag;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -70,7 +71,11 @@ final readonly class SyncInstallmentsAction
                 || $methodId !== (int) $current->payment_method_id
                 || (string) ($row['document_number'] ?? '') !== (string) $current->document_number;
             if (substr((string) $current->due_on, 0, 10) !== $row['due_on']) {
-                $errors[$prefix.'due_on'] = 'Use Reparcelar para mudar o vencimento de uma parcela salva.';
+                if (Money::of($current->settled_amount)->cents >= Money::of($current->amount)->cents) {
+                    $errors[$prefix.'due_on'] = 'Parcela quitada não muda de vencimento. Estorne a baixa antes.';
+                } elseif (isset($reasons[(int) $current->id])) {
+                    $errors[$prefix.'due_on'] = $reasons[(int) $current->id];
+                }
             }
             if ($changed && ! Money::of($current->settled_amount)->isZero()) {
                 $errors[$prefix.'amount'] = 'Parcela com baixa não pode ser alterada. Estorne a baixa antes.';
@@ -119,6 +124,10 @@ final readonly class SyncInstallmentsAction
                     $values['sequence'] = $next++;
                 }
                 DB::table('financial_installments')->where('id', $id)->update($values);
+                $current = $existing->get($id);
+                if (substr((string) $current->due_on, 0, 10) !== $row['due_on']) {
+                    $this->moveDueDate($entry, $current, $values['amount'], $row['due_on']);
+                }
             } else {
                 $id = DB::table('financial_installments')->insertGetId([
                     ...$values, 'entry_id' => $entry->id, 'account_id' => $entry->account_id,
@@ -135,5 +144,20 @@ final readonly class SyncInstallmentsAction
         $entry->syncOriginalAttribute('last_sequence');
 
         return $map;
+    }
+
+    /** A data editada vale na hora. A anterior fica no histórico da parcela, e a original nunca muda. */
+    private function moveDueDate(FinancialEntry $entry, \stdClass $installment, string $amount, string $dueOn): void
+    {
+        DB::table('financial_installment_reschedules')->insert([
+            'installment_id' => $installment->id, 'account_id' => $entry->account_id,
+            'sequence' => 1 + (int) DB::table('financial_installment_reschedules')
+                ->where('installment_id', $installment->id)->max('sequence'),
+            'kind' => 'correction', 'previous_due_on' => substr((string) $installment->due_on, 0, 10), 'new_due_on' => $dueOn,
+            'balance' => Money::of($amount)->minus(Money::of($installment->settled_amount))->decimal(),
+            'reason' => 'Vencimento editado na ficha.', 'user_id' => Auth::id(), 'created_at' => now(),
+            'last_settlement_id' => DB::table('financial_settlement_installments')->where('installment_id', $installment->id)->max('id'),
+        ]);
+        DB::table('financial_installments')->where('id', $installment->id)->update(['due_on' => $dueOn]);
     }
 }

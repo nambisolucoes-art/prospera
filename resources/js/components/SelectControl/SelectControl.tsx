@@ -136,14 +136,13 @@ export default function SelectControl<Option extends SelectOption>({
     activeOption.current?.scrollIntoView({ block: 'nearest' });
   }, [activeId]);
 
+  // Só a opção já escolhida abre destacada. Sem escolha, nenhuma linha vem marcada.
   function show(
-    initial = options.findIndex((option) => option.value === current),
+    initial = current ? options.findIndex((option) => option.value === current) : -1,
   ) {
     setQuery('');
     onSearch?.('');
-    setActive(
-      initial >= 0 && initial < (maxVisible ?? options.length) ? initial : 0,
-    );
+    setActive(initial < (maxVisible ?? options.length) ? initial : -1);
     setOpen(true);
   }
 
@@ -176,7 +175,7 @@ export default function SelectControl<Option extends SelectOption>({
         else if (visible.length)
           setActive(
             (index) =>
-              (index + (down ? 1 : -1) + visible.length) % visible.length,
+              index < 0 ? (down ? 0 : visible.length - 1) : (index + (down ? 1 : -1) + visible.length) % visible.length,
           );
         break;
       }
@@ -256,7 +255,7 @@ export default function SelectControl<Option extends SelectOption>({
               onChange={(event) => {
                 setQuery(event.target.value);
                 onSearch?.(event.target.value);
-                setActive(0);
+                setActive(event.target.value.trim() ? 0 : -1);
               }}
             />
             <i className="fa fa-search" aria-hidden="true" />

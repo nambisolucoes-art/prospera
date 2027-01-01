@@ -441,6 +441,38 @@ final class FinancialSettlementTest extends TestCase
         $this->artisan('finance:check')->assertSuccessful();
     }
 
+    public function test_editing_the_due_date_is_not_a_renegotiation(): void
+    {
+        $base = $this->url.'/financeiro/contas-a-receber';
+        $entry = $this->receivable();
+        $id = $this->installment($entry);
+        $edit = fn (string $due): TestResponse => $this->patchJson("{$base}/{$entry}", [
+            'counterparty_id' => $this->customer, 'issued_on' => '2027-01-10', 'competence' => '2027-01',
+            'items' => [['id' => (int) DB::table('financial_entry_items')->where('entry_id', $entry)->value('id'),
+                'item_id' => $this->item, 'quantity' => '1', 'unit_price' => '60.00', 'plan_id' => $this->plan]],
+            'installments' => [['id' => $id, 'due_on' => $due, 'amount' => '60.00']], ...$this->submission($entry),
+        ]);
+        $dates = fn (): array => array_map(static fn ($value): string => substr((string) $value, 0, 10),
+            (array) DB::table('financial_installments')->where('id', $id)->first(['due_on', 'original_due_on']));
+        $marked = fn (): int => $this->getJson($base.'?status=all&mark=rescheduled')->assertOk()->json('rows.total');
+
+        $edit('2027-01-11')->assertOk();
+        $edit('2027-01-09')->assertJsonValidationErrors('installments.0.due_on');
+        // Parcial: a data ainda muda, e o histórico guarda cada uma.
+        $this->settle($entry, '20.00')->assertOk();
+        $edit('2027-02-12')->assertOk();
+        $this->assertSame(['due_on' => '2027-02-12', 'original_due_on' => '2027-01-20'], $dates());
+        $this->assertSame([['2027-01-20', '2027-01-11'], ['2027-01-11', '2027-02-12']], array_map(
+            static fn (array $change): array => [$change['from'], $change['to']],
+            $this->getJson("{$base}/{$entry}")->assertOk()->json('installments.0.changes'),
+        ));
+        $this->assertSame(0, $marked());
+
+        $this->settle($entry, '40.00')->assertOk();
+        $edit('2027-02-20')->assertJsonValidationErrors('installments.0.due_on');
+        $this->artisan('finance:check')->assertSuccessful();
+    }
+
     public function test_last_changed_entry_comes_first_and_the_list_shows_its_description(): void
     {
         $base = $this->url.'/financeiro/contas-a-receber';

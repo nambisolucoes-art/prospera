@@ -4,6 +4,14 @@
   font-size: 13px;
 }
 
+.form-table[data-invalid] {
+  outline: 1px solid var(--bold-color-danger);
+  outline-offset: -1px;
+}
+
+.form-table tr[data-invalid] { outline: 1px solid var(--bold-color-danger); outline-offset: -1px; }
+.form-table__error.formField__error { margin: 8px 0 0; }
+
 .form-table > caption {
   padding: 0;
   border: 1px solid var(--bold-color-border-soft);
@@ -32,6 +40,16 @@
   grid-row: 1;
 }
 
+.form-table__aside {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+@media (max-width: 560px) {
+  .form-table__toolbar > .form-table__aside { grid-column: 1 / -1; grid-row: 2; }
+}
+
 .form-table > thead {
   background: var(--bold-color-surface-alt);
 }
@@ -39,6 +57,9 @@
 .form-table > tbody {
   background: var(--bold-color-surface);
 }
+
+/* Listra quase branca: as linhas não se confundem com o cabeçalho e o rodapé cinza. */
+.boldTable.form-table.table-striped > tbody > tr:nth-of-type(odd) { background: #fbfcfd !important; }
 
 .form-table > tfoot > tr > td {
   padding: 0;
@@ -112,3 +133,6 @@
     padding-inline: 6px;
   }
 }
+
+/* A seta é desenhada no alto da linha: desce para o meio do botão. */
+.form-table__aside .ti-arrow-top-right { position: relative; top: 2px; }

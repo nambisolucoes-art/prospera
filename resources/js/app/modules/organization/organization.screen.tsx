@@ -18,7 +18,7 @@ import type { Classification } from './Organization.types';
 import RemoteRecordForm from '@/app/shared/RemoteRecordForm';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
-import '@/styles/footable-icons.css';
+import '@/components/RowToggle/RowToggle.css';
 import './Organization.css';
 
 type Company = {
@@ -174,7 +174,7 @@ export default function Organization({ account, companies, focusedCompany, estab
           </div>;
           return <div className="organization-table__name" data-tour="organization-companies">
             {canExpand &&
-              <Link className="organization-table__toggle" preserveScroll aria-expanded={isExpanded}
+              <Link className="row-toggle" preserveScroll aria-expanded={isExpanded}
                 aria-label={`${isExpanded ? 'Recolher' : 'Expandir'} estabelecimentos de ${label}`}
                 href={branchHref(isExpanded ? opened.filter((id) => id !== row.data.id) : [...opened, row.data.id])}>
                 <span aria-hidden="true" />

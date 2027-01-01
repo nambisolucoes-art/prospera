@@ -80,7 +80,7 @@ return [
         'settlement-reversed' => 'Estorno de baixa',
         'refunded' => 'Devolução',
         'refund-reversed' => 'Estorno de devolução',
-        'rescheduled' => 'Reparcelamento',
+        'rescheduled' => 'Renegociação',
         'due-date-corrected' => 'Correção de vencimento',
         'schedule-adjusted' => 'Ajuste de agenda',
         'cleared' => 'Compensação',
@@ -91,7 +91,7 @@ return [
         'bill-paid' => 'Pagamento de fatura',
         'bill-payment-reversed' => 'Estorno de pagamento de fatura',
         'credit-refunded' => 'Reembolso do emissor',
-        'reschedule-undone' => 'Reparcelamento desfeito',
+        'reschedule-undone' => 'Renegociação desfeita',
         'catalog-synchronized' => 'Sincronização',
     ],
     // Origem da operação: quem a executou, não o nó organizacional afetado.

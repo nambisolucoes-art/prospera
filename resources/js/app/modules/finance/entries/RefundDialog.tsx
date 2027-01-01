@@ -90,10 +90,8 @@ export default function RefundDialog({ entry: opened, onSaved, onClose }: {
           <PaymentLines payments={payments} amounts={lines} due={cash} on={effectiveOn} source={entry}
             methods={[...cardRefunds(entry, owed), ...options.refund_methods]} outgoing={receivable} prefix="payments"
             label="Formas da devolução" name="forma" errors={errors}
+            error={errors.payments ?? (payments.length > 0 && missing !== 0 ? missing > 0 ? `Faltam ${formatCents(missing)} nas formas.` : `As formas passam ${formatCents(-missing)}.` : undefined)}
             onChange={(next) => { setPayments(next); form.clearErrorsUnder('payments'); }} />
-          {errors.payments ? <p role="alert" className="formField__error">{errors.payments}</p>
-            : payments.length > 0 && missing !== 0 && <p role="status" className="formField__error">
-              {missing > 0 ? `Faltam ${formatCents(missing)} nas formas.` : `As formas passam ${formatCents(-missing)}.`}</p>}
         </div>
       </>}
       <Field label="Motivo" required maxLength={500} value={reason} error={errors.reason} onChange={(event) => setReason(event.target.value)} />

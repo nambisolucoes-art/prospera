@@ -67,7 +67,7 @@ function ExceptionRow({ item, source, canEdit, onEdit, onDelete }: {
       {canEdit && source === 'own' && (
         <div className="institutional__actions">
           <Button size="xs" tone="primary" className="institutional__edit" labelIconClass="fa fa-pencil" aria-label={`Editar ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onEdit}>Editar</Button>
-          <CompactButton icon="fa-trash" aria-haspopup="dialog" aria-label={`Excluir ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onDelete}>Excluir</CompactButton>
+          <CompactButton icon="fa-eraser" aria-haspopup="dialog" aria-label={`Excluir ${kindLabel(item.kind).toLowerCase()} de ${formatPeriod(item)}`} onClick={onDelete}>Excluir</CompactButton>
         </div>
       )}
     </li>

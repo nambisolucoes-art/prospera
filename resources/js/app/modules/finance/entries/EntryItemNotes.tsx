@@ -4,7 +4,6 @@ import EditableTable from '@/components/FormTable/EditableTable';
 import { Field, Select } from '@/components/MainForm/FormFields';
 import Modal from '@/components/Modal/Modal';
 import RowDialog from '@/components/Modal/RowDialog';
-import Button from '@/components/Button/Button';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatMoney, toCents } from '@/utils/money';
 import { rowErrors, type ItemState } from './entryMath';
@@ -33,7 +32,7 @@ export default function EntryItemNotes({ entry, items, readOnly, errors, onChang
   const close = () => setDraft(undefined);
 
   return <>
-    <EditableTable label="Itens" rows={entry.items} rowKey={({ id }) => String(id)} rowName={({ description }) => description} readOnly empty="Nenhum item."
+    <EditableTable label="Itens" rowInvalid={(index) => failure(index) !== undefined} rows={entry.items} rowKey={({ id }) => String(id)} rowName={({ description }) => description} readOnly empty="Nenhum item."
       editIcon={readOnly ? 'fa-info' : 'fa-pencil'} editLabel={readOnly ? 'Ver' : 'Editar'} onEdit={(item, index) => setDraft({ row: item, state: items[index] })}
       totals={[{ label: 'Total', value: formatMoney(entry.net) }]} columns={[
         { label: 'Item', render: (item, index) => <>{item.description}
@@ -45,8 +44,7 @@ export default function EntryItemNotes({ entry, items, readOnly, errors, onChang
         { label: 'Total bruto', className: 'form-table__wide form-table__amount', render: (item) => formatMoney(item.gross) },
         { label: 'Total líquido', className: 'form-table__amount', render: (item) => formatMoney(item.net) },
       ]} />
-    {draft && (readOnly ? <Modal open bootstrap manageFocus title={draft.row.description} onClose={close}
-      footer={(dismiss) => <Button tone="white" onClick={() => void dismiss()}>Fechar</Button>}>{facts}</Modal>
+    {draft && (readOnly ? <Modal open bootstrap manageFocus title={draft.row.description} onClose={close}>{facts}</Modal>
       : <RowDialog title={draft.row.description} onClose={close} onSave={() => {
         onChange(items.map((item) => item.key === draft.state.key ? draft.state : item));
         return true;
