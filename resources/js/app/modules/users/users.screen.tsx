@@ -64,7 +64,7 @@ export default function Users({ users, tenant, search = '', invitations = [] }: 
               onClick={(event) => { trigger.current = event.currentTarget; setPreview(user); }} />
           )}
           {!readOnly && user.can_assign && (
-            <Button iconOnly tone="primary" leftIconClass="fa fa-sitemap" title="Editar atribuições"
+            <Button iconOnly tone="primary" rowEdit leftIconClass="fa fa-sitemap" title="Editar atribuições"
               aria-label={`Editar atribuições de ${user.name}`}
               onClick={(event) => record.open(event.currentTarget, (cancel) =>
                 <MembershipAssignmentsEditor membership={user.id} name={user.name} onClose={cancel} />,

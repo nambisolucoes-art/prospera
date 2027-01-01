@@ -95,7 +95,7 @@ export default function Items({ items, filters, abilities }: ItemPage) {
                 {abilities.view && <Button tone="primary" iconOnly leftIconClass="fa fa-info" disabled={busy}
                   title="Visualizar cadastro" aria-label={'Visualizar ' + row.description} aria-haspopup="dialog"
                   onClick={(event) => setPreview({ row, trigger: event.currentTarget })} />}
-                {writable && abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil" disabled={busy}
+                {writable && abilities.update && <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-pencil" disabled={busy}
                   title="Editar cadastro" aria-label={'Editar ' + row.description} onClick={(event) => {
                     record.remote(event.currentTarget, ItemEditor, base + '/' + row.id + '/editar');
                   }} />}

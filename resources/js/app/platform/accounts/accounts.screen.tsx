@@ -31,7 +31,7 @@ export default function Accounts({ accounts, search }: { accounts: PageSummary &
         <Button iconOnly tone="primary" leftIconClass="fa fa-info" title="Visualizar cadastro"
           aria-label={`Visualizar conta ${account.name}`} aria-haspopup="dialog"
           onClick={(event) => { trigger.current = event.currentTarget; setPreview({ id: account.id, name: account.name }); }} />
-        <Button onClick={(event) => record.remote(event.currentTarget, AccountForm, `/saas/contas/${account.id}/editar`)} iconOnly tone="primary" leftIconClass="fa fa-pencil"
+        <Button onClick={(event) => record.remote(event.currentTarget, AccountForm, `/saas/contas/${account.id}/editar`)} iconOnly tone="primary" rowEdit leftIconClass="fa fa-pencil"
           title="Editar cadastro" aria-label={`Editar conta ${account.name}`} />
         <Button iconOnly tone="inverse" leftIconClass="fa fa-sign-in" title="Inspecionar conta"
           aria-label={`Inspecionar conta ${account.name}`} aria-haspopup="dialog"

@@ -3,6 +3,7 @@ import { useContextUrl } from '@/hooks/useContextUrl';
 import Modal from '@/components/Modal/Modal';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
 import { formatMasked } from '@/app/platform/accounts/ClientFormFields';
+import ContactPreview from '@/app/modules/people/ContactPreview';
 import PreviewSection from '@/app/shared/PreviewSection';
 import EstablishmentLabels from './EstablishmentLabels';
 import { companyName, type EstablishmentDetails, type EstablishmentRow } from '@/app/modules/organization/Organization.types';
@@ -60,13 +61,7 @@ export default function EstablishmentPreview({
             <dt>Endereço</dt>
             <dd>{[address?.street, address?.number, address?.complement, address?.neighborhood, address?.city, address?.state,
               address?.postal_code ? formatMasked(address.postal_code, 'cep') : null].filter(Boolean).join(', ') || 'Não informado'}</dd>
-            <dt>Telefone</dt><dd>{formatMasked(establishment.phone ?? '', 'phone') || 'Não informado'}</dd>
-            <dt>WhatsApp</dt><dd>{formatMasked(establishment.whatsapp ?? '', 'phone') || 'Não informado'}</dd>
-            <dt>E-mail</dt><dd>{establishment.email || 'Não informado'}</dd>
-            {!!establishment.additional_phones?.length && <><dt>Telefones adicionais</dt>
-              <dd>{establishment.additional_phones.map((phone) => formatMasked(phone, 'phone')).join(', ')}</dd></>}
-            {!!establishment.additional_emails?.length && <><dt>E-mails adicionais</dt>
-              <dd>{establishment.additional_emails.join(', ')}</dd></>}
+            <ContactPreview contacts={establishment.contacts} />
           </PreviewSection>
         </>
       )}

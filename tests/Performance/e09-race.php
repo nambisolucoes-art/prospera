@@ -15,6 +15,8 @@ use App\Domains\Platform\Application\Actions\Accounts\CreateAccountAction;
 use App\Domains\Platform\Application\Data\Accounts\CreateAccountData;
 use App\Domains\Platform\Domain\Models\Client;
 use App\Models\User;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -89,7 +91,7 @@ try {
             'name' => 'Colisão Concorrente',
             'person_type' => 'individual',
             'document' => $document,
-            'details' => ['phone' => '77999990000'],
+            'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '77999990000')]],
             'administrator' => [
                 'name' => 'Administrador sintético',
                 'email' => 'final-code-'.$argv[2].'@e09.test',

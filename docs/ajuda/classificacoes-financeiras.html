@@ -2,7 +2,7 @@
 titulo: Plano de contas e centros de custo
 resumo: Organize as árvores da conta, classifique contas contábeis e configure centros usados nos rateios de itens.
 categoria: Cadastros
-palavras-chave: plano de contas, centro de custo, sintética, analítica, conta superior, centro de custo superior, natureza, receita, despesa, custo, rateio, transitória, repasse, pendência
+palavras-chave: plano de contas, centro de custo, sintética, analítica, conta superior, centro de custo superior, natureza, receita, despesa, custo, rateio, transitória, repasse, pendência, exportar, PDF, CSV, imprimir, planilha
 -->
 <p><span class="dropcap text-primary">E</span>m <strong>Cadastros</strong>, abra <strong>Plano de contas</strong> ou <strong>Centros de custo</strong>. Cada conta do Prospera tem duas árvores independentes, compartilhadas pelas suas empresas.</p>
 
@@ -14,6 +14,9 @@ palavras-chave: plano de contas, centro de custo, sintética, analítica, conta 
 <p>Com permissão de cadastro, use o botão <strong>+</strong> na linha de um registro sintético ativo. O código do superior já aparece no prefixo fixo. Confira a sugestão para o número final ou digite outro. O formulário avisa quando o código estiver ocupado. No Plano de Contas, a natureza e a classificação definidas acima aparecem como informações herdadas.</p>
 <p>Na aba <strong>Cadastro</strong>, digite o <strong>Código</strong> diretamente. Por exemplo, <code>1.2.3</code> identifica <code>1.2</code> como superior. Se o superior ainda não existir, cadastre-o primeiro. Um código com um só número indica uma raiz. Com o código em branco, o sistema numera o novo registro automaticamente.</p>
 <p>Informe a <strong>Descrição</strong>, escolha o <strong>Tipo</strong>, Sintético ou Analítico, e clique em <strong>Salvar</strong>.</p>
+
+<h2 id="exportar">Exportar em PDF ou CSV</h2>
+<p>Ao lado da busca, o botão <strong>Abrir PDF em outra guia</strong> mostra o documento no navegador, de onde você imprime ou baixa. O botão <strong>Exportar em CSV</strong> baixa a planilha. O arquivo traz a árvore completa, inclusive os grupos recolhidos. Com uma busca aplicada, traz só os resultados e seus superiores. O PDF sai em A4, pronto para imprimir, com os dados da conta, uma caixa por raiz e o total de registros de cada grupo. O CSV separa as colunas com ponto e vírgula, para abrir em planilha.</p>
 
 <h2 id="contas">Classificar uma conta contábil</h2>
 <dl class="dl-horizontal">
@@ -29,7 +32,7 @@ palavras-chave: plano de contas, centro de custo, sintética, analítica, conta 
 <p>Crie um <strong>Sintético</strong> para organizar centros ou um <strong>Analítico</strong> para usar no rateio de Itens. A seleção de novos centros exige situação <strong>Ativa</strong>.</p>
 
 <h2 id="editar">Editar, inativar ou excluir</h2>
-<p>Use o lápis na linha para editar a descrição, o tipo, o código ou o superior. No desktop, clique duas vezes no texto da linha para abrir a edição em outra guia do navegador. Ao renumerar ou mover um registro, o Prospera recalcula os códigos e níveis de todos os descendentes e mantém os vínculos com Itens. Ao trocar o superior, deixe o código vazio para gerar um código no novo grupo.</p>
+<p>Use o lápis na linha para editar a descrição, o tipo, o código ou o superior. No desktop, clique duas vezes no texto da linha para abrir a mesma edição. Ao renumerar ou mover um registro, o Prospera recalcula os códigos e níveis de todos os descendentes e mantém os vínculos com Itens. Ao trocar o superior, deixe o código vazio para gerar um código no novo grupo.</p>
 <p>As quatro raízes do modelo padrão têm código, superior, tipo e natureza protegidos. Use o botão <strong>+</strong> dessas raízes para criar os desdobramentos. Ao cadastrar diretamente em Resultado, informe Receita, Despesa ou Custo para que os filhos possam herdar a classificação.</p>
 <p>Um registro com filhos permanece sintético. Um registro vinculado a Itens permanece analítico e conserva sua natureza e classificação, se já definidas. Ao alterar a natureza de uma conta, as filhas acompanham a mudança quando suas classificações e vínculos permitem. Se uma filha precisar de classificação de Resultado ou tiver um vínculo incompatível, revise a estrutura antes de mover ou reclassificar o grupo.</p>
 <p>Mude a <strong>Situação</strong> com a permissão de ativar ou inativar. A inativação preserva vínculos anteriores e bloqueia novas seleções. A situação é individual. Para excluir, remova primeiro os filhos e vínculos.</p>

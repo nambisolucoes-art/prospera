@@ -197,7 +197,7 @@ final class CommercialRelationWorkspaceTest extends TestCase
         $this->actingAs($this->owner)->postJson($base.'/clientes', [
             'name' => 'Cliente novo',
             'document' => '39053344705',
-            'email' => 'cliente@example.test',
+            'contacts' => $this->contacts(email: 'cliente@example.test'),
             'address' => ['city' => 'Guanambi'],
             'tag_ids' => [$tag->id],
             'relations' => [$this->express->id => ['supplier' => true]],
@@ -268,7 +268,7 @@ final class CommercialRelationWorkspaceTest extends TestCase
         $this->postJson($endpoint, [
             'person_id' => $this->joao->id,
             'address' => ['postal_code' => '46430-000', 'neighborhood' => 'Centro', 'street' => 'Rua de Teste'],
-            'email' => 'novo-contato@example.test',
+            'contacts' => $this->contacts(email: 'novo-contato@example.test'),
         ])->assertNoContent();
 
         $person = $this->joao->fresh();

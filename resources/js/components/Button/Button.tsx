@@ -49,6 +49,8 @@ interface ButtonCommonProps {
   labelIconClass?: string;
   labelRight?: boolean;
   waves?: boolean;
+  /** Marca a edição da linha: o duplo clique na linha da tabela aciona este botão. */
+  rowEdit?: boolean;
   wavesLight?: boolean;
   className?: string;
   title?: string;
@@ -156,6 +158,7 @@ export default function Button(props: ButtonProps): JSX.Element {
       <a
         href={resolveHref(props.href)}
         className={classNames}
+        data-row-edit={props.rowEdit || undefined}
         title={props.title}
         aria-disabled={disabled}
         aria-label={props['aria-label']}
@@ -197,6 +200,7 @@ export default function Button(props: ButtonProps): JSX.Element {
       data-loading={loading || undefined}
       aria-busy={loading || undefined}
       className={classNames}
+      data-row-edit={props.rowEdit || undefined}
       title={props.title}
       aria-label={props['aria-label']}
       aria-expanded={props['aria-expanded']}

@@ -27,7 +27,7 @@ export default function ItemUnits({ units, abilities }: {
         ...((writable && (abilities.update || abilities.delete)) ? [{
           id: 'actions', label: 'Ações', width: 100, locked: true, render: (entry: RegistryEntry) =>
             <div className="business-list__actions">
-              {abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil"
+              {abilities.update && <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-pencil"
                 aria-label={'Editar ' + entry.name} onClick={(event) => record.open(event.currentTarget, (close) =>
                   <ItemRegistryEditor unit edit={{ base, entry }} onClose={close} />,
                 )} />}

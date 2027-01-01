@@ -1,6 +1,8 @@
 <?php
 
 // Matriz de isolamento entre contas: o administrador da B tenta alcançar cada recurso da A por ID, formulário e filtro.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -56,7 +58,7 @@ $matrix = [
     ['PATCH', $b.'/etiquetas/'.$idsA['tag'], ['name' => 'Invadida', 'module' => 'customers', 'color' => '#000000']],
     ['DELETE', $b.'/etiquetas/'.$idsA['tag'], null],
     ['GET', $bCompany.'/clientes/'.$idsA['customer'].'/visualizar', null],
-    ['PATCH', $bCompany.'/clientes/'.$idsA['customer'], ['phone' => '7100000000']],
+    ['PATCH', $bCompany.'/clientes/'.$idsA['customer'], ['contacts' => [ContactList::entry(ContactType::Phone, '7100000000')]]],
     ['PATCH', $bCompany.'/clientes/'.$idsA['customer'].'/inativar', null],
     ['PATCH', $bCompany.'/fornecedores/'.$idsA['supplier'].'/ativar', null],
     ['GET', $b.'/estabelecimento/'.$B['primary_code'].'/clientes/'.$A['company_code'].'/'.$idsA['customer'].'/editar', null],

@@ -106,7 +106,7 @@ export default function Tags({
                       <Button
                         iconOnly
                         tone="primary"
-                        leftIconClass="fa fa-pencil"
+                        rowEdit leftIconClass="fa fa-pencil"
                         title="Editar cadastro"
                         aria-label={`Editar etiqueta ${tag.name}`}
                         onClick={(event) => record.open(event.currentTarget, (close) =>

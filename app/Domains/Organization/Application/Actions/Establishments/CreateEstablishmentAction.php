@@ -63,11 +63,7 @@ final readonly class CreateEstablishmentAction
                 isHeadquarters: $data->isHeadquarters,
                 active: $data->active,
                 address: $data->address,
-                phone: $data->phone,
-                whatsapp: $data->whatsapp,
-                email: $data->email,
-                additionalPhones: $data->additionalPhones,
-                additionalEmails: $data->additionalEmails,
+                contacts: $data->contacts,
             );
 
             $code = $data->code ?? $this->availableEstablishmentCode->execute(

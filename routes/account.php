@@ -71,6 +71,9 @@ Route::middleware(['auth', 'verified', 'account'])
                     ->defaults('registry', $registry)->name('index');
                 Route::get('registros', [FinancialRegistryController::class, 'branch'])
                     ->defaults('registry', $registry)->name('branch');
+                Route::get('exportar/{format}', [FinancialRegistryController::class, 'export'])
+                    ->whereIn('format', ['csv', 'pdf'])
+                    ->defaults('registry', $registry)->name('export');
                 Route::get('cadastrar', [FinancialRegistryController::class, 'create'])
                     ->defaults('registry', $registry)->name('create');
                 Route::get('{id}/codigo-filho/{segment}', [FinancialRegistryController::class, 'childCode'])

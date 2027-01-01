@@ -50,9 +50,13 @@ Endpoints de detalhes, arquivos, consultas auxiliares e escritas mantêm seu con
 | Contexto | Componente | O que a tela entrega |
 | --- | --- | --- |
 | Listagem inteira, como Contas | `MainTable` | Colunas tipadas, função de renderização de célula, chave da linha, filtros, ações e página retornada pelo servidor |
-| Ficha ou formulário, como os rateios de Itens | `FormTable` | Título, cabeçalho, linhas, estado vazio, ações e rodapé. Seleção, paginação local e edição são controladas pelo módulo consumidor |
+| Ficha ou formulário, como os rateios de Itens e os contatos de Pessoas | `FormTable` | Título, cabeçalho, linhas, estado vazio, ações e rodapé. Seleção, paginação local e edição são controladas pelo módulo consumidor |
 
 `MainTableHeader` apresenta o total centralizado e as ações de topo. O cabeçalho da tabela define as colunas, e o corpo renderiza as linhas e o estado vazio. `MainTablePagination` compõe faixa de registros, navegação e registros por página. A mesma paginação atende listagens com links e tabelas de ficha com callbacks. `Table` é a base HTML compartilhada. Use `th scope="col"` nas colunas e identifique tabelas e controles. [W3C Tables Tutorial](https://www.w3.org/WAI/tutorials/tables/).
+
+### Duplo clique na linha
+
+`Table` centraliza o comportamento: o duplo clique numa linha aciona o botão de edição dela. Marque esse botão com `rowEdit` em `Button`. A edição abre na mesma aba de Cadastro, com as permissões e os bloqueios do botão. Cliques em botões, links e campos ficam de fora, e linhas sem edição não reagem. Não crie `onDoubleClick` na tela nem abra outra guia. Árvores fora de `Table` usam `editRowOnDoubleClick`.
 
 ## Fichas
 

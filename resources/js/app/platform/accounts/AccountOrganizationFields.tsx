@@ -6,7 +6,8 @@ import YesNoControl from '@/components/YesNoControl/YesNoControl';
 import { AddressFields } from './ClientFormFields';
 import type { Address } from './ClientForm.types';
 import CompanyDocumentField from '@/app/modules/organization/companies/CompanyDocumentField';
-import ContactFields from '@/app/modules/people/ContactFields';
+import ContactTable from '@/app/modules/people/ContactTable';
+import { readContacts } from '@/app/modules/people/contacts';
 import { useCnpjLookup } from '@/app/modules/people/useCnpjLookup';
 import './AccountOrganizationFields.css';
 
@@ -27,13 +28,7 @@ function readDefaults(form: HTMLFormElement) {
     type: value('person_type'),
     document: value('document'),
     address,
-    contact: {
-      phone: value('details[phone]'),
-      whatsapp: value('details[whatsapp]'),
-      email: value('email'),
-      additional_phones: values.getAll('details[additional_phones][]').map(String).filter(Boolean),
-      additional_emails: values.getAll('details[additional_emails][]').map(String).filter(Boolean),
-    },
+    contacts: readContacts(values, 'details'),
   };
 }
 
@@ -121,8 +116,8 @@ function ManualOrganizationFields({ defaults, errors, disabled }: {
           options={classificationOptions} />}
         <AddressFields initial={defaults.address} errors={errors} namePrefix={`${primary}[address]`}
           errorPrefix="first_company.primary.address" embedded />
-        <ContactFields values={defaults.contact} errors={errors} required={false} namePrefix={primary}
-          errorPrefix="first_company.primary" embedded />
+        <ContactTable initial={defaults.contacts} errors={errors} namePrefix={primary}
+          errorPrefix="first_company.primary" />
       </MainFormSection>
     </fieldset>
   );

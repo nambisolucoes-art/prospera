@@ -9,6 +9,8 @@ use App\Domains\People\Application\Data\CommercialRelations\RegisterCommercialRe
 use App\Domains\People\Application\Data\People\CreatePersonData;
 use App\Domains\People\Domain\Enums\CommercialRole;
 use App\Domains\People\Domain\Models\Person;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Database\Seeders\Customers\CustomerSeeder;
 use Database\Seeders\Support\FiscalDocuments;
 use Database\Seeders\Support\SeedCatalog;
@@ -112,8 +114,10 @@ final class SupplierSeeder extends Seeder
                 'name' => 'Antônio Ferreira Gomes',
                 'trade_name' => 'Ovos do Antônio',
                 'document' => FiscalDocuments::cpf('890123457'),
-                'phone' => '77988220001',
-                'whatsapp' => '77988220001',
+                'contacts' => [
+                    ContactList::entry(ContactType::Phone, '77988220001'),
+                    ContactList::entry(ContactType::Whatsapp, '77988220001'),
+                ],
                 'address' => $this->address('Zona Rural'),
             ]],
         ];
@@ -127,8 +131,10 @@ final class SupplierSeeder extends Seeder
             'name' => $name,
             'trade_name' => $tradeName,
             'document' => FiscalDocuments::cnpj($root, '0001'),
-            'email' => $email,
-            'phone' => '7734'.substr($root, 0, 6),
+            'contacts' => [
+                ContactList::entry(ContactType::Email, $email),
+                ContactList::entry(ContactType::Phone, '7734'.substr($root, 0, 6)),
+            ],
             'contact_name' => 'Representante comercial',
             'address' => $this->address('Distrito Industrial'),
         ];

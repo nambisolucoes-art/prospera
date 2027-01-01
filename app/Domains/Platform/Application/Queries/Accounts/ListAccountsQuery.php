@@ -23,7 +23,7 @@ final readonly class ListAccountsQuery
         $escapedDocument = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $document);
 
         return Client::query()
-            ->select(['id', 'name', 'document', 'person_type', 'email', 'active', 'plan'])
+            ->select(['id', 'name', 'document', 'person_type', 'active', 'plan'])
             ->when($search !== '', fn ($query) => $query->where(fn ($filter) => $filter
                 ->whereRaw('lower(name) like ?', ['%'.Str::lower($search).'%'])
                 ->when($documentSearch, fn ($fiscal) => $fiscal->orWhereLike('document', '%'.$escapedDocument.'%'))))

@@ -71,7 +71,7 @@ export default function InstitutionalDirectoryTable({ section, owner, networks, 
           <td>{row.type === 'other' ? row.name : options.find(option => option.value === row.type)?.label}</td>
           {contacts && <td>{row.name || 'Não informado'}</td>}<td>{row.value}</td>
           {writable && <td><div className="institutional__row-actions">
-            <Button size="xs" tone="primary" className="institutional__edit" labelIconClass="fa fa-pencil"
+            <Button size="xs" tone="primary" className="institutional__edit" rowEdit labelIconClass="fa fa-pencil"
               aria-haspopup="dialog" onClick={() => open(index)}>Editar</Button>
             <Button size="xs" tone="danger" iconOnly leftIconClass="fa fa-trash" aria-label={`Excluir ${noun} ${row.value}`}
               onClick={() => open(index, true)} />

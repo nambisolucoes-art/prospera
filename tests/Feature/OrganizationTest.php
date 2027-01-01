@@ -51,7 +51,7 @@ final class OrganizationTest extends TestCase
         $this->assertTrue($primary->is_primary);
         $this->assertTrue($primary->is_headquarters);
         $this->assertTrue($primary->active);
-        $this->assertSame('7734510000', $primary->phone);
+        $this->assertSame('7734510000', $primary->contacts[0]['value']);
 
         // Empresa e unidade principal ficam no mesmo evento de operação, com o contexto organizacional (DA-12).
         $companyEvent = AuditRecord::where('entity_type', 'company')->sole();
@@ -845,10 +845,9 @@ final class OrganizationTest extends TestCase
             'name' => 'Gartan Comércio Ltda',
             'person_type' => 'company',
             'document' => '11.222.333/0001-81',
-            'email' => 'contato@gartan.test',
             'details' => [
                 'trade_name' => 'Gartan 3',
-                'phone' => '(77) 3451-0000',
+                'contacts' => $this->contacts(phone: '(77) 3451-0000', email: 'contato@gartan.test'),
                 'address' => ['city' => 'Guanambi', 'state' => 'BA'],
             ],
         ];
@@ -879,7 +878,10 @@ final class OrganizationTest extends TestCase
         $this->assertSame('11222333000181', $primary->tax_document);
         $this->assertTrue($primary->is_headquarters);
         $this->assertSame('Unidade principal (Guanambi)', $primary->name);
-        $this->assertSame('contato@gartan.test', $primary->email);
+        $this->assertSame(
+            $this->contacts(phone: '7734510000', email: 'contato@gartan.test'),
+            $primary->contacts,
+        );
 
         $this->post('/saas/contas', [
             ...$account,
@@ -937,7 +939,7 @@ final class OrganizationTest extends TestCase
             'name' => 'Contratante sem escolha',
             'person_type' => 'company',
             'document' => '11.222.333/0001-81',
-            'details' => ['phone' => '(77) 3451-0000'],
+            'details' => ['contacts' => $this->contacts(phone: '(77) 3451-0000')],
             'contractor_is_company' => '1',
             'administrator' => $this->administrator('owner@sem-escolha.test'),
         ])->assertSessionHasNoErrors();
@@ -959,7 +961,7 @@ final class OrganizationTest extends TestCase
             'name' => 'Contratante',
             'person_type' => 'company',
             'document' => '99.888.777/0001-00',
-            'details' => ['phone' => '(77) 3451-0000'],
+            'details' => ['contacts' => $this->contacts(phone: '(77) 3451-0000')],
             'organization_setup' => 'manual',
             'administrator' => $this->administrator('owner@manual.test'),
             'first_company' => [
@@ -969,7 +971,7 @@ final class OrganizationTest extends TestCase
                 'primary' => [
                     'name' => 'Loja Guanambi',
                     'classification' => 'branch',
-                    'phone' => '(77) 3451-0001',
+                    'contacts' => $this->contacts(phone: '(77) 3451-0001'),
                     'address' => ['city' => 'Guanambi', 'state' => 'BA'],
                 ],
             ],
@@ -995,7 +997,7 @@ final class OrganizationTest extends TestCase
         $this->assertSame('11222333', $company->tax_root);
         $this->assertSame('11222333000181', $unit->tax_document);
         $this->assertSame('Loja Guanambi', $unit->name);
-        $this->assertSame('7734510001', $unit->phone);
+        $this->assertSame('7734510001', $unit->contacts[0]['value']);
         $this->assertSame('Guanambi', $unit->address['city']);
         $this->assertFalse($unit->is_headquarters);
 
@@ -1184,7 +1186,7 @@ final class OrganizationTest extends TestCase
             'primary' => [
                 'classification' => 'headquarters',
                 'address' => ['city' => 'Guanambi', 'state' => 'BA'],
-                'phone' => '(77) 3451-0000',
+                'contacts' => $this->contacts(phone: '(77) 3451-0000'),
             ],
         ], $overrides);
     }

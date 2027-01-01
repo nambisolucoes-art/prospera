@@ -1,0 +1,78 @@
+.contact-table {
+  margin-block: 14px 6px;
+}
+
+.contact-table[data-invalid] .form-table {
+  outline: 1px solid var(--bold-color-danger);
+  outline-offset: -1px;
+}
+
+.contact-table__type {
+  width: 24%;
+}
+
+.contact-table__status {
+  width: 90px;
+}
+
+.contact-table__compact {
+  display: none;
+}
+
+/* Sem largura para todas as colunas, cada contato vira um bloco: nome, tipo e descrição empilhados. */
+@media (max-width: 640px) {
+  .contact-table .form-table,
+  .contact-table .form-table :is(thead, tbody, tfoot, caption, tfoot > tr, tfoot td) {
+    display: block;
+    width: 100%;
+  }
+
+  .contact-table .form-table :is(thead, tbody) > tr {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) 62px;
+    align-items: center;
+  }
+
+  .contact-table[data-read-only] .form-table :is(thead, tbody) > tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .contact-table .form-table :is(thead, tbody) :is(th, td) {
+    width: auto;
+    border-width: 0;
+  }
+
+  .contact-table .form-table tbody > tr {
+    border-top: 1px solid var(--bold-color-border-soft);
+  }
+
+  .contact-table .form-table td:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .contact-table .form-table :is(.form-table__selection, .form-table__edit) {
+    grid-row: 1 / span 2;
+  }
+
+  .contact-table .form-table .form-table__edit {
+    grid-column: 3;
+  }
+
+  .contact-table .form-table td.contact-table__value {
+    grid-row: 2;
+    padding-top: 0;
+  }
+
+  .contact-table:not([data-read-only]) .form-table td.contact-table__value {
+    grid-column: 2;
+  }
+
+  .contact-table .form-table :is(.contact-table__type, .contact-table__status, th.contact-table__value) {
+    display: none;
+  }
+
+  .contact-table__compact {
+    display: block;
+    font-size: 12px;
+  }
+}

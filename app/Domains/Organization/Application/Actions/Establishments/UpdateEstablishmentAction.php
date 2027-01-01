@@ -58,11 +58,7 @@ final readonly class UpdateEstablishmentAction
                 isHeadquarters: $data->isHeadquarters,
                 active: $data->active,
                 address: $data->address,
-                phone: $data->phone,
-                whatsapp: $data->whatsapp,
-                email: $data->email,
-                additionalPhones: $data->additionalPhones,
-                additionalEmails: $data->additionalEmails,
+                contacts: $data->contacts,
             );
 
             $lockedEstablishment->revise($establishmentDTO);

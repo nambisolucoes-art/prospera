@@ -7,8 +7,10 @@ namespace App\Domains\Organization\Application\Data\Establishments;
 use App\Domains\Organization\Domain\Models\Company;
 use App\Domains\Organization\Domain\Models\Establishment;
 use App\Support\ContactInput;
+use App\Support\Contacts\ContactList;
 use App\Support\TaxDocument;
 use Closure;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -25,19 +27,14 @@ final readonly class UpdateEstablishmentData
         'municipal_registration',
         'active',
         'address',
-        'phone',
-        'whatsapp',
-        'email',
-        'additional_phones',
-        'additional_emails',
+        'contacts',
     ];
 
     private const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO';
 
     /**
      * @param  array<string,string|null>|null  $address
-     * @param  array<int,string>  $additionalPhones
-     * @param  array<int,string>  $additionalEmails
+     * @param  list<array{type: string, name: string, value: string, active: bool}>  $contacts
      */
     public function __construct(
         public string $name,
@@ -48,11 +45,7 @@ final readonly class UpdateEstablishmentData
         public bool $isHeadquarters,
         public bool $active,
         public ?array $address,
-        public ?string $phone,
-        public ?string $whatsapp,
-        public ?string $email,
-        public array $additionalPhones,
-        public array $additionalEmails,
+        public array $contacts,
     ) {}
 
     /**
@@ -64,8 +57,9 @@ final readonly class UpdateEstablishmentData
     {
         $company = $existing->company;
 
+        // Os contatos gravados não passam de novo pela validação quando o envio não os inclui.
         $current = [
-            ...$existing->only(self::FIELDS),
+            ...Arr::except($existing->only(self::FIELDS), ['contacts']),
             'classification' => $existing->legalClassification(),
             'active' => $existing->active,
         ];
@@ -89,11 +83,9 @@ final readonly class UpdateEstablishmentData
             isHeadquarters: $validated['classification'] === 'headquarters',
             active: (bool) $validated['active'],
             address: $validated['address'] ?? null,
-            phone: $validated['phone'] ?? null,
-            whatsapp: $validated['whatsapp'] ?? null,
-            email: $validated['email'] ?? null,
-            additionalPhones: ContactInput::filled($validated['additional_phones'] ?? null),
-            additionalEmails: ContactInput::filled($validated['additional_emails'] ?? null),
+            contacts: array_key_exists('contacts', $values)
+                ? ContactList::fromValidated($validated['contacts'])
+                : $existing->contacts,
         );
     }
 
@@ -143,13 +135,7 @@ final readonly class UpdateEstablishmentData
             'address.neighborhood' => ['nullable', 'string', 'max:150'],
             'address.city' => ['nullable', 'string', 'max:150'],
             'address.state' => ['nullable', Rule::in(explode(' ', self::STATES))],
-            'phone' => ['nullable', 'regex:/^\d{10,11}$/'],
-            'whatsapp' => ['nullable', 'regex:/^\d{10,11}$/'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'additional_phones' => ['sometimes', 'nullable', 'array', 'list', 'max:20'],
-            'additional_phones.*' => ['nullable', 'string', 'regex:/^\d{10,11}$/'],
-            'additional_emails' => ['sometimes', 'nullable', 'array', 'list', 'max:20'],
-            'additional_emails.*' => ['nullable', 'string', 'email', 'max:255'],
+            ...ContactList::rules(),
             'classification' => ['required', Rule::in(['headquarters', 'branch', 'unregistered']), $classificationRule],
             'tax_document' => $registered
                 ? ['bail', 'required', 'string', $sameRoot, Rule::unique('establishments', 'tax_document')->where('account_id', $company->account_id)->ignore($existing->id)]
@@ -177,13 +163,7 @@ final readonly class UpdateEstablishmentData
             'address.postal_code.regex' => 'Informe um CEP com 8 dígitos.',
             'address.state.in' => 'Selecione um estado válido.',
             'address.array' => 'Informe um endereço válido.',
-            'phone.regex' => 'Informe um telefone com DDD e 10 ou 11 dígitos.',
-            'whatsapp.regex' => 'Informe um WhatsApp com DDD e 10 ou 11 dígitos.',
-            'email.email' => 'Informe um e-mail válido.',
-            'additional_phones.max' => 'Adicione até 20 telefones adicionais.',
-            'additional_phones.*.regex' => 'Informe um telefone com DDD e 10 ou 11 dígitos.',
-            'additional_emails.max' => 'Adicione até 20 e-mails adicionais.',
-            'additional_emails.*.email' => 'Informe um e-mail válido.',
+            ...ContactList::messages(),
             '*.string' => 'Informe um texto válido.',
             '*.max' => 'O valor informado excede o tamanho permitido.',
         ];

@@ -146,11 +146,7 @@ final readonly class CreateCompanyData
         $primaryInput = $contractorIsCompany ? [
             'classification' => $classification,
             'address' => $details['address'] ?? null,
-            'phone' => $details['phone'] ?? null,
-            'whatsapp' => $details['whatsapp'] ?? null,
-            'email' => $account->email,
-            'additional_phones' => $details['additional_phones'] ?? [],
-            'additional_emails' => $details['additional_emails'] ?? [],
+            'contacts' => $details['contacts'] ?? [],
         ] : [];
 
         return new self(

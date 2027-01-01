@@ -10,7 +10,6 @@ import Label from '@/components/Label/Label';
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip';
 import RecordDialog from '@/app/shared/RecordDialog';
 import WorkContactFields from './WorkContactFields';
-import '@/app/modules/people/ContactFields.css';
 import './Employees.css';
 
 export type AssignmentRow = {

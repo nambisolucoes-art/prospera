@@ -2,6 +2,8 @@
 
 // Workers persistentes: fluxos integrados alternados entre identidades, contas, unidades, inspeção, escritas
 // comerciais e auditoria. Cada resposta é conferida contra o próprio contexto; as métricas vêm do OctaneMetrics.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -88,7 +90,7 @@ for ($i = 0; $i < $iterations; $i++) {
             break;
         case 9:
             $phone = '7736'.str_pad((string) $i, 6, '0', STR_PAD_LEFT);
-            $sample('A escrita comercial (cliente)', $ana->call('PATCH', $a.'/empresa/'.$A['company_code'].'/clientes/'.$commercial['customerA1'], ['phone' => $phone]), [200, 204]);
+            $sample('A escrita comercial (cliente)', $ana->call('PATCH', $a.'/empresa/'.$A['company_code'].'/clientes/'.$commercial['customerA1'], ['contacts' => [ContactList::entry(ContactType::Phone, $phone)]]), [200, 204]);
             $event = DB::table('audit_records')->where('entity_type', 'person')->where('entity_id', $commercial['person'])->orderByDesc('id')->first();
             if ((int) $event->actor_id !== $anaId || $event->represented_user_id !== null || $event->inspection_id !== null) {
                 $unexpected[] = ['label' => 'autoria herdada', 'event' => $event->id];
@@ -101,7 +103,7 @@ for ($i = 0; $i < $iterations; $i++) {
                 $sample('Inspecao leitura', $platform->call('GET', $a.'/empresas'), 200, $base($a));
                 $sample('Inspecao troca de conta', $platform->call('GET', $b.'/etiquetas'), 404);
                 $whatsapp = '7798'.str_pad((string) $i, 6, '0', STR_PAD_LEFT);
-                $sample('Inspecao escrita', $platform->call('PATCH', $a.'/empresa/'.$A['company_code'].'/clientes/'.$commercial['customerA1'], ['whatsapp' => $whatsapp]), [200, 204]);
+                $sample('Inspecao escrita', $platform->call('PATCH', $a.'/empresa/'.$A['company_code'].'/clientes/'.$commercial['customerA1'], ['contacts' => [ContactList::entry(ContactType::Whatsapp, $whatsapp)]]), [200, 204]);
                 $event = DB::table('audit_records')->where('entity_type', 'person')->where('entity_id', $commercial['person'])->orderByDesc('id')->first();
                 if ((int) $event->actor_id !== $platformId || (int) $event->represented_user_id !== $carlosId) {
                     $unexpected[] = ['label' => 'autoria da inspeção', 'event' => $event->id];

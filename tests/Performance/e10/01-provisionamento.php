@@ -1,6 +1,8 @@
 <?php
 
 // Jornada 1: provisionamento SaaS pela plataforma, com HTTP real e conferência no PostgreSQL.
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/http.php';
@@ -32,7 +34,7 @@ $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Grupo Gartan Participações',
     'person_type' => 'company',
     'document' => $contractorA,
-    'details' => ['phone' => '7734510000', 'trade_name' => 'Grupo Gartan'],
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7734510000')], 'trade_name' => 'Grupo Gartan'],
     'organization_setup' => 'manual',
     'first_company' => [
         'name' => 'Gartan Comércio Ltda',
@@ -62,7 +64,7 @@ $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Outra Organização Serviços',
     'person_type' => 'company',
     'document' => $contractorB,
-    'details' => ['phone' => '7134520000'],
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7134520000')]],
     'organization_setup' => 'automatic',
     'contractor_classification' => 'headquarters',
     'administrator' => $administrator('bruno@outra.e10.test', 'invite'),
@@ -107,7 +109,7 @@ $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Filial Única Distribuidora',
     'person_type' => 'company',
     'document' => $contractorC,
-    'details' => ['phone' => '3134530000'],
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '3134530000')]],
     'organization_setup' => 'automatic',
     'contractor_classification' => 'branch',
     'administrator' => $administrator('carla@filial.e10.test'),
@@ -127,7 +129,7 @@ $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Diana Ferraz',
     'person_type' => 'individual',
     'document' => $contractorD,
-    'details' => ['phone' => '11934540000'],
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '11934540000')]],
     'organization_setup' => 'automatic',
     'administrator' => $administrator('diana@pf.e10.test'),
 ]);
@@ -143,7 +145,7 @@ check($j, 'Pessoa física gera empresa individual sem classificação fiscal',
 $before = $snapshot();
 $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Sem Classificação', 'person_type' => 'company', 'document' => cnpj('85600700'),
-    'details' => ['phone' => '7134550000'], 'organization_setup' => 'automatic',
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7134550000')]], 'organization_setup' => 'automatic',
     'administrator' => $administrator('semclass@e10.test'),
 ]);
 status($j, 'Automático exige classificação declarada', $response, 422);
@@ -155,7 +157,7 @@ check($j, 'Não infere Matriz pelo sufixo 0001',
 $before = $snapshot();
 $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Conta Abortada', 'person_type' => 'company', 'document' => cnpj('96700800'),
-    'details' => ['phone' => '7134560000'], 'organization_setup' => 'automatic',
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7134560000')]], 'organization_setup' => 'automatic',
     'contractor_classification' => 'headquarters',
     'administrator' => $administrator('ana@gartan.e10.test'),
 ]);
@@ -169,7 +171,7 @@ check($j, 'Resposta neutra sobre o e-mail existente',
 $before = $snapshot();
 $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Manual Inválida', 'person_type' => 'company', 'document' => cnpj('17800900'),
-    'details' => ['phone' => '7134570000'], 'organization_setup' => 'manual',
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7134570000')]], 'organization_setup' => 'manual',
     'first_company' => ['name' => 'X', 'person_type' => 'company', 'document' => '12345678000100',
         'primary' => ['name' => 'X', 'classification' => 'headquarters']],
     'administrator' => $administrator('manualinvalida@e10.test'),
@@ -180,7 +182,7 @@ check($j, 'Empresa inválida: nada persistido', $before === $snapshot());
 // Documento do contratante duplicado.
 $response = $platform->call('POST', '/saas/contas', [
     'name' => 'Duplicada', 'person_type' => 'company', 'document' => $contractorA,
-    'details' => ['phone' => '7134580000'], 'organization_setup' => 'automatic',
+    'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7134580000')]], 'organization_setup' => 'automatic',
     'contractor_classification' => 'headquarters', 'administrator' => $administrator('dup@e10.test'),
 ]);
 status($j, 'Documento de contratante duplicado recusado pela plataforma', $response, 422);

@@ -3,6 +3,7 @@ import Modal from '@/components/Modal/Modal';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { formatMasked } from '@/app/platform/accounts/ClientFormFields';
 import { formatTaxDocument } from '@/utils/formatTaxDocument';
+import ContactPreview from './ContactPreview';
 import PreviewSection from '@/app/shared/PreviewSection';
 import TagLabel from '@/components/TagLabel/TagLabel';
 import type { PersonRow } from './Directory.types';
@@ -67,12 +68,6 @@ export default function PersonPreview({
             <dl>
               <dt>{person.person_type === 'company' ? 'Razão social' : 'Nome'}</dt>
               <dd>{person.name}</dd>
-              <dt>E-mail</dt>
-              <dd>{person.email || 'Não informado'}</dd>
-              <dt>Telefone</dt>
-              <dd>{formatMasked(person.phone ?? '', 'phone') || 'Não informado'}</dd>
-              {!!person.additional_phones?.length && <><dt>Telefones adicionais</dt><dd>{person.additional_phones.map((phone) => formatMasked(phone, 'phone')).join(', ')}</dd></>}
-              {!!person.additional_emails?.length && <><dt>E-mails adicionais</dt><dd>{person.additional_emails.join(', ')}</dd></>}
               <dt>Etiquetas</dt>
               <dd className="directory-tags">
                 {person.tags.length
@@ -87,15 +82,17 @@ export default function PersonPreview({
               </dd>
             </dl>
           </section>
+          <PreviewSection title="Informações de contato">
+            <ContactPreview contacts={person.contacts} />
+            <dt>Pessoa de contato</dt><dd>{person.contact_name || 'Não informado'}</dd>
+            <dt>Site</dt><dd>{person.website || 'Não informado'}</dd>
+          </PreviewSection>
           <PreviewSection title="Identificação e endereço">
             <dt>Tipo de pessoa</dt><dd>{person.person_type === 'company' ? 'Pessoa jurídica' : 'Pessoa física'}</dd>
             <dt>{person.person_type === 'company' ? 'CNPJ' : 'CPF'}</dt><dd>{formatTaxDocument(person.document ?? null, person.person_type ?? 'individual')}</dd>
             {person.person_type === 'company' && <><dt>Nome fantasia</dt><dd>{person.trade_name || 'Não informado'}</dd></>}
             <dt>Inscrição estadual</dt><dd>{person.state_registration || 'Não informado'}</dd>
             <dt>Inscrição municipal</dt><dd>{person.municipal_registration || 'Não informado'}</dd>
-            <dt>Pessoa de contato</dt><dd>{person.contact_name || 'Não informado'}</dd>
-            <dt>WhatsApp</dt><dd>{formatMasked(person.whatsapp ?? '', 'phone') || 'Não informado'}</dd>
-            <dt>Site</dt><dd>{person.website || 'Não informado'}</dd>
             <dt>Endereço</dt><dd>{[person.address?.street, person.address?.number, person.address?.complement, person.address?.neighborhood, person.address?.city, person.address?.state, person.address?.postal_code ? formatMasked(person.address.postal_code, 'cep') : null].filter(Boolean).join(', ') || 'Não informado'}</dd>
           </PreviewSection>
         </>

@@ -60,7 +60,7 @@ class PeopleDirectoryTest extends TestCase
 
         $this->postJson($this->customers($owner), [
             'name' => 'Maria',
-            'email' => 'maria@example.test',
+            'contacts' => $this->contacts(email: 'maria@example.test'),
         ])->assertNoContent();
 
         $person = Person::where('name', 'Maria')->sole();
@@ -164,14 +164,13 @@ class PeopleDirectoryTest extends TestCase
         $url = $this->customers($owner).'/'.Customer::sole()->id;
         $count = AuditRecord::count();
 
-        $this->patchJson($url, ['name' => $owner->name, 'email' => $owner->email])->assertNoContent();
+        $this->patchJson($url, ['name' => $owner->name, 'contacts' => $this->contacts(email: $owner->email)])->assertNoContent();
 
         $this->assertSame($count, AuditRecord::count());
 
         $this->patchJson($url, [
             'name' => 'Novo nome',
-            'email' => 'alterado@example.test',
-            'phone' => '71999999999',
+            'contacts' => $this->contacts(email: 'alterado@example.test', phone: '71999999999'),
         ])->assertNoContent();
 
         $person = $this->membership($owner)->person()->sole();
@@ -182,7 +181,7 @@ class PeopleDirectoryTest extends TestCase
         $this->assertNotNull($owner->fresh()->email_verified_at);
         $this->assertSame('Novo nome', $person->name);
         $this->assertSame('alterado@example.test', $person->email);
-        $this->assertSame('71999999999', $person->phone);
+        $this->assertSame('71999999999', $person->contacts[1]['value']);
         $this->assertCount(1, $person->tags()->where('system_key', 'user')->get());
         $this->assertGreaterThan($count, AuditRecord::count());
     }
@@ -195,7 +194,7 @@ class PeopleDirectoryTest extends TestCase
         // O cadastro comercial nunca cria acesso, mesmo com campos de acesso forjados.
         $this->postJson($this->customers($owner), [
             'name' => 'Sem acesso',
-            'email' => 'sem@example.test',
+            'contacts' => $this->contacts(email: 'sem@example.test'),
             'grant_access' => true,
             'mode' => 'invite',
             'role' => 'account-admin',

@@ -608,7 +608,10 @@ class EmployeeAssignmentTest extends TestCase
         $this->link->forceFill([
             'work_email' => 'padrao@roupas.test', 'work_phone' => '7133330000', 'work_whatsapp' => null,
         ])->saveQuietly();
-        $this->maria->forceFill(['email' => 'pessoal@example.test', 'phone' => '71999990000'])->saveQuietly();
+        $this->maria->forceFill([
+            'email' => 'pessoal@example.test',
+            'contacts' => $this->contacts(email: 'pessoal@example.test', phone: '71999990000'),
+        ])->saveQuietly();
 
         // Sem personalização, a lotação herda os contatos do vínculo, nunca os da Pessoa.
         $inherit = $this->assign($this->guanambi, '2026-01-01');

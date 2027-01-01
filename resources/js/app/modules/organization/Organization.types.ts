@@ -1,3 +1,4 @@
+import type { Contact } from '@/app/modules/people/contacts';
 import type { Address } from '@/app/platform/accounts/ClientForm.types';
 
 export type Classification = 'headquarters' | 'branch' | 'unregistered';
@@ -39,11 +40,7 @@ export type EstablishmentDetails = EstablishmentRow & {
   state_registration: string | null;
   municipal_registration: string | null;
   address: Address | null;
-  phone: string | null;
-  whatsapp: string | null;
-  email: string | null;
-  additional_phones: string[] | null;
-  additional_emails: string[] | null;
+  contacts: Contact[];
 };
 
 // Matriz já cadastrada da empresa, exibida como informação complementar no formulário da filial.

@@ -8,6 +8,7 @@ use App\Domains\Access\Application\Context\OrganizationContext;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Items\Application\Actions\CreateItemFinancialReferenceAction;
 use App\Domains\Items\Application\Actions\DeleteItemFinancialReferenceAction;
+use App\Domains\Items\Application\Actions\ExportFinancialRegistryAction;
 use App\Domains\Items\Application\Actions\UpdateItemFinancialReferenceAction;
 use App\Domains\Items\Application\Data\CreateItemFinancialReferenceData;
 use App\Domains\Items\Application\Data\UpdateItemFinancialReferenceData;
@@ -18,12 +19,16 @@ use App\Domains\Items\Application\Queries\ListFinancialBranchQuery;
 use App\Domains\Items\Application\Queries\ListFinancialParentOptionsQuery;
 use App\Domains\Items\Application\Queries\ListFinancialSearchAncestorsQuery;
 use App\Domains\Items\Application\Queries\NextFinancialReferenceCodeQuery;
+use App\Domains\Items\Application\Reports\FinancialRegistryCsv;
+use App\Domains\Items\Application\Reports\FinancialRegistryPdf;
 use App\Domains\Items\Domain\Enums\FinancialReferenceKind;
 use App\Domains\Platform\Domain\Enums\AccountInspectionMode;
+use App\Domains\Platform\Domain\Models\Client;
 use App\Domains\Platform\Infrastructure\Session\AccountInspectionSession;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -101,6 +106,40 @@ final readonly class FinancialRegistryController
         }
 
         return response()->json($payload, headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function export(
+        Request $request,
+        OrganizationContext $context,
+        ExportFinancialRegistryAction $export,
+        FinancialRegistryCsv $csv,
+        FinancialRegistryPdf $pdf,
+        string $format,
+        string $registry,
+    ): Response {
+        $node = AccessNode::tenant($context->accountId());
+        $kind = FinancialReferenceKind::from($registry);
+        $term = $request->query('search');
+        $search = is_string($term) ? mb_substr(trim($term), 0, 120) : '';
+        $rows = $export->execute($node, $kind, $search);
+
+        $content = $format === 'csv'
+            ? $csv->render($kind, $rows)
+            : $pdf->render(
+                $kind,
+                $rows,
+                Client::findOrFail($node->accountId),
+                (string) $request->user()?->name,
+                $search,
+            );
+        $name = $kind === FinancialReferenceKind::Plan ? 'plano-de-contas' : 'centros-de-custo';
+
+        return response($content, headers: [
+            'Content-Type' => $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/pdf',
+            // O PDF abre no leitor do navegador, de onde a pessoa imprime ou baixa.
+            'Content-Disposition' => ($format === 'csv' ? 'attachment' : 'inline').'; filename="'.$name.'.'.$format.'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function create(

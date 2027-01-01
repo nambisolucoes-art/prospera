@@ -8,8 +8,7 @@ final readonly class UpdateEstablishmentDTO
 {
     /**
      * @param  array<string,string|null>|null  $address
-     * @param  array<int,string>  $additionalPhones
-     * @param  array<int,string>  $additionalEmails
+     * @param  list<array{type: string, name: string, value: string, active: bool}>  $contacts
      */
     public function __construct(
         public string $name,
@@ -20,10 +19,6 @@ final readonly class UpdateEstablishmentDTO
         public bool $isHeadquarters,
         public bool $active,
         public ?array $address,
-        public ?string $phone,
-        public ?string $whatsapp,
-        public ?string $email,
-        public array $additionalPhones,
-        public array $additionalEmails,
+        public array $contacts,
     ) {}
 }

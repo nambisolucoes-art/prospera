@@ -4,6 +4,8 @@
 use App\Domains\Platform\Application\Actions\Accounts\CreateAccountAction;
 use App\Domains\Platform\Application\Data\Accounts\CreateAccountData;
 use App\Models\User;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Database\Seeders\Support\FiscalDocuments;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +31,7 @@ foreach (['Árvore & Ação Comércio', 'Árvore & Ação Comércio'] as $index 
     app()->forgetScopedInstances();
     $document = FiscalDocuments::cnpj('7123456'.$index, '0001');
     app(CreateAccountAction::class)->execute(CreateAccountData::fromInput([
-        'name' => $name, 'person_type' => 'company', 'document' => $document, 'details' => ['phone' => '7134567890'],
+        'name' => $name, 'person_type' => 'company', 'document' => $document, 'details' => ['contacts' => [ContactList::entry(ContactType::Phone, '7134567890')]],
         'organization_setup' => 'automatic', 'contractor_classification' => 'headquarters',
         'administrator' => ['name' => 'Admin '.$index, 'email' => 'evolucao'.$index.'@e10.test', 'mode' => 'manual',
             'password' => 'Sintetica-E10-senha', 'password_confirmation' => 'Sintetica-E10-senha'],

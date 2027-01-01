@@ -14,9 +14,9 @@ use Tests\Feature\Concerns\BuildsCommercialScenario;
 use Tests\TestCase;
 
 /**
- * Contatos adicionais da Pessoa, editados pela ficha comercial de Clientes (E07).
+ * Lista de contatos da Pessoa, editada pela ficha comercial de Clientes (E07).
  */
-class PersonAdditionalContactsTest extends TestCase
+class PersonContactsTest extends TestCase
 {
     use BuildsCommercialScenario;
     use RefreshDatabase;
@@ -51,39 +51,47 @@ class PersonAdditionalContactsTest extends TestCase
         return $this->customers($owner).'/'.$relation->id;
     }
 
-    public function test_additional_contacts_are_normalized_exposed_and_audited(): void
+    public function test_contacts_are_normalized_exposed_and_audited(): void
     {
         $owner = $this->owner();
 
         $this->actingAs($owner)->postJson($this->customers($owner), [
-            'name' => 'Contato com listas',
-            'phone' => '7133334444',
-            'email' => 'principal@example.test',
-            'additional_phones' => ['(71) 99999-1234', '', '(11) 3333-4444'],
-            'additional_emails' => [' Alternativo@Example.Test ', ''],
+            'name' => 'Contato com lista',
+            'contacts' => [
+                ['type' => 'billing_whatsapp', 'name' => ' Financeiro ', 'value' => '(71) 99999-1234', 'active' => '1'],
+                ['type' => 'email', 'name' => 'Antigo', 'value' => 'antigo@example.test', 'active' => '0'],
+                ['type' => 'billing_email', 'name' => 'Cobrança', 'value' => ' Cobranca@Example.Test ', 'active' => '1'],
+            ],
         ])->assertNoContent();
 
-        $person = Person::where('name', 'Contato com listas')->sole();
+        $person = Person::where('name', 'Contato com lista')->sole();
+        $expected = [
+            ['type' => 'billing_whatsapp', 'name' => 'Financeiro', 'value' => '71999991234', 'active' => true],
+            ['type' => 'email', 'name' => 'Antigo', 'value' => 'antigo@example.test', 'active' => false],
+            ['type' => 'billing_email', 'name' => 'Cobrança', 'value' => 'cobranca@example.test', 'active' => true],
+        ];
 
-        $this->assertSame(['71999991234', '1133334444'], $person->additional_phones);
-        $this->assertSame(['alternativo@example.test'], $person->additional_emails);
+        $this->assertSame($expected, $person->contacts);
+        $this->assertSame('cobranca@example.test', $person->email, 'A busca usa o primeiro e-mail ativo.');
 
         $this->getJson($this->customers($owner).'/'.$person->customers()->sole()->id.'/visualizar')
             ->assertOk()
-            ->assertJsonPath('additional_phones', ['71999991234', '1133334444'])
-            ->assertJsonPath('additional_emails', ['alternativo@example.test']);
+            ->assertJsonPath('contacts', $expected);
 
         $event = AuditRecord::where('entity_type', 'person')->where('entity_id', $person->id)->sole();
 
-        $this->assertSame(['71999991234', '1133334444'], $event->changes['additional_phones']['after']);
-        $this->assertSame(['alternativo@example.test'], $event->changes['additional_emails']['after']);
+        $this->assertSame($expected, $event->changes['contacts']['after']);
         $this->assertSame($owner->id, $event->actor_id);
         $this->assertSame($this->accountId($owner), $event->account_id);
 
         $this->getJson('/conta/auditoria/'.$event->id.'/visualizar')->assertOk()->assertJsonFragment([
-            'label' => 'Telefones adicionais',
+            'label' => 'Contatos',
             'before' => null,
-            'after' => ['(71) 99999-1234', '(11) 3333-4444'],
+            'after' => [
+                'WhatsApp de cobrança (Financeiro): (71) 99999-1234',
+                'E-mail (Antigo): antigo@example.test, inativo',
+                'E-mail de cobrança (Cobrança): cobranca@example.test',
+            ],
         ]);
     }
 
@@ -91,12 +99,7 @@ class PersonAdditionalContactsTest extends TestCase
     {
         $owner = $this->owner();
         $url = $this->ownerAsCustomer($owner);
-        $base = ['phone' => '7133334444'];
-        $payload = [
-            ...$base,
-            'additional_phones' => ['71999991234'],
-            'additional_emails' => ['adicional@example.test'],
-        ];
+        $payload = ['contacts' => $this->contacts(phone: '7133334444', email: 'adicional@example.test')];
 
         $this->patchJson($url, $payload)->assertNoContent();
 
@@ -106,18 +109,18 @@ class PersonAdditionalContactsTest extends TestCase
 
         $this->assertSame($count, AuditRecord::count());
 
-        // Listas ausentes no envio mantêm os valores atuais.
-        $this->patchJson($url, $base)->assertNoContent();
+        // A lista ausente no envio mantém os valores atuais.
+        $this->patchJson($url, ['website' => 'https://example.test'])->assertNoContent();
 
-        $this->assertSame(['adicional@example.test'], $this->membership($owner)->person()->firstOrFail()->additional_emails);
+        $this->assertSame($payload['contacts'], $this->membership($owner)->person()->firstOrFail()->contacts);
 
-        $this->patchJson($url, [...$base, 'additional_phones' => [''], 'additional_emails' => ['']])->assertNoContent();
+        // A tabela vazia do formulário chega como texto vazio.
+        $this->patchJson($url, ['contacts' => ''])->assertNoContent();
 
         $person = $this->membership($owner)->person()->firstOrFail();
 
-        $this->assertSame([], $person->additional_phones);
-        $this->assertSame([], $person->additional_emails);
-        $this->assertSame('7133334444', $person->phone);
+        $this->assertSame([], $person->contacts);
+        $this->assertNull($person->email);
         $this->assertSame($owner->email, $owner->fresh()->email);
     }
 
@@ -130,30 +133,46 @@ class PersonAdditionalContactsTest extends TestCase
         $count = AuditRecord::count();
         $base = ['name' => 'Nome não deve mudar'];
 
-        $this->patchJson($url, [...$base, 'additional_emails' => ['inválido']])
+        $this->patchJson($url, [...$base, 'contacts' => [
+            ['type' => 'email', 'name' => 'E-mail', 'value' => 'inválido'],
+            ['type' => 'phone', 'name' => 'Telefone', 'value' => '123'],
+            ['type' => 'fax', 'name' => '', 'value' => ''],
+        ]])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('additional_emails.0');
-        $this->patchJson($url, [...$base, 'additional_phones' => 'não é lista'])
+            ->assertJsonValidationErrors([
+                'contacts.0.value' => 'Informe um e-mail válido.',
+                'contacts.1.value' => 'Informe o número com DDD e 10 ou 11 dígitos.',
+                'contacts.2.type' => 'Selecione um tipo de contato válido.',
+                'contacts.2.name' => 'O nome é obrigatório.',
+                'contacts.2.value' => 'A descrição é obrigatória.',
+            ]);
+        $this->patchJson($url, [...$base, 'contacts' => 'não é lista'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('additional_phones');
-        $this->patchJson($url, [...$base, 'additional_emails' => array_fill(0, 21, 'teste@example.test')])
+            ->assertJsonValidationErrors('contacts');
+        $this->patchJson($url, [...$base, 'contacts' => array_fill(0, 51, $this->contacts(phone: '71999991234')[0])])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('additional_emails');
+            ->assertJsonValidationErrors(['contacts' => 'Adicione até 50 contatos.']);
 
         // A relação de outra conta não é encontrada pela empresa desta conta nem pela dela.
         $relation = Customer::where('account_id', $this->accountId($other))->sole();
 
-        $this->patchJson($this->customers($owner).'/'.$relation->id, ['additional_phones' => ['71999991234']])
+        $this->patchJson($this->customers($owner).'/'.$relation->id, ['contacts' => $this->contacts(phone: '71999991234')])
             ->assertNotFound();
-        $this->patchJson($otherUrl, ['additional_phones' => ['71999991234']])->assertNotFound();
+        $this->patchJson($otherUrl, ['contacts' => $this->contacts(phone: '71999991234')])->assertNotFound();
 
         $this->assertSame($count, AuditRecord::count());
         $this->assertSame($owner->name, $this->membership($owner)->person()->firstOrFail()->name);
-        $this->assertSame([], $this->membership($owner)->person()->firstOrFail()->additional_emails);
-        $this->assertSame([], $this->membership($other)->person()->firstOrFail()->additional_phones);
+        $this->assertSame(
+            $this->contacts(email: $owner->email),
+            $this->membership($owner)->person()->firstOrFail()->contacts,
+        );
+        $this->assertSame(
+            $this->contacts(email: $other->email),
+            $this->membership($other)->person()->firstOrFail()->contacts,
+        );
     }
 
-    public function test_inspection_keeps_real_actor_for_additional_contacts_and_read_only_blocks_changes(): void
+    public function test_inspection_keeps_real_actor_for_contacts_and_read_only_blocks_changes(): void
     {
         $owner = $this->owner();
         $url = $this->ownerAsCustomer($owner);
@@ -163,7 +182,7 @@ class PersonAdditionalContactsTest extends TestCase
             ->postJson('/saas/contas/'.$this->accountId($owner).'/inspecao', ['user_id' => $owner->id, 'mode' => 'edit'])
             ->assertOk();
 
-        $this->patchJson($url, ['additional_emails' => ['inspecao@example.test']])->assertNoContent();
+        $this->patchJson($url, ['contacts' => $this->contacts(email: 'inspecao@example.test')])->assertNoContent();
 
         $event = AuditRecord::where('entity_type', 'person')
             ->where('entity_id', $this->membership($owner)->person_id)
@@ -183,9 +202,9 @@ class PersonAdditionalContactsTest extends TestCase
 
         $count = AuditRecord::count();
 
-        $this->patchJson($url, ['additional_emails' => []])->assertForbidden();
+        $this->patchJson($url, ['contacts' => []])->assertForbidden();
 
-        $this->assertSame(['inspecao@example.test'], $this->membership($owner)->person()->firstOrFail()->additional_emails);
+        $this->assertSame('inspecao@example.test', $this->membership($owner)->person()->firstOrFail()->email);
         $this->assertSame($count, AuditRecord::count());
     }
 
@@ -194,19 +213,17 @@ class PersonAdditionalContactsTest extends TestCase
         $owner = $this->owner();
 
         $this->actingAs($owner)->postJson($this->customers($owner), [
-            'name' => 'Sem contatos adicionais',
-            'additional_phones' => [''],
-            'additional_emails' => [''],
+            'name' => 'Sem contatos',
+            'contacts' => '',
         ])->assertNoContent();
 
-        $person = Person::where('name', 'Sem contatos adicionais')->sole();
+        $person = Person::where('name', 'Sem contatos')->sole();
         $event = AuditRecord::where('entity_type', 'person')->where('entity_id', $person->id)->sole();
 
-        $this->assertArrayNotHasKey('additional_phones', $event->changes);
-        $this->assertArrayNotHasKey('additional_emails', $event->changes);
+        $this->assertArrayNotHasKey('contacts', $event->changes);
     }
 
-    public function test_people_editor_can_change_additional_contacts_without_user_management_permission(): void
+    public function test_people_editor_can_change_contacts_without_user_management_permission(): void
     {
         $owner = $this->owner();
         $url = $this->ownerAsCustomer($owner);
@@ -218,9 +235,9 @@ class PersonAdditionalContactsTest extends TestCase
         ])->pluck('id'));
         $editor = User::factory()->forAccount($this->accountId($owner), $role)->create();
 
-        $this->actingAs($editor)->patchJson($url, ['additional_emails' => ['contato@example.test']])->assertNoContent();
+        $this->actingAs($editor)->patchJson($url, ['contacts' => $this->contacts(email: 'contato@example.test')])->assertNoContent();
 
         $this->assertSame($owner->email, $owner->fresh()->email);
-        $this->assertSame(['contato@example.test'], $this->membership($owner)->person()->firstOrFail()->additional_emails);
+        $this->assertSame('contato@example.test', $this->membership($owner)->person()->firstOrFail()->email);
     }
 }

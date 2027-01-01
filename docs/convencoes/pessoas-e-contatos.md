@@ -26,7 +26,7 @@ Esta política classifica os campos existentes e reserva o lugar dos campos futu
 
 ### Contatos centrais
 
-- **Campos atuais (`people`):** `email`, `phone`, `whatsapp`, `additional_phones`, `additional_emails`, `website`, `contact_name` (pessoa de contato). Também as etiquetas convencionais (`person_tag`, exceto Cliente, Fornecedor e Usuário).
+- **Campos atuais (`people`):** `contacts` (lista de contatos), `website`, `contact_name` (pessoa de contato). Cada contato tem tipo, nome, descrição (o número ou o e-mail) e situação. `email` é cópia do primeiro e-mail ativo da lista, gravada pelo Model para a busca e as listagens, e nunca é recebida do formulário. Também as etiquetas convencionais (`person_tag`, exceto Cliente, Fornecedor e Usuário).
 - **Proprietário:** o tenant.
 - **Visualização:** `account.people.view` com qualquer atribuição ativa na conta.
 - **Edição:** `account.people.update` cobrindo **pelo menos uma** empresa relacionada. Sem relação, qualquer atribuição com a permissão.
@@ -35,6 +35,10 @@ Esta política classifica os campos existentes e reserva o lugar dos campos futu
 - **Várias empresas:** quando a pessoa tem relação com mais de uma empresa, o formulário mostra junto da seção o aviso "Esta alteração vale para todas as empresas que atendem esta pessoa".
 
 `contact_name` continua central. Se a prática mostrar que a pessoa de contato varia por empresa, o campo equivalente será criado na relação, sem mover o atual (pendência registrada no plano).
+
+### Lista de contatos
+
+Pessoas (`people.contacts`), contas (`clients.details.contacts`) e estabelecimentos (`establishments.contacts`) usam o mesmo formato. Formato, limpeza, regras e mensagens ficam em `App\Support\Contacts\ContactList`, e os tipos em `ContactType`. Na interface, toda ficha com esses contatos usa [ContactTable](../../resources/js/app/modules/people/ContactTable.tsx), que monta a tabela, abre o modal e envia `contacts` com o formulário. Ausente no envio, a lista atual é mantida; vazia, os contatos são removidos. Não crie campos soltos de telefone, WhatsApp ou e-mail nesses cadastros. Os contatos profissionais de Colaboradores e os contatos públicos do Perfil institucional são classes próprias e não usam esta lista.
 
 ### Endereços
 
@@ -59,7 +63,7 @@ Esta política classifica os campos existentes e reserva o lugar dos campos futu
 - **Campos atuais:** nenhum em Clientes e Fornecedores. Em Colaboradores, `work_email`, `work_phone` e `work_whatsapp` na relação e `work_contacts` por lotação (contatos profissionais, nunca copiados de Pessoas nem publicados a partir dela).
 - **Campos futuros:** contato comercial, e-mail e telefone de cobrança ou de pedidos, endereço de entrega ou cobrança.
 - **Regra:** mesmas regras dos dados comerciais por empresa.
-- **Componentes:** os campos reutilizam `ContactFields` e os grupos de endereço de Pessoas. Não há duplicação dos dados centrais: a relação guarda só o que é específico.
+- **Componentes:** os campos reutilizam `ContactTable` e os grupos de endereço de Pessoas. Não há duplicação dos dados centrais: a relação guarda só o que é específico.
 
 ### Dados operacionais restritos
 

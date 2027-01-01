@@ -8,6 +8,8 @@ use App\Domains\Platform\Domain\Models\Client;
 use App\Domains\Users\Application\Actions\UpdatePasswordAction;
 use App\Domains\Users\Application\Data\PasswordData;
 use App\Models\User;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Testing\TestResponse;
@@ -21,6 +23,22 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         Model::preventLazyLoading();
+    }
+
+    /**
+     * Linhas da lista de contatos, no formato enviado pelos formulários: pares de tipo e valor.
+     *
+     * @return list<array{type: string, name: string, value: string, active: bool}>
+     */
+    protected function contacts(string ...$values): array
+    {
+        $contacts = [];
+
+        foreach ($values as $type => $value) {
+            $contacts[] = ContactList::entry(ContactType::from((string) $type), $value);
+        }
+
+        return $contacts;
     }
 
     public function call(

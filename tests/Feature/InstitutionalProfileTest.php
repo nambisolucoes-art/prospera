@@ -632,11 +632,14 @@ class InstitutionalProfileTest extends TestCase
     public function test_public_contacts_are_never_inherited_from_people_or_the_establishment(): void
     {
         $this->guanambi->forceFill([
-            'phone' => '7799990000', 'whatsapp' => '7799991111', 'email' => 'operacional@gartan.test',
+            'contacts' => $this->contacts(
+                phone: '7799990000', whatsapp: '7799991111', email: 'operacional@gartan.test',
+            ),
         ])->saveQuietly();
         $person = Person::create([
             'account_id' => $this->gartan->id, 'name' => 'Maria', 'person_type' => 'individual',
-            'email' => 'pessoal@example.test', 'phone' => '71999990000',
+            'email' => 'pessoal@example.test',
+            'contacts' => $this->contacts(email: 'pessoal@example.test', phone: '71999990000'),
         ]);
 
         foreach ([$this->companyOwner(), $this->unitOwner($this->guanambi)] as $owner) {

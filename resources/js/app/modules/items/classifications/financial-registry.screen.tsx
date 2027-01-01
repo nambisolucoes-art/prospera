@@ -6,10 +6,12 @@ import MainTableSearch from '@/components/MainTable/MainTableSearch';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
 import { natureLabels, registryTypeLabel, resultLabels } from './FinancialRegistryFields';
 import FinancialBranchDisclosure from './FinancialBranchDisclosure';
+import FinancialRegistryExport from './FinancialRegistryExport';
 import NestableRow from '@/components/NestableRow/NestableRow';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { useApiPage } from '@/hooks/useApiPage';
 import { apiRequest } from '@/utils/apiRequest';
+import { editRowOnDoubleClick } from '@/utils/editRowOnDoubleClick';
 import ItemRegistryEditor, { type RegistryEdit, type RegistryEntry } from '@/app/modules/items/ItemRegistryEditor';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
@@ -154,26 +156,27 @@ function BranchRows({ depth, entries, filtered, ...branch }: BranchProps & {
         : kind === 'plan' && !entry.nature ? 'Defina a natureza antes de incluir filhos.' : undefined;
       return <li key={entry.id}>
         <NestableRow className={'organization-tree__row financial-tree__row' + (entry.analytical ? '' : ' financial-tree__row--group')}
-          onDoubleClick={abilities.update ? (event) => {
-            if (!(event.target instanceof Element) || event.target.closest('button, a, input, select, textarea')) return;
-            window.open(base + '?editar=' + entry.id, '_blank', 'noopener');
-          } : undefined}>
+          onDoubleClick={(event) => editRowOnDoubleClick(event, '.financial-tree__row')}>
           {!canExpand
             ? <span className="financial-tree__spacer" aria-hidden="true" />
             : <Expand name={entry.name} expanded={open} toggle={() => toggle(entry.id)} />}
           <div className="organization-tree__entry">
             <strong>{entry.code} {entry.name}</strong>
-            <Label variant="inverse">{registryTypeLabel(Boolean(entry.analytical))}</Label>
-            <Label variant={entry.active ? 'success' : 'danger'}>{entry.active ? 'Ativa' : 'Inativa'}</Label>
-            {kind === 'plan' && <FinancialClassificationIcons {...entry} />}
+            <span className="financial-tree__column">
+              <Label variant="inverse">{registryTypeLabel(Boolean(entry.analytical))}</Label>
+            </span>
+            <span className="financial-tree__column">
+              <Label variant={entry.active ? 'success' : 'danger'}>{entry.active ? 'Ativa' : 'Inativa'}</Label>
+            </span>
+            {kind === 'plan' && <span className="financial-tree__column"><FinancialClassificationIcons {...entry} /></span>}
           </div>
           <div className="business-list__actions organization-tree__actions">
             {abilities.create && !entry.analytical && <Button tone="primary" iconOnly leftIconClass="fa fa-plus"
               disabled={Boolean(childBlock)} title={childBlock}
               aria-label={'Adicionar filho em ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, kind, parent: entry })} />}
-            {abilities.update && <Button tone="primary" iconOnly leftIconClass="fa fa-pencil"
+            {abilities.update && <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-pencil"
               aria-label={'Editar ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, kind, entry })} />}
-            {abilities.delete && !entry.protected_root && <Button tone="danger" iconOnly leftIconClass="fa fa-trash"
+            {abilities.delete && !entry.protected_root && <Button tone="danger" iconOnly leftIconClass="fa fa-eraser"
               aria-label={'Excluir ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, kind, entry, remove: true })} />}
           </div>
         </NestableRow>
@@ -214,6 +217,7 @@ function RegistryTree({ base, kind, title, abilities, search }: {
   const { props: { auth } } = useApiPage();
   const { query, setQuery, submit } = useMainTableFilters(base, search);
   const [edit, setEdit] = useState<RegistryEdit>();
+  const [exportFailure, setExportFailure] = useState('');
   const [revision, setRevision] = useState(0);
   const [originalExpansion, setOriginalExpansion] = useState<Expansion>(() => ({ all: false, exceptions: new Set() }));
   const [searchExpansion, setSearchExpansion] = useState<{ term: string; state: Expansion }>();
@@ -251,7 +255,7 @@ function RegistryTree({ base, kind, title, abilities, search }: {
       <div className="financial-tree__toolbar">
         <MainTableSearch label={'Buscar em ' + title.toLowerCase()} placeholder="Buscar por código ou nome"
           value={query} onChange={setQuery} onSubmit={submit} maxLength={120} tour="financial-registry-search" />
-        <div className="financial-tree__expand-actions" data-tour="financial-registry-expand">
+        <div className="financial-tree__toolbar-actions" data-tour="financial-registry-expand">
           <Button tone="inverse" size="sm" iconOnly leftIconClass="fa fa-plus-circle"
             title="Expandir tudo" aria-label="Expandir tudo"
             disabled={expansion.all && expansion.exceptions.size === 0}
@@ -261,7 +265,9 @@ function RegistryTree({ base, kind, title, abilities, search }: {
             disabled={!expansion.all && expansion.exceptions.size === 0}
             onClick={() => setExpansion({ all: false, exceptions: new Set() })} />
         </div>
+        <FinancialRegistryExport base={base} search={search} onFailure={setExportFailure} />
       </div>
+      {exportFailure && <p role="alert" className="organization-tree__empty">{exportFailure}</p>}
       <Branch key={search} base={base} kind={kind} abilities={permissions} revision={revision} edit={openEditor} search={search}
         isExpanded={(id) => expansion.all !== expansion.exceptions.has(id)} toggle={toggleGroup} />
     </CardBox>

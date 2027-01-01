@@ -64,16 +64,12 @@ final class ClientController
     {
         $details = Arr::only($client->details ?? [], [
             'trade_name',
-            'phone',
-            'whatsapp',
-            'phones',
             'address',
-            'additional_phones',
-            'additional_emails',
+            'contacts',
         ]);
 
         return response()->json([
-            ...$client->only(['id', 'name', 'document', 'person_type', 'active', 'plan', 'email']),
+            ...$client->only(['id', 'name', 'document', 'person_type', 'active', 'plan']),
             'details' => $details,
             'administrator' => $showAccountAdministrator->execute($client->id),
         ]);

@@ -93,7 +93,7 @@ export default function EmployeeLinksTable({ personId, links, tags, writable }: 
                           <i className="fa fa-building-o" aria-hidden="true" />
                         </button>
                         {canEdit && (
-                          <button type="button" className="employees__icon-button" title="Editar vínculo"
+                          <button type="button" data-row-edit className="employees__icon-button" title="Editar vínculo"
                             aria-label={`Editar o vínculo em ${link.company_name}`}
                             onClick={() => setEditing(link)}>
                             <i className="fa fa-pencil" aria-hidden="true" />

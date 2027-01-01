@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Domains\People\Application\Data\People;
 
 use App\Domains\People\Domain\Models\Person;
-use App\Support\ContactInput;
+use App\Support\Contacts\ContactList;
 use App\Support\TaxDocument;
 use Closure;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -22,35 +23,28 @@ final readonly class UpdatePersonData
         'state_registration',
         'municipal_registration',
         'contact_name',
-        'whatsapp',
         'website',
         'address',
-        'additional_phones',
-        'additional_emails',
+        'contacts',
     ];
 
     private const STATES = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO';
 
     /**
      * @param  array<string,string|null>|null  $address
-     * @param  array<int,string>  $additionalPhones
-     * @param  array<int,string>  $additionalEmails
+     * @param  list<array{type: string, name: string, value: string, active: bool}>  $contacts
      */
     public function __construct(
         public string $name,
-        public ?string $email,
-        public ?string $phone,
         public string $personType,
         public ?string $document,
         public ?string $tradeName,
         public ?string $stateRegistration,
         public ?string $municipalRegistration,
         public ?string $contactName,
-        public ?string $whatsapp,
         public ?string $website,
         public ?array $address,
-        public array $additionalPhones,
-        public array $additionalEmails,
+        public array $contacts,
     ) {}
 
     /**
@@ -60,8 +54,8 @@ final readonly class UpdatePersonData
      */
     public static function fromInput(array $input, Person $existing): self
     {
-        // Identificação, telefone e e-mail ausentes no envio mantêm o valor atual da pessoa.
-        $current = $existing->only([...self::DETAIL_FIELDS, 'name', 'phone', 'email']);
+        // Campos ausentes no envio mantêm o valor atual. Os contatos gravados não passam de novo pela validação.
+        $current = Arr::except($existing->only([...self::DETAIL_FIELDS, 'name']), ['contacts']);
 
         $input = self::normalize(array_replace($current, $input));
 
@@ -75,19 +69,17 @@ final readonly class UpdatePersonData
 
         return new self(
             name: $validated['name'],
-            email: $validated['email'] ?? null,
-            phone: $validated['phone'] ?? null,
             personType: $validated['person_type'],
             document: $validated['document'] ?? null,
             tradeName: $company ? ($validated['trade_name'] ?? null) : null,
             stateRegistration: $validated['state_registration'] ?? null,
             municipalRegistration: $validated['municipal_registration'] ?? null,
             contactName: $validated['contact_name'] ?? null,
-            whatsapp: $validated['whatsapp'] ?? null,
             website: $validated['website'] ?? null,
             address: $validated['address'] ?? null,
-            additionalPhones: ContactInput::filled($validated['additional_phones'] ?? null),
-            additionalEmails: ContactInput::filled($validated['additional_emails'] ?? null),
+            contacts: array_key_exists('contacts', $input)
+                ? ContactList::fromValidated($validated['contacts'])
+                : $existing->contacts,
         );
     }
 
@@ -143,19 +135,13 @@ final readonly class UpdatePersonData
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'],
             'person_type' => ['required', Rule::in(['individual', 'company'])],
             'document' => ['nullable', 'string', $documentRule, $uniqueDocument],
             'trade_name' => ['nullable', 'string', 'max:255'],
             'state_registration' => ['nullable', 'string', 'max:30'],
             'municipal_registration' => ['nullable', 'string', 'max:30'],
             'contact_name' => ['nullable', 'string', 'max:255'],
-            'whatsapp' => ['nullable', 'string', 'max:30'],
-            'additional_phones' => ['sometimes', 'nullable', 'array', 'max:20'],
-            'additional_phones.*' => ['nullable', 'string', 'max:30'],
-            'additional_emails' => ['sometimes', 'nullable', 'array', 'max:20'],
-            'additional_emails.*' => ['nullable', 'string', 'email', 'max:255'],
+            ...ContactList::rules(),
             'website' => ['nullable', 'url:http,https', 'max:255'],
             'address' => ['nullable', 'array:postal_code,street,number,complement,neighborhood,city,state'],
             'address.postal_code' => ['nullable', 'regex:/^\d{8}$/'],
@@ -175,23 +161,11 @@ final readonly class UpdatePersonData
             'name.required' => 'Informe o nome.',
             'name.string' => 'Informe um nome válido.',
             'name.max' => 'O nome deve ter até 255 caracteres.',
-            'email.email' => 'Informe um e-mail válido.',
-            'email.max' => 'O e-mail deve ter até 255 caracteres.',
-            'phone.string' => 'Informe um telefone válido.',
-            'phone.max' => 'O telefone deve ter até 30 caracteres.',
             'person_type.required' => 'Selecione o tipo de pessoa.',
             'person_type.in' => 'Selecione Pessoa física ou Pessoa jurídica.',
             'document.unique' => 'Já existe uma pessoa com este documento nesta conta.',
             'document.string' => 'Informe um CPF ou CNPJ válido.',
-            'additional_phones.array' => 'Informe uma lista de telefones.',
-            'additional_phones.max' => 'Informe até 20 telefones adicionais.',
-            'additional_phones.*.string' => 'Informe um telefone válido.',
-            'additional_phones.*.max' => 'O telefone deve ter até 30 caracteres.',
-            'additional_emails.array' => 'Informe uma lista de e-mails.',
-            'additional_emails.max' => 'Informe até 20 e-mails adicionais.',
-            'additional_emails.*.email' => 'Informe um e-mail válido.',
-            'additional_emails.*.string' => 'Informe um e-mail válido.',
-            'additional_emails.*.max' => 'O e-mail deve ter até 255 caracteres.',
+            ...ContactList::messages(),
             'website.url' => 'Informe um site iniciado por http:// ou https://.',
             'address.postal_code.regex' => 'Informe um CEP com 8 dígitos.',
             'address.state.in' => 'Selecione um estado válido.',
@@ -209,12 +183,6 @@ final readonly class UpdatePersonData
     {
         $input['name'] = is_string($input['name'] ?? null) ? trim($input['name']) : null;
 
-        if (is_string($input['phone'] ?? null)) {
-            $input['phone'] = preg_replace('/[.\/()\s-]+/', '', $input['phone']);
-        }
-
-        $input['email'] = is_string($input['email'] ?? null) ? mb_strtolower(trim($input['email'])) : null;
-
         foreach (self::DETAIL_FIELDS as $field) {
             if (is_string($input[$field] ?? null)) {
                 $input[$field] = trim($input[$field]) === '' ? null : trim($input[$field]);
@@ -223,10 +191,6 @@ final readonly class UpdatePersonData
 
         if (is_string($input['document'] ?? null)) {
             $input['document'] = TaxDocument::normalize($input['document']) ?: null;
-        }
-
-        if (is_string($input['whatsapp'] ?? null)) {
-            $input['whatsapp'] = preg_replace('/[.\/()\s-]+/', '', $input['whatsapp']);
         }
 
         if (is_array($input['address'] ?? null)) {
@@ -245,24 +209,8 @@ final readonly class UpdatePersonData
             }
         }
 
-        foreach (['additional_phones', 'additional_emails'] as $field) {
-            if (! is_array($input[$field] ?? null)) {
-                continue;
-            }
-
-            $normalize = static function (mixed $value) use ($field): mixed {
-                if (! is_string($value)) {
-                    return $value;
-                }
-
-                if ($field === 'additional_phones') {
-                    return preg_replace('/[.\/()\s-]+/', '', trim($value));
-                }
-
-                return mb_strtolower(trim($value));
-            };
-
-            $input[$field] = array_values(array_map($normalize, $input[$field]));
+        if (array_key_exists('contacts', $input)) {
+            $input['contacts'] = ContactList::normalize($input['contacts']);
         }
 
         return $input;

@@ -14,6 +14,8 @@ use App\Domains\People\Domain\DTOs\People\CreatePersonDTO;
 use App\Domains\People\Domain\Models\Person;
 use App\Domains\Tags\Domain\Models\Tag;
 use App\Models\User;
+use App\Support\Contacts\ContactList;
+use App\Support\Contacts\ContactType;
 
 final readonly class RegisterAccountMembershipAction
 {
@@ -31,19 +33,15 @@ final readonly class RegisterAccountMembershipAction
             if ($person === null) {
                 $data = new CreatePersonDTO(
                     name: $user->name,
-                    email: $user->email,
-                    phone: null,
                     personType: 'individual',
                     document: null,
                     tradeName: null,
                     stateRegistration: null,
                     municipalRegistration: null,
                     contactName: null,
-                    whatsapp: null,
                     website: null,
                     address: null,
-                    additionalPhones: [],
-                    additionalEmails: [],
+                    contacts: [ContactList::entry(ContactType::Email, $user->email)],
                 );
                 $person = Person::register($data, $node->accountId);
                 $person->saveOrFail();
