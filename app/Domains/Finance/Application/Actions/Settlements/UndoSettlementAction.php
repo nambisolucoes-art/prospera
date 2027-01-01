@@ -148,7 +148,7 @@ final readonly class UndoSettlementAction
                 ]);
             }
             DB::table('financial_installments')->where('id', $row->installment_id)
-                ->update(['settled_amount' => $settled->decimal()]);
+                ->update(['settled_amount' => $settled->decimal(), 'changed_at' => now()]);
         }
     }
 }

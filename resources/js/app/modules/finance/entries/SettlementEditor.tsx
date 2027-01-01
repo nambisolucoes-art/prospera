@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import { DateField, Field, MoneyField } from '@/components/MainForm/FormFields';
+import { Field, MoneyField } from '@/components/MainForm/FormFields';
+import TotalCards from '@/components/TotalCards/TotalCards';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, fromCents, toCents } from '@/utils/money';
@@ -10,7 +11,7 @@ import { forecastMethod, missingText, paymentChoices, settlementNumbers, type Pa
 import './Entries.css';
 
 const chargeLabels = { discount: 'Desconto', interest: 'Juros', fine: 'Multa' } as const;
-type Charge = keyof typeof chargeLabels;
+const charges = Object.keys(chargeLabels) as (keyof typeof chargeLabels)[];
 
 // Um só editor de recebimentos e pagamentos, usado no cadastro, em Receber ou Pagar e em Corrigir.
 export default function SettlementEditor({ installments, state, errors, onChange, children }: {
@@ -21,8 +22,11 @@ export default function SettlementEditor({ installments, state, errors, onChange
   const { options, abilities, text, direction } = useEntryScope();
   const numbers = settlementNumbers(state, installments);
   const single = installments.length === 1;
+  // Sem a permissão, os encargos só aparecem ao corrigir uma baixa que já os tinha.
+  const charged = abilities.adjust_charges || numbers.rows.some((row) => row.discount + row.interest + row.fine > 0);
+  const unconfigured = charges.filter((key) => !options.configured[key]);
   const { methods } = paymentChoices(options, direction);
-  const forecast = forecastMethod(state, installments, methods);
+  const forecast = forecastMethod(state.selected, installments, methods);
   const change = (next: Partial<SettlementState>) => onChange({ ...state, ...next });
   const part = (ref: string, next: Record<string, string>) => change({
     parts: { ...state.parts, [ref]: { ...state.parts[ref], ...next } },
@@ -35,50 +39,38 @@ export default function SettlementEditor({ installments, state, errors, onChange
   }
 
   return <div className="settlement-editor">
-    <DateField label={text.settledOn} required value={state.effective_on} max={options.today}
-      onChange={(effective_on) => change({ effective_on })} error={errors['settlement.effective_on']} />
-    {single ? <>
-      <MoneyField label="Baixar agora" required value={fromCents(numbers.rows[0]?.principal ?? 0)}
-        error={errors['settlement.installments.0.principal']} onValueChange={(principal) => part(installments[0].ref, { principal })} />
-      <p className="formField__hint business-form__control-start entry-hint">Saldo da parcela: {formatCents(installments[0].balance)}</p>
-    </> : <div className="entry-lines business-form__control-start" role="group" aria-label="Parcelas desta baixa">
+    <div className="entry-lines" role="group" aria-label="Parcelas desta baixa">
       {installments.map((row) => {
         const index = position(row.ref);
-        return <div key={row.ref} className="entry-line entry-line--installment">
-          <ChoiceControl type="checkbox" tone="primary" id={id + row.ref} checked={index >= 0} onChange={(checked) => toggle(row.ref, checked)}
-            label={`Parcela ${row.sequence}, ${row.due_on ? formatDate(row.due_on) : 'sem vencimento'}, saldo ${formatCents(row.balance)}`} />
+        const label = `Parcela ${row.sequence}, ${row.due_on ? formatDate(row.due_on) : 'sem vencimento'}, saldo ${formatCents(row.balance)}`;
+        return <div key={row.ref} className="entry-line entry-line--installment" data-charges={charged || undefined} data-selected={index >= 0 || undefined}>
+          {single ? <span>{label}</span>
+            : <ChoiceControl type="checkbox" tone="primary" id={id + row.ref} checked={index >= 0} onChange={(checked) => toggle(row.ref, checked)} label={label} />}
           {index >= 0 && <MoneyField label="Baixar agora" layout="stacked" required value={fromCents(numbers.rows[index].principal)}
             error={errors[`settlement.installments.${index}.principal`]} onValueChange={(principal) => part(row.ref, { principal })} />}
+          {index >= 0 && charged && charges.map((key) => <MoneyField key={key} label={chargeLabels[key]} layout="stacked"
+            disabled={!options.configured[key]} value={fromCents(numbers.rows[index][key])}
+            error={errors[`settlement.installments.${index}.${key}`]} onValueChange={(value) => part(row.ref, { [key]: value })} />)}
         </div>;
       })}
-    </div>}
-    {abilities.adjust_charges && <div className="business-form__control-start entry-toggle">
-      <ChoiceControl type="checkbox" tone="primary" id={id + 'charges'} checked={state.charges} onChange={(charges) => change({ charges })}
-        label="Informar desconto, juros ou multa" />
-    </div>}
-    {state.charges && numbers.rows.map((row, index) => <div key={row.ref} className="entry-line entry-line--charges business-form__control-start">
-      {!single && <strong>Parcela {installments.find(({ ref }) => ref === row.ref)?.sequence}</strong>}
-      {(Object.keys(chargeLabels) as Charge[]).map((key) => <MoneyField key={key} label={chargeLabels[key]} layout="stacked"
-        disabled={!options.configured[key]} value={options.configured[key] ? fromCents(row[key]) : '0.00'}
-        error={errors[`settlement.installments.${index}.${key}`]} onValueChange={(value) => part(row.ref, { [key]: value })} />)}
-    </div>)}
-    {state.charges && (Object.keys(chargeLabels) as Charge[]).some((key) => !options.configured[key])
-      && <p className="formField__hint business-form__control-start entry-hint">
-        {(Object.keys(chargeLabels) as Charge[]).filter((key) => !options.configured[key]).map((key) => chargeLabels[key]).join(', ')}:
-        {' '}escolha a classificação em Configurações, Financeiro.</p>}
-    <PaymentLines payments={state.payments} amounts={numbers.payments} on={state.effective_on} forecast={forecast} methods={methods}
-      outgoing={direction === 'payable'} prefix="settlement.payments" label={text.history} errors={errors}
-      onChange={(payments) => change({ payments })}>{text.add}</PaymentLines>
+      {charged && unconfigured.length > 0 && <p className="formField__hint">
+        {unconfigured.map((key) => chargeLabels[key]).join(', ')}: escolha a classificação em Configurações, Financeiro.</p>}
+    </div>
+    <div className="entry-payments">
+      <PaymentLines payments={state.payments} amounts={numbers.payments} due={numbers.due} on={state.effective_on} dateLabel={text.settledOn} forecast={forecast} methods={methods}
+        outgoing={direction === 'payable'} prefix="settlement.payments" label={direction === 'payable' ? 'Pagamentos' : 'Recebimentos'} name={text.settlement} errors={errors}
+        onChange={(payments) => change({ payments })} />
+      {errors['settlement.effective_on'] && <p role="alert" className="formField__error">{errors['settlement.effective_on']}</p>}
+      {errors['settlement.payments'] ? <p role="alert" className="formField__error">{errors['settlement.payments']}</p>
+        : state.payments.length > 0 && numbers.missing !== 0 && <p role="status" className="formField__error">{missingText(numbers.missing)}</p>}
+    </div>
     <Field label="Observações" maxLength={1000} value={state.notes} error={errors['settlement.notes']}
       onChange={(event) => change({ notes: event.target.value })} />
     {children}
-    <dl className="entry-summary" aria-live="polite">
-      <div><dt>{text.total}</dt><dd>{formatCents(numbers.due)}</dd></div>
-      <div><dt>{text.informed}</dt><dd>{formatCents(numbers.paid)}</dd></div>
-      <div><dt>Saldo restante do lançamento</dt><dd>{formatCents(Math.max(0, numbers.remaining))}</dd></div>
-    </dl>
-    {errors['settlement.payments'] ? <p role="alert" className="formField__error entry-summary__error">{errors['settlement.payments']}</p>
-      : numbers.missing !== 0 && <p role="status" className="formField__error entry-summary__error">{missingText(numbers.missing)}</p>}
+    <TotalCards totals={[
+      { label: text.total, value: formatCents(numbers.due) }, { label: text.informed, value: formatCents(numbers.paid) },
+      { label: 'Saldo restante', value: formatCents(Math.max(0, numbers.remaining)) },
+    ]} />
     {errors['settlement.installments'] && <p role="alert" className="formField__error entry-summary__error">{errors['settlement.installments']}</p>}
   </div>;
 }

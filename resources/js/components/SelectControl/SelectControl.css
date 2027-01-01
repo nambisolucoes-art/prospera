@@ -17,7 +17,8 @@
   cursor: pointer;
 }
 
-.selectControl > .selectControl__trigger[aria-expanded="true"] {
+/* Campo e lista têm a mesma linha enquanto a lista está na tela, inclusive ao recolher. */
+.selectControl:has(> .selectControl__menu) > .selectControl__trigger {
   border-color: var(--input-focus-border, var(--bold-color-border-focus));
 }
 
@@ -35,14 +36,13 @@
 .selectControl__menu {
   position: absolute;
   z-index: 20;
-  top: 100%;
+  top: calc(100% - 1px);
   inset-inline: 0;
   box-sizing: border-box;
   padding: 4px 0;
-  border: 1px solid var(--bold-color-border);
+  border: 1px solid var(--input-focus-border, var(--bold-color-border-focus));
   border-radius: var(--bold-radius);
   background: #fff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .18);
   color: #333;
   font-size: 13px;
 }
@@ -137,6 +137,39 @@
   outline-offset: 2px;
 }
 
+/* Em colunas, a lista pode passar da largura do campo, sem sair da tela. */
+.selectControl--columns > .selectControl__menu {
+  inset-inline: var(--select-menu-offset, 0px) auto;
+  width: max(100%, min(480px, calc(100vw - 16px)));
+}
+.selectControl--columns .selectControl__options { max-height: 250px; }
+.selectControl--columns .selectControl__options :is(.selectControl__columns, [role="option"]) {
+  display: grid;
+  grid-template-columns: var(--select-tracks);
+  align-items: center;
+  gap: 12px;
+  padding-inline: 8px;
+}
+.selectControl--columns .selectControl__options [role="option"]:not(:has(> span)) { display: block; }
+.selectControl--columns .selectControl__options li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selectControl--columns .selectControl__options li > [data-end] { text-align: end; }
+.selectControl__options li.selectControl__columns {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  border-bottom: 1px solid var(--bold-color-border);
+  background: var(--bold-color-surface);
+  color: var(--bold-color-heading);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .selectControl--columns .selectControl__options :is(.selectControl__columns, [role="option"]) { grid-template-columns: var(--select-tracks-narrow); gap: 8px; }
+  .selectControl--columns .selectControl__options li > [data-wide] { display: none; }
+}
+
 @media (max-width: 767px) {
   .selectControl__menu {
     --select-menu-max-width: calc(100vw - 16px);
@@ -153,37 +186,18 @@
   }
 }
 
-.selectControl__menu {
-  transform-origin: top;
-  animation: select-control-open 250ms ease both;
-}
+/* Desce a partir da linha de baixo do campo e sobe de volta ao fechar. Quem abre para cima troca --select-menu-folded. */
+.selectControl__menu { animation: select-control-open 250ms ease backwards; }
+.selectControl__menu--closing { pointer-events: none; animation: select-control-close 250ms ease forwards; }
 
 @keyframes select-control-open {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scaleY(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
-  }
-}
-
-
-.selectControl__menu--closing {
-  pointer-events: none;
-  animation-name: select-control-close;
+  from { clip-path: var(--select-menu-folded, inset(0 0 100% 0)); }
+  to { clip-path: inset(0); }
 }
 
 @keyframes select-control-close {
-  from {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-6px) scaleY(0.96);
-  }
+  from { clip-path: inset(0); }
+  to { clip-path: var(--select-menu-folded, inset(0 0 100% 0)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -15,6 +15,7 @@ final readonly class AuthorizeEntryAction
     {
         match ([$direction, $ability]) {
             [EntryDirection::Receivable, 'list'] => Gate::authorize('account.receivables.list', $node),
+            [EntryDirection::Receivable, 'export'] => Gate::authorize('account.receivables.export', $node),
             [EntryDirection::Receivable, 'view'] => Gate::authorize('account.receivables.view', $node),
             [EntryDirection::Receivable, 'create'] => Gate::authorize('account.receivables.create', $node),
             [EntryDirection::Receivable, 'update'] => Gate::authorize('account.receivables.update', $node),
@@ -26,6 +27,7 @@ final readonly class AuthorizeEntryAction
             [EntryDirection::Receivable, 'refund'] => Gate::authorize('account.receivables.refund', $node),
             [EntryDirection::Receivable, 'reschedule'] => Gate::authorize('account.receivables.reschedule', $node),
             [EntryDirection::Payable, 'list'] => Gate::authorize('account.payables.list', $node),
+            [EntryDirection::Payable, 'export'] => Gate::authorize('account.payables.export', $node),
             [EntryDirection::Payable, 'view'] => Gate::authorize('account.payables.view', $node),
             [EntryDirection::Payable, 'create'] => Gate::authorize('account.payables.create', $node),
             [EntryDirection::Payable, 'update'] => Gate::authorize('account.payables.update', $node),
@@ -46,6 +48,7 @@ final readonly class AuthorizeEntryAction
         return $direction === EntryDirection::Receivable ? [
             'list' => Gate::allows('account.receivables.list', $node),
             'view' => Gate::allows('account.receivables.view', $node),
+            'export' => Gate::allows('account.receivables.export', $node),
             'create' => Gate::allows('account.receivables.create', $node),
             'update' => Gate::allows('account.receivables.update', $node),
             'cancel' => Gate::allows('account.receivables.cancel', $node),
@@ -58,6 +61,7 @@ final readonly class AuthorizeEntryAction
         ] : [
             'list' => Gate::allows('account.payables.list', $node),
             'view' => Gate::allows('account.payables.view', $node),
+            'export' => Gate::allows('account.payables.export', $node),
             'create' => Gate::allows('account.payables.create', $node),
             'update' => Gate::allows('account.payables.update', $node),
             'cancel' => Gate::allows('account.payables.cancel', $node),

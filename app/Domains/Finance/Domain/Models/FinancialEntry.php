@@ -25,6 +25,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * @property int $number
  * @property ?int $customer_id
  * @property ?int $supplier_id
+ * @property ?string $description Sem ela, o nome é o do primeiro item
  * @property ?string $document_number
  * @property CarbonImmutable $issued_on
  * @property int $competence
@@ -50,7 +51,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 #[Fillable([
     'account_id', 'company_id', 'direction', 'origin', 'number', 'submission_id', 'customer_id', 'supplier_id',
-    'document_number', 'issued_on', 'competence', 'gross_amount', 'discount_amount', 'charges_amount', 'net_amount',
+    'description', 'document_number', 'issued_on', 'competence', 'gross_amount', 'discount_amount', 'charges_amount', 'net_amount',
     'charge_modes', 'freight_mode', 'freight_treatment', 'freight_included', 'notes', 'related_entry_id',
     'refund_of_entry_id', 'refund_scope', 'card_transaction_id', 'sequence_locked_at', 'canceled_at', 'cancel_reason', 'canceled_by',
     'version', 'created_by',
@@ -79,7 +80,7 @@ class FinancialEntry extends Model implements Auditable
         return [
             'account_id' => 'Conta', 'company_id' => 'Empresa', 'direction' => 'Tipo', 'origin' => 'Origem',
             'number' => 'Número', 'customer_id' => 'Cliente', 'supplier_id' => 'Fornecedor',
-            'document_number' => 'Documento', 'issued_on' => 'Emissão', 'competence' => 'Competência',
+            'description' => 'Descrição', 'document_number' => 'Documento', 'issued_on' => 'Emissão', 'competence' => 'Competência',
             'gross_amount' => 'Valor bruto', 'discount_amount' => 'Desconto', 'charges_amount' => 'Outros valores',
             'net_amount' => 'Valor líquido', 'freight_mode' => 'Modalidade do frete',
             'freight_treatment' => 'Tratamento do frete', 'notes' => 'Observações',
@@ -117,6 +118,12 @@ class FinancialEntry extends Model implements Auditable
         }
 
         return $entry;
+    }
+
+    /** Leva as parcelas ao começo da listagem, que segue a última alteração. */
+    public function bringToTop(): void
+    {
+        DB::table('financial_installments')->where('entry_id', $this->id)->update(['changed_at' => now()]);
     }
 
     public function ensureActive(): void

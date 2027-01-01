@@ -13,8 +13,8 @@ use Carbon\CarbonImmutable;
 final readonly class SettlementInput
 {
     /**
-     * @param  list<array{ref:string,principal:Money,discount:Money,interest:Money,fine:Money}>  $installments
-     * @param  list<array<string,mixed>>  $payments
+     * @param  array<int,array{ref:string,principal:Money,discount:Money,interest:Money,fine:Money}>  $installments  A posição identifica o campo de erro
+     * @param  array<int,array<string,mixed>>  $payments
      */
     private function __construct(
         public CarbonImmutable $effectiveOn,
@@ -36,6 +36,54 @@ final readonly class SettlementInput
             ], $values['installments'])),
             array_values($values['payments']),
         );
+    }
+
+    /**
+     * Uma baixa por data de recebimento. Cada uma cobre as parcelas em ordem, com desconto, juros e multa na proporção
+     * do que recebeu.
+     *
+     * @return list<self>
+     */
+    public function byDate(): array
+    {
+        $groups = [];
+        foreach ($this->payments as $index => $payment) {
+            $groups[$payment['effective_on'] ?? $this->effectiveOn->toDateString()][$index] = $payment;
+        }
+        ksort($groups);
+        $due = array_map(static fn (array $row): int => $row['principal']->minus($row['discount'])->plus($row['interest'])
+            ->plus($row['fine'])->cents, $this->installments);
+        $paid = array_sum(array_map(static fn (array $row): int => Money::of($row['amount'])->cents, $this->payments));
+        // Sem fechar a conta não há o que repartir: a baixa inteira segue e é recusada com a mensagem certa.
+        if ($due === [] || count($groups) === 1 || $paid !== array_sum($due) || min($due) <= 0) {
+            return [new self(CarbonImmutable::parse((string) array_key_first($groups)), $this->notes, $this->installments, $this->payments)];
+        }
+
+        $covered = array_map(static fn (): int => 0, $due);
+        $settlements = [];
+        foreach ($groups as $date => $payments) {
+            $left = array_sum(array_map(static fn (array $row): int => Money::of($row['amount'])->cents, $payments));
+            $rows = [];
+            foreach ($this->installments as $index => $row) {
+                $cash = min($left, $due[$index] - $covered[$index]);
+                if ($cash <= 0) {
+                    continue;
+                }
+                $share = static fn (Money $charge): Money => Money::cents(
+                    intdiv($charge->cents * ($covered[$index] + $cash), $due[$index]) - intdiv($charge->cents * $covered[$index], $due[$index]),
+                );
+                [$discount, $interest, $fine] = [$share($row['discount']), $share($row['interest']), $share($row['fine'])];
+                $rows[$index] = [
+                    'ref' => $row['ref'], 'principal' => Money::cents($cash)->plus($discount)->minus($interest)->minus($fine),
+                    'discount' => $discount, 'interest' => $interest, 'fine' => $fine,
+                ];
+                $covered[$index] += $cash;
+                $left -= $cash;
+            }
+            $settlements[] = new self(CarbonImmutable::parse((string) $date), $this->notes, $rows, $payments);
+        }
+
+        return $settlements;
     }
 
     public function hasCharges(): bool
@@ -97,6 +145,7 @@ final readonly class SettlementInput
             'settlement.payments.*.financial_account_id' => [
                 'nullable', 'required_without:settlement.payments.*.card', 'integer', 'min:1',
             ],
+            'settlement.payments.*.effective_on' => ['nullable', 'date_format:Y-m-d'],
             'settlement.payments.*.amount' => ['required', 'string', EntryInput::MONEY],
             'settlement.payments.*.reference' => ['nullable', 'string', 'max:120'],
             'settlement.payments.*.card' => ['nullable', 'array'],
@@ -118,6 +167,7 @@ final readonly class SettlementInput
             'settlement.payments' => 'Informe ao menos uma forma.',
             'settlement.payments.*.payment_method_id' => 'Selecione a forma.',
             'settlement.payments.*.financial_account_id' => 'Selecione a conta financeira.',
+            'settlement.payments.*.effective_on' => 'Informe a data.',
             'settlement.payments.*.amount' => 'Informe o valor.',
             'settlement.payments.*.reference' => 'Use até 120 caracteres.',
             ...self::cardMessages('settlement.payments.*.card'),

@@ -45,11 +45,11 @@ final readonly class CreateEntryAction
                     $this->lock->execute($context, [], $this->accounts->execute($context, $data->settlement));
                 }
                 $result = $this->register->execute($context, $direction, $data->entry, $submissionId);
-                if ($data->settlement !== null) {
+                foreach ($data->settlement?->byDate() ?? [] as $settlement) {
                     $this->settle->execute(
                         $context,
                         $result['entry'],
-                        $data->settlement,
+                        $settlement,
                         $submissionId,
                         $data->acknowledged,
                         references: $result['installments'],

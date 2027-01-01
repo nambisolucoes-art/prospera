@@ -6,7 +6,7 @@ import type { AccountOption, Option } from '@/app/modules/finance/shared/Finance
 
 export type Direction = 'receivable' | 'payable';
 export type Status = 'open' | 'partial' | 'settled' | 'canceled';
-export type EntryAbilities = Record<'list' | 'view' | 'create' | 'update' | 'cancel' | 'classify' | 'settle' | 'adjust_charges'
+export type EntryAbilities = Record<'list' | 'view' | 'export' | 'create' | 'update' | 'cancel' | 'classify' | 'settle' | 'adjust_charges'
   | 'reverse' | 'refund' | 'reschedule', boolean>;
 export type CounterpartyOption = Option & { document: string | null; overdue?: boolean; active?: boolean };
 export type ItemOption = Option & {
@@ -43,18 +43,23 @@ export type EntryOptions = {
   accounts: AccountOption[];
   references: Reference[];
   sellers: Option[];
+  // Etiquetas de clientes ou de fornecedores, conforme o lado.
+  tags: Option[];
   configured: Record<'commercial_discount' | 'discount' | 'interest' | 'fine' | 'refund', boolean>;
   today: string;
 };
 export type EntryRow = {
+  // Descrição do lançamento ou, sem ela, o nome do primeiro item.
+  title: string; changed_at: string;
   id: number; entry_id: number; number: number; version: number; sequence: number; count: number;
   due_on: string; issued_on: string; competence: string; counterparty: string; document: string | null;
   description: string | null; method: string | null; origin: string; amount: string; balance: string; paid: string;
   charges: string; discount: string; status: Status; overdue: boolean; rescheduled: boolean; reversed: boolean; refunded: boolean; undone: boolean; withheld: boolean;
   last_on: string | null; settlements: number; accounts: string;
 };
-export type EntryFilters = Record<'search' | 'status' | 'date_type' | 'from' | 'to' | 'competence_from' | 'competence_to'
-  | 'method' | 'plan' | 'center' | 'bills', string>;
+export type EntryFilters = Record<'search' | 'status' | 'mark' | 'date_type' | 'from' | 'to' | 'competence_from' | 'competence_to'
+  | 'method' | 'plan' | 'center' | 'bills' | 'description' | 'counterparty' | 'counterparty_status' | 'tag' | 'item' | 'seller'
+  | 'paid_method' | 'account' | 'value_type' | 'value_from' | 'value_to', string>;
 export type EntryTotals = Record<'forecast' | 'open' | 'overdue' | 'paid' | 'charges' | 'discount' | 'total', string>;
 // Encargo do cartão: a ficha comum, com emissor e cartão já escolhidos.
 export type CardCharge = {
@@ -65,9 +70,12 @@ export type CardCharge = {
 export type EntriesPage = { pending: true; direction: Direction } | {
   pending: false; direction: Direction; rows: PageSummary & { data: EntryRow[] }; totals: EntryTotals;
   filters: EntryFilters; options: EntryOptions; abilities: EntryAbilities;
+  // Nomes dos cadastros filtrados por busca.
+  selected: { counterparty: CounterpartyOption | null; item: Option | null };
+  export_limits: { pdf: number; csv: number };
   focus: { entry_id: number; installment_id: number } | null;
   // Faturas de cartão ao lado das despesas. Nulo para quem não vê Cartões a pagar.
-  card_bills: { rows: BillRow[]; count: number; total: string | null } | null;
+  card_bills: { rows: BillRow[]; count: number; pending: number; total: string | null } | null;
   charge: CardCharge | null;
 };
 
@@ -104,7 +112,7 @@ export type Attachment = { id: number; name: string; bytes: number; user: string
 
 export type EntryDetails = {
   id: number; number: number; version: number; origin: string; counterparty: CounterpartyOption;
-  document_number: string | null; issued_on: string; competence: string; notes: string | null; gross: string; discount: string;
+  description: string | null; document_number: string | null; issued_on: string; competence: string; notes: string | null; gross: string; discount: string;
   charges: string; net: string; modes: Record<string, string> | null; freight_mode: string; freight_treatment: string | null;
   freight_included: string | null; status: Status; canceled: { at: string; reason: string; by: string | null } | null;
   refunded: boolean; refundable: string;

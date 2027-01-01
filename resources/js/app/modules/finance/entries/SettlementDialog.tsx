@@ -30,21 +30,20 @@ function Editor({ entry, installment, replaces, onClose, onSaved, onReload }: {
     effective_on: replaces.effective_on, notes: replaces.notes ?? '',
     selected: replaces.installments.map(({ installment_id }) => String(installment_id)),
     parts: Object.fromEntries(replaces.installments.map((row) => [String(row.installment_id), row])),
-    charges: replaces.installments.some((row) => toCents(row.discount) + toCents(row.interest) + toCents(row.fine) > 0),
     payments: replaces.payments.map((row) => ({
       key: newKey(), payment_method_id: row.payment_method_id ?? '', financial_account_id: row.financial_account_id ?? '',
-      amount: replaces.payments.length > 1 ? row.amount : undefined, reference: row.reference ?? '',
+      amount: replaces.payments.length > 1 ? row.amount : undefined, effective_on: replaces.effective_on, reference: row.reference ?? '',
       card: row.card ? {
-        terminal_id: row.card.terminal_id, terminal_name: row.card.terminal, modality: row.card.modality, installments: row.card.installments,
+        terminal_id: row.card.terminal_id, terminal_name: row.card.terminal, modality: row.card.modality, installments: row.card.installments, restored: true,
         schedule: row.card.receivables.map(({ due_on, gross }) => ({ due_on, amount: gross })),
       } : undefined,
       purchase: row.purchase ? {
-        corporate_card_id: row.purchase.card_id, card_name: row.purchase.card, installments: row.purchase.installments,
+        corporate_card_id: row.purchase.card_id, card_name: row.purchase.card, installments: row.purchase.installments, restored: true,
         schedule: row.purchase.charges.map(({ closing_on, due_on, amount }) => ({ closing_on, due_on, amount })),
         same_day: row.purchase.charges.some(({ closing_on, due_on }) => closing_on === due_on),
       } : undefined,
     })),
-  } : startSettlement(options.today, [String(installment ?? installments[0]?.ref)], options.accounts));
+  } : startSettlement(options.today, [String(installment ?? installments[0]?.ref)], installments, options, direction));
   const [reason, setReason] = useState('');
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -67,7 +66,7 @@ function Editor({ entry, installment, replaces, onClose, onSaved, onReload }: {
   if (!installments.length) return <p>Este lançamento não tem saldo em aberto.</p>;
   return <form className="business-form" noValidate onSubmit={submit}>
     <p className="entry-dialog__subject">{subject}</p>
-    <SettlementEditor installments={installments} state={state} errors={form.errors} onChange={setState}>
+    <SettlementEditor installments={installments} state={state} errors={form.errors} onChange={(next) => { setState(next); form.clearErrorsUnder('settlement.'); }}>
       {replaces && <Field label="Motivo da correção" required maxLength={500} value={reason} error={form.errors.replace_reason}
         onChange={(event) => setReason(event.target.value)} />}
     </SettlementEditor>

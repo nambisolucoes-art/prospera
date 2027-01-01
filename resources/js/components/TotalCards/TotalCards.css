@@ -1,0 +1,9 @@
+.total-cards { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 12px 0; }
+.total-cards > div { flex: 0 1 220px; min-width: 130px; border: 1px solid var(--bold-color-border); background: var(--bold-color-surface); text-align: center; }
+.total-cards dt { padding: 6px 8px; border-bottom: 1px solid var(--bold-color-border); background: var(--bold-color-surface-alt); color: var(--bold-color-heading); font-size: 12px; font-weight: 600; }
+.total-cards dd { margin: 0; padding: 7px 8px; color: var(--bold-color-primary); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.total-cards > [data-tone="danger"] dd { color: var(--bold-color-danger); }
+
+@media (max-width: 560px) {
+  .total-cards > div { flex: 1 1 130px; }
+}

@@ -122,7 +122,7 @@ final readonly class SyncInstallmentsAction
             } else {
                 $id = DB::table('financial_installments')->insertGetId([
                     ...$values, 'entry_id' => $entry->id, 'account_id' => $entry->account_id,
-                    'company_id' => $entry->company_id, 'direction' => $entry->direction->value, 'sequence' => $next++,
+                    'company_id' => $entry->company_id, 'direction' => $entry->direction->value, 'sequence' => $next++, 'changed_at' => now(),
                     'due_on' => $row['due_on'], 'original_due_on' => $row['due_on'],
                 ]);
             }

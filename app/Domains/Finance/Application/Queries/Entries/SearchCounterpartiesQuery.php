@@ -4,32 +4,38 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\Entries;
 
+use App\Domains\Access\Application\Context\EffectivePermissions;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
+use App\Domains\People\Domain\Enums\CommercialRole;
 use App\Support\TaxDocument;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
-/** Relações ativas da empresa, só com nome e documento mascarado (plano 005, seção 14). */
+/** Relações ativas da empresa, com nome e documento. O documento sai mascarado para quem não consulta o cadastro. */
 final readonly class SearchCounterpartiesQuery
 {
-    public const LIMIT = 20;
+    public const LIMIT = 30;
 
-    /** @return list<array<string,mixed>> */
-    public function execute(FinanceContext $context, EntryDirection $direction, string $search, bool $withOverdue): array
+    public function __construct(private EffectivePermissions $permissions) {}
+
+    /** @return array{options:list<array<string,mixed>>,more:bool} Uma página. `more` avisa que há outra */
+    public function execute(FinanceContext $context, EntryDirection $direction, string $search, int $page, bool $withOverdue, bool $withInactive = false): array
     {
         $search = trim($search);
-        if (mb_strlen($search) < 3) {
-            return [];
-        }
         $digits = preg_replace('/[^0-9A-Za-z]/', '', $search) ?? '';
         $table = $direction->counterpartyTable();
+        $role = $direction === EntryDirection::Receivable ? CommercialRole::Customer : CommercialRole::Supplier;
+        $user = Auth::user();
+        $complete = $user !== null && $role->allows($this->permissions, $user, 'view', $context->companyId);
 
-        return array_values(DB::table($table)->join('people', 'people.id', '=', $table.'.person_id')
-            ->where($table.'.company_id', $context->companyId)->where($table.'.active', true)
-            ->where(fn ($match) => $match->whereLike('people.name', '%'.addcslashes($search, '%_\\').'%')
+        $rows = DB::table($table)->join('people', 'people.id', '=', $table.'.person_id')
+            ->where($table.'.company_id', $context->companyId)
+            ->when(! $withInactive, fn ($query) => $query->where($table.'.active', true))
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->whereLike('people.name', '%'.addcslashes($search, '%_\\').'%')
                 ->orWhereLike('people.trade_name', '%'.addcslashes($search, '%_\\').'%')
-                ->when(strlen($digits) >= 3, fn ($document) => $document->orWhereLike('people.document', $digits.'%')))
-            ->orderBy('people.name')->limit(self::LIMIT)
+                ->when(strlen($digits) >= 3, fn ($document) => $document->orWhereLike('people.document', $digits.'%'))))
+            ->orderBy('people.name')->orderBy($table.'.id')->offset((max(1, $page) - 1) * self::LIMIT)->limit(self::LIMIT + 1)
             ->select([$table.'.id', 'people.name', 'people.document'])
             ->when($withOverdue && $direction === EntryDirection::Receivable, fn ($query) => $query
                 ->selectSub(DB::table('financial_installments as installment')
@@ -38,23 +44,32 @@ final readonly class SearchCounterpartiesQuery
                     ->where('installment.direction', 'receivable')
                     ->where('installment.due_on', '<', $context->today->toDateString())
                     ->whereColumn('installment.settled_amount', '<', 'installment.amount')->selectRaw('COUNT(*)'), 'overdue'))
-            ->get()->map(static fn ($row): array => [
-                'value' => (string) $row->id, 'label' => $row->name, 'document' => self::mask($row->document),
+            ->get();
+
+        return [
+            'options' => array_values($rows->take(self::LIMIT)->map(static fn ($row): array => [
+                'value' => (string) $row->id, 'label' => $row->name,
+                'document' => $complete ? self::format($row->document) : self::mask($row->document),
                 'overdue' => (int) ($row->overdue ?? 0) > 0,
-            ])->all());
+            ])->all()),
+            'more' => $rows->count() > self::LIMIT,
+        ];
     }
 
     /** Mostra só o miolo do CPF ou a raiz do CNPJ, o bastante para distinguir homônimos. */
     public static function mask(?string $document): ?string
     {
-        if ($document === null || $document === '') {
-            return null;
-        }
-        $formatted = (TaxDocument::cpf($document) ?? TaxDocument::cnpj($document))?->formatted();
+        $formatted = self::format($document);
         if ($formatted === null) {
             return null;
         }
 
-        return strlen($document) === 11 ? '***'.substr($formatted, 3, 8).'-**' : substr($formatted, 0, 10).'/****-**';
+        return strlen((string) $document) === 11 ? '***'.substr($formatted, 3, 8).'-**' : substr($formatted, 0, 10).'/****-**';
+    }
+
+    private static function format(?string $document): ?string
+    {
+        return $document === null || $document === '' ? null
+            : (TaxDocument::cpf($document) ?? TaxDocument::cnpj($document))?->formatted();
     }
 }

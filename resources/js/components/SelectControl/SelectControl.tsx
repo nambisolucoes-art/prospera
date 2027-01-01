@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { SelectMenu, SelectTrigger } from './SelectDropdown';
@@ -16,6 +17,16 @@ export type SelectOption = {
   searchText?: string;
   // Opções consecutivas com o mesmo grupo recebem um título, como a empresa de cada estabelecimento.
   group?: string;
+};
+
+// Lista em colunas, com cabeçalho. `width` é uma faixa de grid, como `90px` ou `minmax(0, 1fr)`.
+export type SelectColumn<Option> = {
+  label: string;
+  width: string;
+  end?: boolean;
+  // Some no celular.
+  wide?: boolean;
+  render: (option: Option) => ReactNode;
 };
 
 export type SelectControlProps<Option extends SelectOption = SelectOption> = {
@@ -36,6 +47,10 @@ export type SelectControlProps<Option extends SelectOption = SelectOption> = {
   onSearch?: (query: string) => void;
   current?: Option;
   emptyText?: string;
+  // Chegou ao fim da lista: hora de buscar a próxima página.
+  onEndReached?: () => void;
+  loadingMore?: boolean;
+  columns?: readonly SelectColumn<Option>[];
   renderOption?: (option: Option) => ReactNode;
   renderValue?: (option: Option) => ReactNode;
   placeholder?: string;
@@ -72,6 +87,9 @@ export default function SelectControl<Option extends SelectOption>({
   onSearch,
   current: currentOption,
   emptyText = 'Nenhum resultado encontrado.',
+  onEndReached,
+  loadingMore,
+  columns,
 }: SelectControlProps<Option> & {
   id: string;
   label: string;
@@ -99,6 +117,7 @@ export default function SelectControl<Option extends SelectOption>({
       )
     : options;
   const visible = maxVisible ? matches.slice(0, maxVisible) : matches;
+  const tracks = (all: boolean) => columns?.filter(({ wide }) => all || !wide).map(({ width }) => width).join(' ');
   const activeId = open && !loadingMenu && visible[active] ? `${listId}-${active}` : undefined;
 
   useEffect(() => {
@@ -188,7 +207,7 @@ export default function SelectControl<Option extends SelectOption>({
   return (
     <div
       ref={container}
-      className={`selectControl${searchable ? ' selectControl--searchable' : ''}`}
+      className={`selectControl${searchable ? ' selectControl--searchable' : ''}${columns ? ' selectControl--columns' : ''}`}
       onBlur={(event) => {
         if (
           !(event.relatedTarget as HTMLElement | null)?.closest(
@@ -249,7 +268,15 @@ export default function SelectControl<Option extends SelectOption>({
           aria-label={label}
           aria-busy={loadingMenu || undefined}
           className="selectControl__options"
+          style={columns && { '--select-tracks': tracks(true), '--select-tracks-narrow': tracks(false) } as CSSProperties}
+          onScroll={onEndReached && ((event) => {
+            const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+            if (scrollHeight - scrollTop - clientHeight < 80) onEndReached();
+          })}
         >
+          {columns && !loadingMenu && visible.length > 0 && <li role="presentation" className="selectControl__columns">
+            {columns.map(({ label: heading, end, wide }) => <span key={heading} data-end={end} data-wide={wide}>{heading}</span>)}
+          </li>}
           {!loadingMenu && visible.map((option, index) => (
             <Fragment key={option.value}>
               {option.group && option.group !== visible[index - 1]?.group && (
@@ -267,12 +294,14 @@ export default function SelectControl<Option extends SelectOption>({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(option)}
               >
-                {renderOption(option)}
+                {columns && option.value ? columns.map(({ label: heading, end, wide, render }) => (
+                  <span key={heading} data-end={end} data-wide={wide}>{render(option)}</span>
+                )) : renderOption(option)}
               </li>
             </Fragment>
           ))}
         </ul>
-        {loadingMenu && (
+        {(loadingMenu || loadingMore) && (
           <p role="status" className="selectControl__empty selectControl__loading">
             Carregando opções…
             <LoadingIndicator />

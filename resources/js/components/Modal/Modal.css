@@ -398,3 +398,5 @@ body.custombox-open-contentscale { background-color: #ddd; }
 @media (max-width: 767px) { .modalLayer { padding: 10px; } .modalLayer--bootstrap { padding: 0; } .modalLayer__dialog { min-width: 0; width: 100% !important; } .modalLayer--bootstrap .modalLayer__dialog { width: auto !important; margin: 10px; } .modalLayer--bootstrap .modalLayer__body--tabs .tabs__icon { display: inline-block; font-size: 16px; line-height: 16px; } }
 /* No celular, a ação principal, que é a última, fica na primeira linha quando o rodapé quebra. */
 @media (max-width: 480px) { .modalLayer__footer { flex-wrap: wrap-reverse; } }
+
+.modalLayer__status { align-self: center; margin-inline-end: auto; font-size: 12px; }

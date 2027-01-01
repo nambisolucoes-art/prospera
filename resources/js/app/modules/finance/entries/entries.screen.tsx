@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Button from '@/components/Button/Button';
-import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import DatePicker from '@/components/DatePicker/DatePicker';
 import MainTable from '@/components/MainTable/MainTable';
-import MainTableSearch from '@/components/MainTable/MainTableSearch';
-import MainTableTotals from '@/components/MainTable/MainTableTotals';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
-import PeriodFilter from '@/components/PeriodFilter/PeriodFilter';
-import SelectControl from '@/components/SelectControl/SelectControl';
+import Overview, { percentOf } from '@/components/Overview/Overview';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import { useApiPage } from '@/hooks/useApiPage';
 import { formatDate, formatMonth } from '@/utils/businessDates';
@@ -19,6 +14,8 @@ import BillDialog from '@/app/modules/finance/corporate/BillDialog';
 import BillLabel from '@/app/modules/finance/corporate/BillLabel';
 import CardName from '@/app/modules/finance/corporate/CardName';
 import { billsPath, type BillRow } from '@/app/modules/finance/corporate/CorporateCard.types';
+import EntryFilters, { EntryMoreFilters } from './EntryFilters';
+import EntryExport from './EntryExport';
 import EntryForm, { EntryRecord } from './EntryForm';
 import SettlementDialog from './SettlementDialog';
 import { EntryContext, statusLabels, wording, type Direction, type EntriesPage, type EntryRow } from './Entry.types';
@@ -39,14 +36,12 @@ function marks(row: EntryRow, direction: Direction) {
 }
 
 function Entries(page: Exclude<EntriesPage, { pending: true }>) {
-  const { direction, rows, totals, filters, options, abilities } = page;
+  const { direction, rows, totals, options, abilities } = page;
   const text = wording[direction];
   const { url, navigate, props: { auth } } = useApiPage();
   const writable = auth.inspection_mode !== 'read-only';
   const record = useRecordDetails();
-  const { query, setQuery, submit, apply } = useMainTableFilters(text.path, filters.search);
-  const advanced = Boolean(filters.competence_from || filters.competence_to || filters.method || filters.plan || filters.center);
-  const [more, setMore] = useState(advanced);
+  const list = useMainTableFilters(text.path, page.filters.search);
   const [focus, setFocus] = useState(page.focus?.installment_id);
   const [settling, setSettling] = useState<EntryRow>();
   const [bill, setBill] = useState<{ id: number; paying: boolean }>();
@@ -55,8 +50,6 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const scope = useMemo(() => ({
     direction, options, abilities, writable, focus, reload: () => navigate(url, { replace: true, preserveScroll: true }),
   }), [direction, options, abilities, writable, focus, navigate, url]);
-  const references = (kind: 'plan' | 'center', label: string) => [{ value: '', label }, ...options.references
-    .filter((reference) => reference.kind === kind).map(({ id, code, name }) => ({ value: String(id), label: `${code} ${name}` }))];
 
   function open(control: HTMLElement, entry: number, installment: number) {
     setFocus(installment);
@@ -82,9 +75,15 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   }, [direct?.installment_id]);
 
   const bills = page.card_bills;
-  // As faturas entram só na primeira página, na ordem do vencimento. A paginação e os totais são das parcelas.
+  // As faturas entram só na primeira página, na mesma ordem: a última alteração primeiro. A paginação e os totais são das parcelas.
   const lines: Line[] = rows.current_page === 1 && bills?.rows.length
-    ? [...rows.data, ...bills.rows].sort((first, second) => first.due_on.localeCompare(second.due_on)) : rows.data;
+    ? [...rows.data, ...bills.rows].sort((first, second) => second.changed_at.localeCompare(first.changed_at)) : rows.data;
+  // Recebido mais em aberto fecha o total geral, por isso a proporção parte dele.
+  const [forecast, outstanding, overdue, settled, charges, discount] = [
+    totals.forecast, totals.open, totals.overdue, totals.paid, totals.charges, totals.discount,
+  ].map(toCents);
+  const upcoming = outstanding - overdue;
+  const share = (cents: number) => percentOf(cents, toCents(totals.total));
   const entryCell = (render: (row: EntryRow) => ReactNode) => (row: Line) => isBill(row) ? '' : render(row);
 
   return <EntryContext.Provider value={scope}>
@@ -96,57 +95,51 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
       <MainTable label={text.title} preferenceKey={`financial-${direction}s`} page={rows} rows={lines} rowKey={(row) => isBill(row) ? row.key : row.id}
         totalNote={bills?.count ? `e ${bills.count} ${bills.count === 1 ? 'fatura' : 'faturas'}` : undefined}
         empty="Nenhuma parcela encontrada."
-        filters={<>
-          <MainTableSearch label={`Buscar em ${text.title}`} placeholder="Contraparte, CPF, CNPJ, documento ou número" value={query} onChange={setQuery}
-            onSubmit={submit} maxLength={120} />
-          <SelectControl id="entries-status" label="Situação" value={filters.status} onChange={(status) => apply({ status })} options={[
-            { value: '', label: 'A vencer e vencidas' }, { value: 'overdue', label: 'Vencidas' }, { value: 'open', label: 'Em aberto' },
-            { value: 'partial', label: 'Parciais' }, { value: 'settled', label: 'Quitadas' }, { value: 'rescheduled', label: 'Reparceladas' }, { value: 'refunded', label: 'Com devolução' },
-            { value: 'reversed', label: 'Com baixa estornada' },
-            { value: 'canceled', label: 'Canceladas' }, { value: 'all', label: 'Todas' },
-          ]} />
-          <SelectControl id="entries-date" label="Data de" value={filters.date_type} onChange={(date_type) => apply({ date_type })} options={[
-            { value: 'due', label: 'Por vencimento' }, { value: 'issued', label: 'Por emissão' }, { value: 'settled', label: `Por ${text.settlement}` },
-          ]} />
-          <PeriodFilter id="entries" from={filters.from} to={filters.to} onChange={apply} />
-          {bills && <div className="entry-filters__bills"><ChoiceControl type="checkbox" tone="primary" single={false} id="entries-bills" label="Incluir faturas de cartão"
-            checked={filters.bills === '1'} onChange={(checked) => apply({ bills: checked ? '1' : '' })} /></div>}
-          <Button className="entry-filters__more" tone="white" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Menos filtros' : 'Mais filtros'}</Button>
-          {more && <div className="entry-filters">
-            <DatePicker id="entries-competence-from" month label="Competência inicial" placeholder="Competência de" value={filters.competence_from}
-              onChange={(competence_from) => apply({ competence_from })} />
-            <DatePicker id="entries-competence-to" month label="Competência final" placeholder="Competência até" value={filters.competence_to}
-              onChange={(competence_to) => apply({ competence_to })} />
-            <SelectControl id="entries-method" label="Forma prevista" searchable value={filters.method} onChange={(method) => apply({ method })}
-              options={[{ value: '', label: 'Todas as formas' }, ...options.methods]} />
-            <SelectControl id="entries-plan" label="Plano de contas" searchable value={filters.plan} onChange={(plan) => apply({ plan })}
-              options={references('plan', 'Todo o plano de contas')} />
-            <SelectControl id="entries-center" label="Centro de custos" searchable value={filters.center} onChange={(center) => apply({ center })}
-              options={references('center', 'Todos os centros de custos')} />
-          </div>}
-        </>}
+        overview={<Overview preferenceKey={`financial-${direction}s`} cards={[
+          { title: 'Total previsto', cents: forecast, iconClass: 'md md-event-note', tone: 'info',
+            progress: { label: 'Do total', parts: [{ percent: share(forecast), tone: 'info' }] } },
+          { title: 'Em aberto', cents: outstanding, iconClass: 'md md-schedule', tone: 'warning',
+            progress: { label: 'Do total', parts: [{ percent: share(outstanding), tone: 'warning' }] } },
+          { title: text.paid, cents: settled, iconClass: 'md md-done-all', tone: 'success',
+            progress: { label: 'Do total', parts: [{ percent: share(settled), tone: 'success' }] } },
+          { title: 'Acréscimos', cents: charges, iconClass: 'md md-trending-up', tone: 'purple',
+            progress: { label: 'Do previsto', parts: [{ percent: percentOf(charges, forecast), tone: 'purple' }] } },
+          { title: 'Descontos', cents: discount, iconClass: 'md md-trending-down', tone: 'pink',
+            progress: { label: 'Do previsto', parts: [{ percent: percentOf(discount, forecast), tone: 'pink' }] } },
+          { title: 'Total geral', cents: toCents(totals.total), iconClass: 'md md-attach-money', tone: 'primary', progress: {
+            label: 'Parcelas', note: String(rows.total), parts: [
+              { percent: share(settled), tone: 'success' }, { percent: share(upcoming), tone: 'warning' }, { percent: share(overdue), tone: 'danger' },
+            ] } },
+        ]} details={[
+          ...(bills?.total && bills.pending > 0 ? [{ label: `Faturas a pagar (${bills.pending}), à parte`, value: formatMoney(bills.total) }] : []),
+        ]} />}
+        toolbarActions={abilities.export && rows.total > 0 && <EntryExport page={page} />}
+        filters={<EntryFilters page={page} list={list} />}
+        moreFilters={<EntryMoreFilters page={page} list={list} />}
         columns={[
-          { id: 'due', label: 'Vencimento', width: 118, render: (row) => formatDate(row.due_on) },
-          { id: 'competence', label: 'Competência', width: 130, hideBelow: 1100, render: entryCell((row) => formatMonth(row.competence)) },
-          { id: 'counterparty', label: 'Contraparte', width: 200, compact: true, compactWidth: 90, render: (row) => isBill(row) ? <>
+          { id: 'title', label: 'Descrição', width: 180, compact: true, compactWidth: 90, render: (row) => isBill(row) ? <>
             <CardName prefix="Fatura " name={row.card} note={row.description} />
             <small className="compact-note">{row.reference && `${row.reference}, `}vence {formatDate(row.due_on)} <BillLabel row={row} /></small></> : <>
-            <span title={row.counterparty}>{row.counterparty}</span>
-            <small className="compact-note">{formatDate(row.due_on)}, {row.sequence}/{row.count}{row.document && `, ${row.document}`} <RowStatus row={row} />{marks(row, direction) && ` ${marks(row, direction)}`}</small>
+            <span title={[row.title, row.description].filter(Boolean).join(', ')}>{row.title}{row.description && `, ${row.description}`}</span>
+            <small className="entry-party">{row.counterparty}<span>, vence {formatDate(row.due_on)}</span></small>
+            <small className="compact-note">{row.counterparty}, {formatDate(row.due_on)}, {row.sequence}/{row.count} <RowStatus row={row} />{marks(row, direction) && ` ${marks(row, direction)}`}</small>
           </> },
-          { id: 'installment', label: 'Parcela', width: 130, hideBelow: 760, render: (row) => isBill(row) ? row.reference ?? `Fecha ${formatDate(row.closed_on).slice(0, 5)}` : <span title={row.description ?? undefined}>
-            {row.sequence}/{row.count}{row.description && ` ${row.description}`}</span> },
-          { id: 'document', label: 'Documento', width: 115, hideBelow: 900, render: entryCell((row) => row.document ?? '') },
-          { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1200, render: entryCell((row) => row.method ?? '') },
-          { id: 'issued', label: 'Emissão', width: 100, optional: true, render: entryCell((row) => formatDate(row.issued_on)) },
-          { id: 'last', label: 'Última baixa', width: 120, optional: true, render: entryCell((row) => row.last_on
+          { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 800, render: (row) => isBill(row) ? row.id === null && `Fecha em ${formatDate(row.closed_on)}`
+            : <span title={row.counterparty}>{row.counterparty}</span> },
+          { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 760, render: (row) => isBill(row) ? row.reference : `${row.sequence}/${row.count}` },
+          { id: 'document', label: 'Documento', width: 115, hideBelow: 1080, render: entryCell((row) => row.document ?? '') },
+          { id: 'issued', label: 'Emissão', width: 104, fixed: true, hideBelow: 1400, render: entryCell((row) => formatDate(row.issued_on)) },
+          { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 650, render: (row) => formatDate(row.due_on) },
+          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1180, render: entryCell((row) => formatMonth(row.competence)) },
+          { id: 'last', label: 'Última baixa', width: 122, fixed: true, hideBelow: 1400, render: entryCell((row) => row.last_on
             && `${formatDate(row.last_on)}${row.settlements > 1 ? ` (${row.settlements})` : ''}`) },
-          { id: 'charges', label: 'Acréscimos', width: 110, fixed: true, optional: true, align: 'end', render: entryCell((row) => formatMoney(row.charges)) },
-          { id: 'discount', label: 'Descontos', width: 110, fixed: true, optional: true, align: 'end', render: entryCell((row) => formatMoney(row.discount)) },
-          { id: 'paid', label: text.paid, width: 110, fixed: true, optional: true, align: 'end', render: (row) => formatMoney(row.paid) },
+          { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1500, render: entryCell((row) => row.method ?? '') },
           { id: 'accounts', label: 'Contas utilizadas', width: 150, optional: true, render: entryCell((row) => row.accounts) },
-          { id: 'amount', label: 'Valor', width: 115, hideBelow: 620, fixed: true, align: 'end', render: (row) => formatMoney(isBill(row) ? row.total : row.amount) },
-          { id: 'balance', label: 'Saldo', width: 115, compact: true, compactWidth: 92, fixed: true, align: 'end', render: (row) => formatMoney(isBill(row) ? row.id === null ? row.total : row.open : row.balance) },
+          { id: 'amount', label: 'Valor', width: 115, hideBelow: 800, fixed: true, render: (row) => formatMoney(isBill(row) ? row.total : row.amount) },
+          { id: 'charges', label: 'Acréscimos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.charges)) },
+          { id: 'discount', label: 'Descontos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.discount)) },
+          { id: 'paid', label: text.paid, width: 110, fixed: true, optional: true, render: (row) => formatMoney(row.paid) },
+          { id: 'balance', label: 'Saldo', width: 115, compact: true, compactWidth: 92, fixed: true, render: (row) => formatMoney(isBill(row) ? row.id === null ? row.total : row.open : row.balance) },
           { id: 'status', label: 'Situação', width: 125, fixed: true, render: (row) => isBill(row) ? <BillLabel row={row} /> : <><RowStatus row={row} />{marks(row, direction) && <small className="entry-marks" title={marks(row, direction)}>{marks(row, direction)}</small>}</> },
           { id: 'actions', label: 'Ações', width: 96, compactWidth: 82, locked: true, render: (row) => {
             if (isBill(row)) return <div className="business-list__actions">
@@ -167,17 +160,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
                 onClick={(event) => open(event.currentTarget, row.entry_id, row.id)} />}
             </div>;
           } },
-        ]}
-        totals={<MainTableTotals label="Totais do filtro" items={[
-          { label: 'Previsto', value: formatMoney(totals.forecast) },
-          { label: 'Em aberto', value: formatMoney(totals.open) },
-          { label: 'Vencido', value: formatMoney(totals.overdue) },
-          { label: text.paid, value: formatMoney(totals.paid) },
-          ...(toCents(totals.charges) > 0 ? [{ label: 'Acréscimos', value: formatMoney(totals.charges) }] : []),
-          ...(toCents(totals.discount) > 0 ? [{ label: 'Descontos', value: formatMoney(totals.discount) }] : []),
-          { label: 'Geral', value: formatMoney(totals.total) },
-          ...(bills?.total && bills.count > 0 ? [{ label: `Faturas a pagar (${bills.count}), à parte`, value: formatMoney(bills.total) }] : []),
-        ]} />} />
+        ]} />
       {bill && <BillDialog {...bill} accounts={options.accounts} today={options.today} onClose={() => setBill(undefined)} onSaved={scope.reload} />}
       {settling && <SettlementDialog entryId={settling.entry_id} installment={settling.id} onSaved={scope.reload} onClose={() => setSettling(undefined)} />}
     </ModuleLayout>

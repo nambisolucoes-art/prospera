@@ -65,6 +65,7 @@ final readonly class StoreAttachmentAction
                     'name' => $data->name, 'path' => $path, 'mime' => $data->mime, 'bytes' => $data->bytes,
                     'sha256' => $data->sha256, 'uploaded_by' => (int) Auth::id(),
                 ]))->saveOrFail();
+                $locked->bringToTop();
             });
         } catch (Throwable $failure) {
             $disk->delete($path);

@@ -1,57 +1,40 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import BusyRegion from '@/components/BusyRegion/BusyRegion';
 import CompactButton from '@/components/CompactButton/CompactButton';
+import FormTable from '@/components/FormTable/FormTable';
 import { DateField, MoneyField, Select } from '@/components/MainForm/FormFields';
-import { useContextUrl } from '@/hooks/useContextUrl';
-import { ApiError, apiRequest, type ApiErrors } from '@/utils/apiRequest';
+import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import { cardModalities, useEntryScope, type CardKind } from '@/app/modules/finance/entries/Entry.types';
 import { cardPayload, type CardState, type ScheduleRow } from '@/app/modules/finance/entries/settlementMath';
+import { useSimulation, type Simulation } from '@/app/modules/finance/shared/useSimulation';
 import './Cards.css';
 
 type Simulated = ScheduleRow & { fee: string; net: string };
 
-type CardSimulation = { request: string; rows: Simulated[]; errors: ApiErrors };
-
-// O servidor calcula a agenda e as taxas: a tela mostra a mesma conta que será gravada.
-export function useCardSimulation(card: ReturnType<typeof cardPayload>, amount: number, soldOn: string): CardSimulation | undefined {
-  const resolve = useContextUrl();
-  const request = card.terminal_id && card.modality && amount > 0 && soldOn
-    ? JSON.stringify({ card, amount: fromCents(amount), sold_on: soldOn }) : '';
-  const [result, setResult] = useState<CardSimulation>();
-  const url = resolve('@/financeiro/cartoes-a-receber/simular');
-  useEffect(() => {
-    if (!request) return;
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      apiRequest<{ rows: Simulated[] }>(url, { method: 'POST', body: request, headers: { 'Content-Type': 'application/json' }, signal: abort.signal })
-        .then(({ rows }) => setResult({ request, rows, errors: {} }))
-        .catch((error: unknown) => {
-          if (!abort.signal.aborted) setResult({
-            request, rows: [], errors: error instanceof ApiError && Object.keys(error.errors).length ? error.errors : { card: 'Não foi possível simular os repasses.' },
-          });
-        });
-    }, 250);
-    return () => { window.clearTimeout(timer); abort.abort(); };
-  }, [request, url]);
-  return request && result?.request === request ? result : undefined;
+export function useCardSimulation(card: ReturnType<typeof cardPayload>, amount: number, soldOn: string) {
+  return useSimulation<Simulated>('@/financeiro/cartoes-a-receber/simular', card.terminal_id && card.modality && amount > 0 && soldOn
+    ? JSON.stringify({ card, amount: fromCents(amount), sold_on: soldOn }) : '', 'Não foi possível simular os repasses.');
 }
 
-export default function CardSaleFields({ card, kind, simulation, amount, soldOn, prefix, errors, onChange, children }: {
-  card: CardState; kind?: CardKind; simulation?: CardSimulation; children: ReactNode; amount: number; soldOn: string; prefix: string; errors: ApiErrors; onChange: (card: CardState) => void;
+export default function CardSaleFields({ card, kind, simulation: { current: simulation, previous, loading }, amount, soldOn, prefix, errors, onChange, children }: {
+  card: CardState; kind?: CardKind; simulation: Simulation<Simulated>; children: ReactNode; amount: number; soldOn: string; prefix: string; errors: ApiErrors; onChange: (card: CardState) => void;
 }) {
   const { options } = useEntryScope();
-  const payload = cardPayload(card, options.terminals);
+  const payload = cardPayload(card, options.terminals, amount);
   const [open, setOpen] = useState(false);
   const limit = options.terminals.find(({ value }) => value === payload.terminal_id)?.limit ?? 12;
   // A simulação é mais nova que o erro do último Salvar.
   const error = (name: string) => simulation ? simulation.errors[`card.${name}`] : errors[`${prefix}.${name}`];
   // Mudar a venda volta a agenda ao calculado.
   const change = (next: CardState) => onChange({ ...card, schedule: undefined, ...next });
-  const rows: (ScheduleRow & Partial<Simulated>)[] = simulation?.rows.length ? simulation.rows : card.schedule ?? [];
+  const rows: (ScheduleRow & Partial<Simulated>)[] = simulation?.rows.length ? simulation.rows : payload.schedule ?? (!simulation && card.modality && payload.terminal_id ? previous : []);
+  // Linhas da conta anterior não podem ser ajustadas.
+  const stale = !simulation && !card.schedule;
   const sum = (key: 'fee' | 'net') => formatCents((simulation?.rows ?? []).reduce((total, row) => total + toCents(row[key]), 0));
   const edit = (index: number, next: Partial<ScheduleRow>) => onChange({
-    ...card, schedule: rows.map(({ due_on, amount: value }, row) => ({ due_on, amount: value, ...(row === index ? next : {}) })),
+    ...card, restored: false, schedule: rows.map(({ due_on, amount: value }, row) => ({ due_on, amount: value, ...(row === index ? next : {}) })),
   });
   const missing = amount - rows.reduce((total, row) => total + toCents(row.amount), 0);
   const failure = error('schedule') ?? simulation?.errors.card;
@@ -69,16 +52,24 @@ export default function CardSaleFields({ card, kind, simulation, amount, soldOn,
       {children}
     </div>
     {rows.length > 0 && <div className="card-sale__summary" role="status">
-      {!simulation?.rows.length ? <span>{failure ? 'A taxa aparece quando a soma fechar.' : 'Calculando a taxa.'}</span> : <span>{simulation.rows.length > 1 && `${simulation.rows.length} repasses, até ${formatDate(simulation.rows[simulation.rows.length - 1].due_on)}. `}
-        Taxa prevista {sum('fee')}, líquido {sum('net')}</span>}
-      {rows.length > 1 && <CompactButton icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Ocultar repasses' : 'Ver e ajustar repasses'}</CompactButton>}
+      {simulation?.rows.length ? <span>{simulation.rows.length > 1 && `${simulation.rows.length} repasses, até ${formatDate(simulation.rows[simulation.rows.length - 1].due_on)}. `}
+        Taxa prevista {sum('fee')}, líquido {sum('net')}</span>
+        : <span>{failure ? 'A taxa aparece quando a soma fechar.' : loading ? 'Calculando a taxa.' : 'Informe o valor para simular.'}</span>}
+      {rows.length > 1 && <CompactButton icon={open ? 'fa-chevron-up' : 'fa-pencil'} onClick={() => setOpen(!open)}>{open ? 'Concluir ajuste' : 'Ajustar repasses'}</CompactButton>}
     </div>}
+    {(loading || (!open && !failure && rows.length > 1)) && <BusyRegion busy={loading} label="Atualizando os repasses">
+      {!open && !failure && rows.length > 1 && <div className="entry-simulation"><FormTable label="Simulação dos repasses" title="Simulação" striped columnCount={5} header={<>
+        <th scope="col">Parcela</th><th scope="col">Data prevista</th><th scope="col">Valor</th><th scope="col" className="form-table__wide">Taxa</th><th scope="col">Líquido</th></>}>
+        {rows.map((row, index) => <tr key={index}><td>{index + 1}/{rows.length}</td><td>{formatDate(row.due_on)}</td><td>{formatMoney(row.amount)}</td>
+          <td className="form-table__wide">{row.fee !== undefined && formatMoney(row.fee)}</td><td>{row.net !== undefined && formatMoney(row.net)}</td></tr>)}
+      </FormTable></div>}
+    </BusyRegion>}
     {(open || Boolean(card.schedule && failure)) && rows.length > 1 && <div role="group" aria-label="Repasses">
       {rows.map((row, index) => <div key={index} className="card-sale__row">
         <strong>{index + 1}</strong>
-        <DateField label="Data prevista" layout="stacked" required min={soldOn} value={row.due_on} error={error(`schedule.${index}.due_on`)}
+        <DateField label="Data prevista" layout="stacked" required disabled={stale} min={soldOn} value={row.due_on} error={error(`schedule.${index}.due_on`)}
           onChange={(due_on) => edit(index, { due_on })} />
-        <MoneyField label="Valor" layout="stacked" required value={row.amount} error={error(`schedule.${index}.amount`)}
+        <MoneyField label="Valor" layout="stacked" required disabled={stale} value={row.amount} error={error(`schedule.${index}.amount`)}
           onValueChange={(value) => { if (toCents(value) !== toCents(row.amount)) edit(index, { amount: value }); }} />
         <small>{row.fee !== undefined && `Taxa ${formatMoney(row.fee)}, líquido ${formatMoney(row.net)}`}</small>
       </div>)}

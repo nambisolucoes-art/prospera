@@ -23,7 +23,9 @@ function showResizeLine(target: HTMLElement | null | undefined): () => void {
 export function businessListTourSteps({
   filters,
   table,
-}: { filters?: string; table?: string } = {}): TourStep[] {
+  overview,
+  moreFilters,
+}: { filters?: string; table?: string; overview?: string; moreFilters?: string } = {}): TourStep[] {
   return [
     at(
       'business-filters',
@@ -32,6 +34,8 @@ export function businessListTourSteps({
         'Digite sua busca ou selecione os filtros. A lista se atualiza automaticamente; a lupa à direita também executa a pesquisa.',
       'Filtros',
     ),
+    ...(moreFilters ? [at('business-more-filters', 'Mais filtros', moreFilters, 'Filtros')] : []),
+    ...(overview ? [at('business-overview', 'Visão geral', overview, 'Filtros')] : []),
     at(
       'business-columns',
       'Colunas',

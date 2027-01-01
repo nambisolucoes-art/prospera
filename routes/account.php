@@ -132,10 +132,14 @@ Route::middleware(['auth', 'verified', 'account'])
                         Route::get('/', 'index')->name('index')->defaults('direction', $direction);
                         Route::post('/', 'store')->name('store')->defaults('direction', $direction);
                         Route::get('contrapartes', 'counterparties')->name('counterparties')
-                            ->middleware('throttle:60,1')->defaults('direction', $direction);
+                            ->middleware('throttle:120,1')->defaults('direction', $direction);
                         Route::post('contrapartes', 'counterparty')->name('counterparty')->defaults('direction', $direction);
                         Route::get('itens', 'items')->name('items')->defaults('direction', $direction);
                         Route::get('documentos', 'duplicates')->name('duplicates')->defaults('direction', $direction);
+                        Route::get('exportar/{layout}', 'export')->name('export')->middleware('throttle:30,1')
+                            ->whereIn('layout', ['retrato', 'paisagem', 'sintetico', 'csv'])->defaults('direction', $direction);
+                        Route::get('filtros/{kind}', 'filterOptions')->name('filter-options')->middleware('throttle:120,1')
+                            ->whereIn('kind', ['contrapartes', 'itens'])->defaults('direction', $direction);
                         Route::get('{id}', 'show')->whereNumber('id')->name('show')->defaults('direction', $direction);
                         Route::patch('{id}', 'update')->whereNumber('id')->name('update')->defaults('direction', $direction);
                         Route::post('{id}/cancelar', 'cancel')->whereNumber('id')->name('cancel')

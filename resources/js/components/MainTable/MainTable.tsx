@@ -27,8 +27,7 @@ export type TableColumn<Row> = {
   locked?: boolean;
   compact?: boolean;
   compactWidth?: number;
-  align?: 'end';
-  // Não encolhe: valores e selos precisam caber inteiros.
+  // Não encolhe até o operador arrastar alguma coluna: valores e selos precisam caber inteiros.
   fixed?: boolean;
   // Some quando a tabela tem até esta largura, salvo escolha do operador em Colunas.
   hideBelow?: number;
@@ -37,13 +36,16 @@ export type TableColumn<Row> = {
   render: (row: Row) => ReactNode;
 };
 
-type Preferences = { hidden: string[]; shown?: string[]; compactHidden?: string[]; columnWeights: Record<string, number> };
+type Preferences = { hidden: string[]; shown?: string[]; compactHidden?: string[]; columnWeights: Record<string, number>;
+  // O operador já arrastou: as larguras guardadas valem também para as colunas `fixed`.
+  resized?: boolean };
 type ColumnPair = {
   leftId: string;
   rightId: string;
   leftWidth: number;
   rightWidth: number;
-  weight: number;
+  // Largura atual de cada coluna ajustável, para nenhuma outra sair do lugar ao arrastar.
+  widths: Record<string, number>;
 };
 type ResizeState = { pointerId: number; x: number; pair: ColumnPair };
 const defaultPreferences: Preferences = { hidden: [], columnWeights: {} };
@@ -54,12 +56,13 @@ function readPreferences(key: string): Preferences {
   try {
     const stored = localStorage.getItem(key);
     if (stored) {
-      const { hidden, shown, compactHidden, columnWeights } = JSON.parse(stored) as Partial<Preferences>;
+      const { hidden, shown, compactHidden, columnWeights, resized } = JSON.parse(stored) as Partial<Preferences>;
       return {
         hidden: Array.isArray(hidden) ? hidden : [],
         shown: Array.isArray(shown) ? shown : [],
         compactHidden: Array.isArray(compactHidden) ? compactHidden : undefined,
         columnWeights: columnWeights ?? {},
+        resized: resized === true,
       };
     }
   } catch {
@@ -69,15 +72,17 @@ function readPreferences(key: string): Preferences {
 }
 
 // Tabela principal de listagens com colunas configuráveis e paginação do servidor.
-export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions, totals, totalNote }: {
+export default function MainTable<Row>({ label, preferenceKey, filters, page, rows, columns, rowKey, empty, expandRow, toolbarActions, moreFilters, overview, totalNote }: {
   label: string; preferenceKey: string; filters?: ReactNode; page: PageSummary;
   rows: Row[]; columns: TableColumn<Row>[]; rowKey: (row: Row) => string | number; empty: string;
   expandRow?: (row: Row) => ExpandedRows<Row> | undefined;
   toolbarActions?: ReactNode;
   // Linhas de outra origem na mesma lista, fora da contagem paginada.
   totalNote?: string;
-  // Resumo do filtro inteiro, entre a tabela e a paginação.
-  totals?: ReactNode;
+  // Filtros avançados, numa faixa recolhível acima dos totais. Use `CollapsePanel`.
+  moreFilters?: ReactNode;
+  // Totais do filtro inteiro, acima da tabela. Use `Overview`.
+  overview?: ReactNode;
 }) {
   const create = useContext(RecordListContext);
   const { props, url, navigate } = usePage<SessionProps>();
@@ -98,8 +103,10 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
     ...columns.filter((column) => column.id === 'actions'),
   ];
   const visible = orderedColumns.filter((column) => column.locked || !hidden.includes(column.id));
-  const hasFixedWidth = (column: TableColumn<Row>) =>
-    column.locked || column.fixed || column === visible[0] || column === visible[visible.length - 1];
+  const resized = !compact && Boolean(demoWeights || preferences.resized);
+  // Todas se ajustam, menos a última e as travadas, como Ações e a caixa de marcar.
+  const resizable = (column?: TableColumn<Row>) => column !== undefined && !column.locked && column !== visible[visible.length - 1];
+  const hasFixedWidth = (column: TableColumn<Row>) => !resizable(column) || (!resized && (column.fixed || column === visible[0]));
   const fixedWidthOf = (column: TableColumn<Row>) =>
     compact ? column.compactWidth ?? Math.min(78, column.width) : column.width;
   const fixedWidth = visible.reduce(
@@ -144,32 +151,33 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
     const header = handle.closest('th');
     const neighbor = header?.nextElementSibling;
     if (!header || !neighbor) return;
+    const headers = [...header.parentElement!.children];
 
     return {
       leftId: left.id,
       rightId: right.id,
       leftWidth: header.getBoundingClientRect().width,
       rightWidth: neighbor.getBoundingClientRect().width,
-      weight: weightOf(left) + weightOf(right),
+      widths: Object.fromEntries(visible.flatMap((column, index) => resizable(column)
+        ? [[column.id, headers[index].getBoundingClientRect().width]] : [])),
     };
   }
 
   function resize(pair: ColumnPair, delta: number) {
-    const totalWidth = pair.leftWidth + pair.rightWidth;
-    if (!totalWidth) return;
-    // Transfer width across this separator while preserving the total width of the pair.
-    const lower = Math.min(minimumColumnWidth, pair.leftWidth);
-    const upper = totalWidth - Math.min(minimumColumnWidth, pair.rightWidth);
-    const leftWidth = Math.min(upper, Math.max(lower, pair.leftWidth + delta));
-    const leftWeight = pair.weight * leftWidth / totalWidth;
-    setPreferences((current) => ({
-      ...current,
-      columnWeights: {
-        ...current.columnWeights,
-        [pair.leftId]: leftWeight,
-        [pair.rightId]: pair.weight - leftWeight,
-      },
-    }));
+    // A coluna que cresce tira da vizinha e, quando ela chega ao mínimo, das seguintes. O total não muda.
+    const ids = Object.keys(pair.widths);
+    const left = ids.indexOf(pair.leftId);
+    const widths = { ...pair.widths };
+    const grows = delta > 0 ? pair.leftId : pair.rightId;
+    const donors = delta > 0 ? ids.slice(left + 1) : ids.slice(0, left + 1).reverse();
+    let missing = Math.abs(delta);
+    for (const id of donors) {
+      const given = Math.min(missing, Math.max(0, widths[id] - minimumColumnWidth));
+      widths[id] -= given;
+      widths[grows] += given;
+      missing -= given;
+    }
+    setPreferences((current) => ({ ...current, resized: true, columnWeights: { ...current.columnWeights, ...widths } }));
   }
 
   function startResize(event: PointerEvent<HTMLSpanElement>, left: TableColumn<Row>, right: TableColumn<Row>) {
@@ -199,10 +207,8 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const advance = () => {
         tick += 1;
-        const total = pair.leftWidth + pair.rightWidth;
         const delta = Math.min(64, pair.rightWidth * .3) * tick / 8;
-        const weight = pair.weight * (pair.leftWidth + delta) / total;
-        setDemoWeights({[left.id]:weight,[right.id]:pair.weight-weight});
+        setDemoWeights({ ...pair.widths, [left.id]: pair.leftWidth + delta, [right.id]: pair.rightWidth - delta });
         window.dispatchEvent(new Event('prospera:tour-layout'));
         if (tick >= 8) window.clearInterval(timer);
       };
@@ -238,7 +244,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
   function cells(row: Row, nested = false) {
     return visible.map((column) => {
       const content = <div className="business-list__cell">{column.render(row)}</div>;
-      return <td key={column.id} data-column={column.id} data-align={column.align} data-tour={column.id === 'actions' ? 'business-row-actions' : undefined}>
+      return <td key={column.id} data-column={column.id} data-tour={column.id === 'actions' ? 'business-row-actions' : undefined}>
         {nested ? <div className="business-list__branch-cell">
           <div className="business-list__branch-inner">{content}</div>
         </div> : content}
@@ -249,6 +255,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
   return (
     <CardBox className="business-list" data-tour="business-list">
       {filters && <div className="business-list__filters" data-tour="business-filters">{filters}</div>}
+      {(moreFilters || overview) && <div className="business-list__panels">{moreFilters}{overview}</div>}
       <div className="business-list__frame">
         <MainTableHeader total={page.total} note={totalNote} actions={<>
             {toolbarActions && <div className="business-list__toolbar-extra">{toolbarActions}</div>}
@@ -279,9 +286,9 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
               <tr>{visible.map((column, index) => {
                 const neighbor = visible[index + 1];
                 return (
-                  <th key={column.id} scope="col" data-column={column.id} data-align={column.align}>
+                  <th key={column.id} scope="col" data-column={column.id}>
                     {column.heading ?? <span className="business-list__heading" title={column.label}>{column.label}</span>}
-                    {!compact && !hasFixedWidth(column) && neighbor && !hasFixedWidth(neighbor) && (
+                    {!compact && resizable(column) && resizable(neighbor) && (
                       <span className="business-list__resize" data-tour="business-resize" role="separator" tabIndex={0} aria-orientation="vertical"
                         aria-label={`Redimensionar colunas ${column.label} e ${neighbor.label}`}
                         aria-valuenow={Math.round(100 * weightOf(column) / (weightOf(column) + weightOf(neighbor)))}
@@ -314,7 +321,6 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
             </tbody>
           </Table>
         </div>
-        {totals}
         <MainTablePagination total={page.total} from={page.from} to={page.to}
           currentPage={page.current_page} lastPage={page.last_page} pageSize={page.per_page}
           onPageSizeChange={changePageSize} toPage={pageHref}

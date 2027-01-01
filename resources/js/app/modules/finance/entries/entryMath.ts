@@ -1,5 +1,6 @@
 import type { Rate } from '@/app/modules/items/catalog/ItemCatalog.types';
 import { addDays, addMonths } from '@/utils/businessDates';
+import type { ApiErrors } from '@/utils/apiRequest';
 import { allocateCents, fromCents, toCents } from '@/utils/money';
 import type { ItemOption } from './Entry.types';
 
@@ -10,9 +11,16 @@ export type ItemState = {
 };
 export type InstallmentState = {
   key: string; id?: number; due_on: string; amount: string; description: string; document_number: string; payment_method_id: string;
+  // Parcela única lançada pelo total: acompanha o valor do lançamento.
+  follows?: boolean;
 };
 export type ChargeKey = 'freight' | 'other_costs' | 'other_expenses';
 export type Totals = Record<'discount' | ChargeKey, string>;
+
+// Erros do servidor de uma linha, sem o endereço dela. `items.2.quantity` vira `quantity`.
+export function rowErrors(errors: ApiErrors, prefix: string): ApiErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([key]) => key.startsWith(prefix)).map(([key, text]) => [key.slice(prefix.length), text]));
+}
 
 let sequence = 0;
 export function newKey() {

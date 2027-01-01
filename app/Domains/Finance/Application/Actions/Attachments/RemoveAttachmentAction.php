@@ -34,6 +34,7 @@ final readonly class RemoveAttachmentAction
                 ->findOrFail($id);
             $attachment->remove((int) Auth::id());
             $attachment->saveOrFail();
+            $entry->bringToTop();
         });
     }
 }

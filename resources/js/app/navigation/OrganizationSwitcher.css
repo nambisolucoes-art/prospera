@@ -29,6 +29,8 @@
 }
 
 .organization-switcher__menu {
+  /* O campo fica centrado na barra, com 34px: a lista começa na linha de baixo dele. */
+  top: calc(50% + 16px);
   left: var(--select-menu-offset, 0px);
   right: auto;
   width: min(340px, calc(100vw - 16px));

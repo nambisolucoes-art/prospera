@@ -15,8 +15,11 @@ export default function SelectChecklist({
   options,
   onChange,
   menuLabel = 'Colunas visíveis',
+  text,
 }: {
   label: string;
+  // O que o campo mostra, quando não é o próprio rótulo.
+  text?: string;
   menuLabel?: string;
   options: ChecklistOption[];
   onChange: (id: string, checked: boolean) => void;
@@ -67,7 +70,7 @@ export default function SelectChecklist({
     >
       <SelectTrigger
         ref={trigger}
-        aria-label={label}
+        aria-label={text ? `${label}: ${text}` : label}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? id : undefined}
@@ -79,7 +82,7 @@ export default function SelectChecklist({
           }
         }}
       >
-        {label}
+        {text ?? label}
       </SelectTrigger>
 
       <SelectMenu open={open}

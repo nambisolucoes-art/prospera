@@ -57,21 +57,29 @@ final readonly class CardTerminalController
     {
         $node = $this->editor($context);
 
-        return response()->json(['options' => $search->execute(
+        return response()->json($search->execute(
             $this->findContext->require($node->accountId),
             EntryDirection::Payable,
-            (string) $request->query('q', ''),
+            mb_substr((string) $request->query('q', ''), 0, 120),
+            min(1000, max(1, $request->integer('page', 1))),
             false,
-        )]);
+        ));
     }
 
     public function items(Request $request, OrganizationContext $context, SearchEntryItemsQuery $search): JsonResponse
     {
         $node = $this->editor($context);
 
-        return response()->json(['options' => array_map(
+        $found = $search->execute(
+            $node->accountId,
+            EntryDirection::Payable,
+            mb_substr((string) $request->query('q', ''), 0, 120),
+            min(1000, max(1, $request->integer('page', 1))),
+        );
+
+        return response()->json(['more' => $found['more'], 'options' => array_map(
             static fn (array $item): array => ['value' => $item['value'], 'label' => $item['label']],
-            $search->execute($node->accountId, EntryDirection::Payable, (string) $request->query('q', '')),
+            $found['options'],
         )]);
     }
 

@@ -8,7 +8,7 @@ use LogicException;
 use RuntimeException;
 
 /**
- * Motor de PDF do Prospera: página A4, texto em Helvetica, linhas, faixas e imagens PNG, sem dependências externas.
+ * Motor de PDF do Prospera: página A4 em pé ou deitada, texto em Helvetica, linhas, faixas e imagens PNG, sem dependências externas.
  *
  * As coordenadas partem do canto superior esquerdo, em pontos. Cada página é comprimida ao fechar, as faixas da página
  * saem num único preenchimento e a fonte só é declarada quando muda. Assim o arquivo e a memória crescem pouco.
@@ -45,8 +45,13 @@ final class PdfDocument
 
     private string $font = '';
 
-    public function __construct(private readonly string $title)
+    public readonly int $width;
+
+    public readonly int $height;
+
+    public function __construct(private readonly string $title, bool $landscape = false)
     {
+        [$this->width, $this->height] = $landscape ? [self::HEIGHT, self::WIDTH] : [self::WIDTH, self::HEIGHT];
         // 1 a 4 são reservados: catálogo, árvore de páginas e as duas fontes.
         $this->objects = [1 => '', 2 => '', 3 => self::fontObject('Helvetica'), 4 => self::fontObject('Helvetica-Bold')];
     }
@@ -83,18 +88,18 @@ final class PdfDocument
 
     public function line(float $x1, float $y1, float $x2, float $y2): void
     {
-        $this->lines .= self::number($x1).' '.self::number(self::HEIGHT - $y1).' m '
-            .self::number($x2).' '.self::number(self::HEIGHT - $y2)." l\n";
+        $this->lines .= self::number($x1).' '.self::number($this->height - $y1).' m '
+            .self::number($x2).' '.self::number($this->height - $y2)." l\n";
     }
 
     public function box(float $x, float $top, float $width, float $height): void
     {
-        $this->lines .= self::rectangle($x, $top, $width, $height);
+        $this->lines .= $this->rectangle($x, $top, $width, $height);
     }
 
     public function band(float $x, float $top, float $width, float $height): void
     {
-        $this->bands .= self::rectangle($x, $top, $width, $height);
+        $this->bands .= $this->rectangle($x, $top, $width, $height);
     }
 
     /** Encaixa a imagem na área, sem distorcer, alinhada ao canto superior esquerdo. */
@@ -107,7 +112,7 @@ final class PdfDocument
         $name = 'I'.$image['id'];
         $this->pageImages[$name] = $image['id'];
         $this->drawings .= 'q '.self::number($width).' 0 0 '.self::number($height).' '.self::number($x).' '
-            .self::number(self::HEIGHT - $top - $height).' cm /'.$name." Do Q\n";
+            .self::number($this->height - $top - $height).' cm /'.$name." Do Q\n";
     }
 
     /**
@@ -161,13 +166,13 @@ final class PdfDocument
             throw new LogicException('O documento não tem páginas.');
         }
 
-        $baseline = self::HEIGHT - 24.58;
+        $baseline = $this->height - 24.58;
         $shared = $this->addStream($this->footerText(20, $baseline, $footer, false));
         $total = count($this->pages);
         $kids = [];
         foreach ($this->pages as $index => $page) {
             $number = $this->addStream($this->footerText(
-                575,
+                $this->width - 20,
                 $baseline,
                 self::encode('Página '.($index + 1).' de '.$total),
                 true,
@@ -176,7 +181,7 @@ final class PdfDocument
             foreach ($page['images'] as $name => $id) {
                 $images .= '/'.$name.' '.$id.' 0 R ';
             }
-            $kids[] = $this->add('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '.self::WIDTH.' '.self::HEIGHT.']'
+            $kids[] = $this->add('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '.$this->width.' '.$this->height.']'
                 .'/Resources<</Font<</F1 3 0 R/F2 4 0 R>>'.($images === '' ? '' : '/XObject<<'.$images.'>>').'>>'
                 .'/Contents['.$page['content'].' 0 R '.$shared.' 0 R '.$number.' 0 R]>>').' 0 R';
         }
@@ -216,7 +221,7 @@ final class PdfDocument
         $left = $right ? $x - Helvetica::width($text, $size, $bold) : $x;
 
         return ($font === $currentFont ? '' : $font." Tf\n")
-            .'1 0 0 1 '.self::number($left).' '.self::number(self::HEIGHT - $baseline).' Tm ('
+            .'1 0 0 1 '.self::number($left).' '.self::number($this->height - $baseline).' Tm ('
             .self::escape($text).") Tj\n";
     }
 
@@ -300,9 +305,9 @@ final class PdfDocument
         return ($bold ? '/F2 ' : '/F1 ').self::number($size);
     }
 
-    private static function rectangle(float $x, float $top, float $width, float $height): string
+    private function rectangle(float $x, float $top, float $width, float $height): string
     {
-        return self::number($x).' '.self::number(self::HEIGHT - $top - $height).' '
+        return self::number($x).' '.self::number($this->height - $top - $height).' '
             .self::number($width).' '.self::number($height)." re\n";
     }
 

@@ -1,43 +1,63 @@
 import { useState } from 'react';
-import Button from '@/components/Button/Button';
 import FactList from '@/components/FactList/FactList';
+import EditableTable from '@/components/FormTable/EditableTable';
 import { Field, Select } from '@/components/MainForm/FormFields';
+import Modal from '@/components/Modal/Modal';
+import RowDialog from '@/components/Modal/RowDialog';
+import Button from '@/components/Button/Button';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatMoney, toCents } from '@/utils/money';
-import type { ItemState } from './entryMath';
-import { useEntryScope, type EntryDetails } from './Entry.types';
+import { rowErrors, type ItemState } from './entryMath';
+import { useEntryScope, type EntryDetails, type EntryItemDetails } from './Entry.types';
 
-// Itens de um lançamento com baixa: valores só para consulta, com complemento e vendedor ainda editáveis.
+// Itens de um lançamento com baixa: a mesma tabela, com valores só para consulta. Complemento e vendedor ainda mudam.
 export default function EntryItemNotes({ entry, items, readOnly, errors, onChange }: {
   entry: EntryDetails; items: ItemState[]; readOnly: boolean; errors: ApiErrors; onChange: (items: ItemState[]) => void;
 }) {
   const { options, direction } = useEntryScope();
-  const [editing, setEditing] = useState<number[]>([]);
+  const [draft, setDraft] = useState<{ row: EntryItemDetails; state: ItemState }>();
   const person = direction === 'receivable' ? 'Vendedor' : 'Responsável';
   const money = (value: string) => toCents(value) > 0 && formatMoney(value);
+  const failure = (index: number) => Object.values(rowErrors(errors, `items.${index}.`))[0];
+  const row = draft?.row;
+  // Um colaborador inativo continua à mostra enquanto não for trocado.
+  const sellers = row?.seller_id && !options.sellers.some(({ value }) => value === row.seller_id)
+    ? [{ value: row.seller_id, label: row.seller ?? 'Inativo' }, ...options.sellers] : options.sellers;
+  const facts = row && <FactList facts={[
+    ['Quantidade', `${row.quantity.replace('.', ',')} ${row.unit}`], ['Valor unitário', formatMoney(row.unit_price)],
+    ['Desconto', money(row.discount)], ['Frete', money(row.freight)], ['Outros custos', money(row.other_costs)],
+    ['Outras despesas', money(row.other_expenses)], ['Total', formatMoney(row.net)], ['Plano de contas', row.plan],
+    ['Centro de custos', row.allocation.map((rate) => `${rate.center}, ${formatMoney(rate.amount)}`).join('; ')],
+    ['Documento', row.document_number], ['Complemento', readOnly && row.complement], [person, readOnly && row.seller],
+  ]} />;
+  const close = () => setDraft(undefined);
 
-  return <ul className="list-unstyled entry-readonly">{entry.items.map((row, index) => {
-    const state = items[index];
-    const open = editing.includes(row.id) || Boolean(errors[`items.${index}.seller_id`] ?? errors[`items.${index}.complement`]);
-    const update = (change: Partial<ItemState>) => onChange(items.map((item) => item.key === state.key ? { ...item, ...change } : item));
-    // Um colaborador inativo continua à mostra enquanto não for trocado.
-    const sellers = row.seller_id && !options.sellers.some(({ value }) => value === row.seller_id)
-      ? [{ value: row.seller_id, label: row.seller ?? 'Inativo' }, ...options.sellers] : options.sellers;
-    return <li key={row.id}>
-      <strong>{row.description}</strong><span>{row.quantity.replace('.', ',')} {row.unit} x {formatMoney(row.unit_price)}</span>
-      <FactList facts={[
-        ['Desconto', money(row.discount)], ['Frete', money(row.freight)], ['Outros custos', money(row.other_costs)],
-        ['Outras despesas', money(row.other_expenses)], ['Total', formatMoney(row.net)], ['Plano de contas', row.plan],
-        ['Centro de custos', row.allocation.map((rate) => `${rate.center}, ${formatMoney(rate.amount)}`).join('; ')],
-        ['Documento', row.document_number], ['Complemento', !open && row.complement], [person, !open && row.seller],
+  return <>
+    <EditableTable label="Itens" rows={entry.items} rowKey={({ id }) => String(id)} rowName={({ description }) => description} readOnly empty="Nenhum item."
+      editIcon={readOnly ? 'fa-info' : 'fa-pencil'} editLabel={readOnly ? 'Ver' : 'Editar'} onEdit={(item, index) => setDraft({ row: item, state: items[index] })}
+      totals={[{ label: 'Total', value: formatMoney(entry.net) }]} columns={[
+        { label: 'Item', render: (item, index) => <>{item.description}
+          {items[index].complement && <small className="entry-marks">{items[index].complement}</small>}
+          {failure(index) && <span role="alert" className="formField__error">{failure(index)}</span>}</> },
+        { label: 'Plano de contas', className: 'form-table__wide', render: ({ plan }) => plan ?? 'Não informado' },
+        { label: 'Quantidade', className: 'form-table__wide form-table__short', render: (item) => `${item.quantity.replace('.', ',')} ${item.unit}` },
+        { label: 'Valor unitário', className: 'form-table__wide form-table__amount', render: (item) => formatMoney(item.unit_price) },
+        { label: 'Total bruto', className: 'form-table__wide form-table__amount', render: (item) => formatMoney(item.gross) },
+        { label: 'Total líquido', className: 'form-table__amount', render: (item) => formatMoney(item.net) },
       ]} />
-      {open ? <>
-        <Field label="Complemento" maxLength={255} value={state.complement} error={errors[`items.${index}.complement`]}
-          onChange={(event) => update({ complement: event.target.value })} />
-        <Select label={person} searchable value={state.seller_id} error={errors[`items.${index}.seller_id`]}
-          options={[{ value: '', label: 'Não informado' }, ...sellers]} onChange={(seller_id) => update({ seller_id })} />
-      </> : !readOnly && <div className="entry-links"><Button tone="white" size="sm" onClick={() => setEditing([...editing, row.id])}>
-        Editar complemento e {person.toLowerCase()}</Button></div>}
-    </li>;
-  })}</ul>;
+    {draft && (readOnly ? <Modal open bootstrap manageFocus title={draft.row.description} onClose={close}
+      footer={(dismiss) => <Button tone="white" onClick={() => void dismiss()}>Fechar</Button>}>{facts}</Modal>
+      : <RowDialog title={draft.row.description} onClose={close} onSave={() => {
+        onChange(items.map((item) => item.key === draft.state.key ? draft.state : item));
+        return true;
+      }}>
+        {facts}
+        <div className="form-grid">
+          <div data-span="6"><Field label="Complemento" layout="stacked" maxLength={255} value={draft.state.complement}
+            onChange={(event) => setDraft({ ...draft, state: { ...draft.state, complement: event.target.value } })} /></div>
+          <div data-span="6"><Select label={person} layout="stacked" searchable value={draft.state.seller_id} options={[{ value: '', label: 'Não informado' }, ...sellers]}
+            onChange={(seller_id) => setDraft({ ...draft, state: { ...draft.state, seller_id } })} /></div>
+        </div>
+      </RowDialog>)}
+  </>;
 }

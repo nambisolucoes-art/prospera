@@ -50,12 +50,15 @@ final readonly class ListCardBillsQuery
             ->where('charge.company_id', $companyId)->groupBy('charge.card_id', 'charge.closing_on', 'card.name', 'card.last_digits')
             ->selectRaw("NULL as bill_id, charge.card_id, card.name || ' final ' || card.last_digits as card_name, charge.closing_on as closed_on,
                 MIN(charge.due_on) as due_on, NULL as reference_month, NULL as description, NULL as printed_total,
-                NULL as reopened_at, COUNT(*) as items")
+                NULL as reopened_at, COUNT(*) as items, MAX(purchase.updated_at) as changed_at, NULL as paid_at")
             ->selectRaw('SUM('.CorporateChargeQuery::NET.') as total, 0 as paid');
         $bills = DB::table('corporate_card_bills as bill')->where('bill.company_id', $companyId)
             ->selectRaw('bill.id as bill_id, bill.card_id, bill.card_name, bill.closed_on, bill.due_on, bill.reference_month,
                 bill.description, bill.printed_total, bill.reopened_at,
-                (SELECT COUNT(*) FROM corporate_card_bill_charges part WHERE part.bill_id = bill.id) as items')
+                (SELECT COUNT(*) FROM corporate_card_bill_charges part WHERE part.bill_id = bill.id) as items, bill.updated_at as changed_at,
+                (SELECT MAX(operation.created_at) FROM corporate_card_bill_payments payment JOIN financial_operations operation
+                    ON operation.id = payment.operation_id OR operation.reversal_of_id = payment.operation_id
+                    WHERE payment.bill_id = bill.id) as paid_at')
             ->selectRaw('bill.total, '.CorporateChargeQuery::PAID.' as paid');
 
         return DB::query()->fromSub($bills->unionAll($cycles), 'bills');
@@ -78,6 +81,7 @@ final readonly class ListCardBillsQuery
             'reference' => $row->reference_month === null ? null : CorporateChargeQuery::month($row->reference_month),
             'description' => $row->description, 'closed_on' => $closed, 'due_on' => $due, 'items' => (int) $row->items,
             'total' => $total->decimal(), 'paid' => $paid->decimal(), 'open' => $open->decimal(), 'status' => $status,
+            'changed_at' => substr(max((string) $row->changed_at, (string) $row->paid_at), 0, 19),
             'overdue' => $open->isPositive() && $due < $today,
         ];
     }

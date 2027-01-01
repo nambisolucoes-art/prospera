@@ -10,6 +10,7 @@ use App\Domains\Finance\Application\Actions\Entries\AuthorizeEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\CancelEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateCounterpartyAction;
 use App\Domains\Finance\Application\Actions\Entries\CreateEntryAction;
+use App\Domains\Finance\Application\Actions\Entries\ExportEntriesAction;
 use App\Domains\Finance\Application\Actions\Entries\RescheduleInstallmentAction;
 use App\Domains\Finance\Application\Actions\Entries\UndoRescheduleAction;
 use App\Domains\Finance\Application\Actions\Entries\UpdateEntryAction;
@@ -28,12 +29,14 @@ use App\Domains\Finance\Application\Data\Settlements\CreateSettlementData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseSettlementData;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListPayableBillsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryDetailsQuery;
+use App\Domains\Finance\Application\Queries\Entries\EntryFilterLabelsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryFormOptionsQuery;
 use App\Domains\Finance\Application\Queries\Entries\ListEntriesQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchCounterpartiesQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchEntryItemsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
+use App\Domains\Finance\Domain\Enums\EntryReportLayout;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +44,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Contas a receber e contas a pagar: a mesma tela, com o lado definido pela rota. */
 final readonly class EntryController
@@ -50,7 +54,7 @@ final readonly class EntryController
         private AuthorizeEntryAction $authorize,
     ) {}
 
-    public function index(Request $request, OrganizationContext $context, ListEntriesQuery $list, EntryFormOptionsQuery $options, ListPayableBillsQuery $bills, string $direction): JsonResponse|View
+    public function index(Request $request, OrganizationContext $context, ListEntriesQuery $list, EntryFormOptionsQuery $options, ListPayableBillsQuery $bills, EntryFilterLabelsQuery $labels, string $direction): JsonResponse|View
     {
         $side = EntryDirection::from($direction);
         $node = AccessNode::tenant($context->accountId());
@@ -66,7 +70,8 @@ final readonly class EntryController
         return ApiPage::respond([
             'pending' => false, 'direction' => $side->value, ...$list->execute($finance, $side, $filters),
             'filters' => $filters->filters(), 'options' => $options->execute($finance, $side),
-            'abilities' => $abilities,
+            'selected' => $labels->selected($finance, $side, $filters), 'abilities' => $abilities,
+            'export_limits' => ['pdf' => EntryReportLayout::Portrait->limit(), 'csv' => EntryReportLayout::Csv->limit()],
             // Nulo para quem não vê Cartões a pagar.
             'card_bills' => ! $billing ? null : ($filters->bills
                 ? $bills->execute($finance, $filters, Gate::allows('account.financial-balances.view', $node)) : ['rows' => [], 'count' => 0, 'total' => null]),
@@ -75,6 +80,50 @@ final readonly class EntryController
                 ->where('direction', $side->value)->where('id', $request->integer('parcela'))
                 ->first(['entry_id', 'id as installment_id']),
         ]);
+    }
+
+    public function export(Request $request, OrganizationContext $context, ExportEntriesAction $export, string $layout, string $direction): Response
+    {
+        $side = EntryDirection::from($direction);
+        $format = EntryReportLayout::from($layout);
+        $content = $export->execute(
+            AccessNode::tenant($context->accountId()),
+            $side,
+            $format,
+            $request->query(),
+            (string) $request->user()?->name,
+        );
+        $csv = $format === EntryReportLayout::Csv;
+        $name = $side === EntryDirection::Receivable ? 'contas-a-receber' : 'contas-a-pagar';
+        $headers = [
+            'Content-Type' => $csv ? 'text/csv; charset=UTF-8' : 'application/pdf',
+            // O PDF abre no leitor do navegador, de onde a pessoa imprime ou baixa.
+            'Content-Disposition' => ($csv ? 'attachment' : 'inline').'; filename="'.$name.($csv ? '.csv' : '-'.$format->value.'.pdf').'"',
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        return is_string($content) ? response($content, headers: $headers)
+            : response()->stream(static function () use ($content): void {
+                fpassthru($content);
+            }, headers: $headers);
+    }
+
+    /** Buscas dos filtros: para quem lista, e com os cadastros inativos, que continuam nas parcelas antigas. */
+    public function filterOptions(Request $request, OrganizationContext $context, SearchCounterpartiesQuery $counterparties, SearchEntryItemsQuery $items, string $kind, string $direction): JsonResponse
+    {
+        $side = EntryDirection::from($direction);
+        $node = AccessNode::tenant($context->accountId());
+        $this->authorize->execute($side, 'list', $node);
+        $finance = $this->findContext->require($node->accountId);
+        $search = mb_substr((string) $request->query('q', ''), 0, 120);
+        $page = self::page($request);
+        $found = $kind === 'itens' ? $items->execute($node->accountId, $side, $search, $page, withInactive: true)
+            : $counterparties->execute($finance, $side, $search, $page, withOverdue: false, withInactive: true);
+
+        return response()->json(['more' => $found['more'], 'options' => array_map(static fn (array $option): array => array_intersect_key(
+            $option,
+            ['value' => true, 'label' => true, 'document' => true, 'code' => true],
+        ), $found['options'])]);
     }
 
     /** @return array<string,mixed>|null Encargo do cartão: a ficha comum, com emissor e cartão já escolhidos */
@@ -107,12 +156,13 @@ final readonly class EntryController
         $side = EntryDirection::from($direction);
         $this->authorizeEditing($side, $node);
 
-        return response()->json(['options' => $search->execute(
+        return response()->json($search->execute(
             $finance,
             $side,
-            (string) $request->query('q', ''),
+            mb_substr((string) $request->query('q', ''), 0, 120),
+            self::page($request),
             $this->authorize->abilities($side, $node)['list'],
-        )]);
+        ));
     }
 
     public function counterparty(Request $request, OrganizationContext $context, CreateCounterpartyAction $create, string $direction): JsonResponse
@@ -130,7 +180,7 @@ final readonly class EntryController
         $side = EntryDirection::from($direction);
         $this->authorizeEditing($side, $node);
 
-        return response()->json(['options' => $search->execute($node->accountId, $side, (string) $request->query('q', ''))]);
+        return response()->json($search->execute($node->accountId, $side, mb_substr((string) $request->query('q', ''), 0, 120), self::page($request)));
     }
 
     /** Documento já lançado para a mesma contraparte: avisa, sem impedir. */
@@ -297,6 +347,12 @@ final readonly class EntryController
         ApiPage::toast('Vencimento anterior restaurado.');
 
         return response()->json([]);
+    }
+
+    /** As listas de busca chegam aos poucos, conforme a rolagem. */
+    private static function page(Request $request): int
+    {
+        return min(1000, max(1, $request->integer('page', 1)));
     }
 
     /** As buscas da ficha servem ao cadastro e à edição. */

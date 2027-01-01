@@ -62,7 +62,7 @@ function findByName(names: string[]): HTMLElement | undefined {
 }
 
 // O calendário abre com o foco. Aqui o foco é nosso, e ele cobriria a janela ou a mensagem de erro.
-function quietFocus(element?: HTMLElement) {
+export function quietFocus(element?: HTMLElement) {
   if (!element) return;
   element.dataset.quietFocus = '1';
   element.focus({ preventScroll: true });

@@ -1108,7 +1108,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `platform.banks`: `list`, `sync` | Plataforma |
 
 - **Separação [D]:** quem só cadastra não recebe baixa, estorno, devolução, reparcelamento, compensação, transferência nem ajuste.
-- **Contrapartes [D]:** quem lança pesquisa por nome ou documento e vê só nome e documento mascarado, de relações ativas, no máximo 20 por busca e a partir de 3 letras. Não dá acesso à ficha nem a telefone, e-mail ou endereço. Limite de requisições por minuto evita cópia do cadastro.
+- **Contrapartes [D]:** quem lança pesquisa por nome ou documento e vê só nome e documento, de relações ativas, em páginas de 30. O documento aparece mascarado para quem não pode consultar o cadastro (decisão T71 do 006). Não dá acesso à ficha nem a telefone, e-mail ou endereço. Limite de requisições por minuto evita cópia do cadastro.
 - Ao baixar, os seletores de conta e de maquineta trazem só nome, prazo e taxa prevista.
 - **Atenção:** a sincronização dá toda permissão nova ao Administrador em todos os tenants. Para ele o controle é auditoria e justificativa. Aprovação por duas pessoas é P20.
 - Cargos sugeridos, sem imposição: Lançador, Caixa, Tesouraria, Consulta. Só Tesouraria nasce com saldo.
@@ -1288,7 +1288,7 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 144 | Sem agrupamento automático | Com dois recebíveis, não avança sem escolher como foram depositados | N | F13 |
 | 145 | Ajuste e movimento retroativo | Ajuste de 400 para 385; depois, recebimento de 20 com data anterior: aviso, ajuste segue -15 com 400 e 385 guardados, marcado como conferência anterior | F, N | F11 |
 | 146 | PDF filtrado | Traz linhas ocultas, total das visíveis e explicação, iguais aos da tela | F, N | F11 |
-| 147 | Busca de contraparte | Só nome e documento mascarado; menos de 3 letras não busca; ficha responde 403 | F | F7 |
+| 147 | Busca de contraparte | Só nome e documento, mascarado sem permissão de consultar o cadastro; ficha responde 403 | F | F7 |
 | 148 | Datas brasileiras | Datas em dia/mês/ano e competência em mês/ano com navegador em inglês | N | F9 |
 | 149 | Três naturezas | Título em 2 cobranças, a primeira paga em cartão 3x: 2 parcelas, 1 baixa, 3 repasses, e nenhuma lista mistura as três | F, N | F12 |
 | 150 | Estorno de baixa com cartão cancelado em parte | 500 = 300 cartão + 200 Pix; cancelados 100 na operadora: estornar a baixa do cartão é recusado; após estornar a devolução, aceito, e a maquineta termina em 0 | F | F13 |

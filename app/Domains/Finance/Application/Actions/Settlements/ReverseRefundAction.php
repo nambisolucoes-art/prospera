@@ -103,6 +103,7 @@ final readonly class ReverseRefundAction
 
                 $entry->version++;
                 $entry->saveOrFail();
+                $entry->bringToTop();
                 AuditLog::record('financial-entry', $entry->id, $entry->account_id, 'refund-reversed', $entry->auditLabel(), [
                     'reversed' => ['label' => 'Operação estornada', 'before' => null, 'after' => (string) $operation->number],
                     'reason' => ['label' => 'Motivo', 'before' => null, 'after' => $data->reason],

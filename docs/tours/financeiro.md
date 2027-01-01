@@ -4,14 +4,19 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 
 | Tela | Alvo | Orientação |
 | --- | --- | --- |
-| Contas a receber e a pagar | Lista padrão | Busque por contraparte, documento ou número e filtre por situação e período. Mais filtros traz competência, forma prevista, plano de contas e centro de custos. |
-| Contas a receber e a pagar | `entry-data` | Busque a contraparte com ao menos 3 letras. A competência acompanha a emissão até você escolher outra. |
-| Contas a receber e a pagar | `entry-items` | Escolha o item. Valor e classificação vêm do cadastro dele, e podem mudar só aqui. |
-| Contas a receber e a pagar | `entry-installments` | Uma parcela acompanha o valor. Use Parcelar para dividir. Depois de salva, use Mudar vencimento. |
-| Contas a receber e a pagar | `entry-settle` | Marque para dar baixa junto com o cadastro, no todo ou em parte. |
+| Contas a receber e a pagar | Lista padrão | Busque por descrição, contraparte ou documento. A lista traz todas as situações: no filtro, marque só as que quer ver. |
+| Contas a receber e a pagar | `business-more-filters` | Abra a faixa para filtrar por contraparte, formas, caixa ou banco, valor, competência, item e classificação. |
+| Contas a receber e a pagar | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir. |
+| Contas a receber e a pagar | `entry-export` | O botão de PDF abre o menu com Retrato, Paisagem e Sintético. O de CSV baixa a planilha. Os dois seguem os filtros da tela. |
+| Contas a receber e a pagar | `entry-data` | A descrição é o nome do título na listagem. Em branco, vale o nome do item. Clique na contraparte para abrir a lista e busque por nome, CPF ou CNPJ. A competência acompanha a emissão até você escolher outra. |
+| Contas a receber e a pagar | `entry-items` | Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui. |
+| Contas a receber e a pagar | `entry-installments` | Use + para adicionar uma parcela ou o raio para gerar várias com simulação. Depois de salva, use Mudar vencimento. |
+| Contas a receber e a pagar | `entry-settle` | Marque para dar baixa junto com o cadastro, no todo ou em parte. Cada forma tem a própria data. |
 | Contas a receber e a pagar | `entry-history` | Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico. |
 | Contas a receber e a pagar | `entry-attachments` | Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha. |
-| Cartões a receber | Lista padrão | Busque por cliente, recibo, documento ou lançamento e filtre por situação, maquineta e período. Marque os repasses que caíram juntos e use Compensar. |
+| Cartões a receber | Lista padrão | Busque por cliente, recibo, documento ou lançamento e filtre por situação. Marque os repasses que caíram juntos e use Compensar. |
+| Cartões a receber | `business-more-filters` | Abra a faixa para filtrar por maquineta, conta e período. |
+| Cartões a receber | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir. |
 | Cartões a pagar | `card-bills-tabs` | Faturas reúne o que fechar e pagar em cada cartão. Parcelas mostra cada compra e crédito. |
 | Cartões a pagar | Lista padrão | Filtre por situação, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco. |
 | Contas financeiras | `financial-accounts-totals` | Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje. |

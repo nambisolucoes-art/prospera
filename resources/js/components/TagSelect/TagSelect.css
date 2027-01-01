@@ -13,7 +13,8 @@
   background: var(--bold-color-surface);
   cursor: text;
 }
-.tag-select__control:focus-within {
+.tag-select__control:focus-within,
+.tag-select:has(> .selectControl__menu) > .tag-select__control {
   border-color: var(--input-focus-border, var(--bold-color-border-focus));
 }
 .tag-select__control--invalid {
