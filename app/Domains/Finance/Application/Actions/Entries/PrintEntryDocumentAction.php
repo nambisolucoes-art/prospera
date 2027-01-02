@@ -7,7 +7,6 @@ namespace App\Domains\Finance\Application\Actions\Entries;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Queries\Entries\EntryDocumentQuery;
-use App\Domains\Finance\Application\Queries\Entries\RefundableAmountQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Application\Reports\ReceiptPdf;
 use App\Domains\Finance\Application\Reports\StatementPdf;
@@ -23,7 +22,6 @@ final readonly class PrintEntryDocumentAction
         private AuthorizeEntryAction $authorize,
         private FindFinanceContextQuery $findContext,
         private EntryDocumentQuery $documents,
-        private RefundableAmountQuery $refundable,
         private ReportIdentityQuery $identity,
         private ReceiptPdf $receipt,
         private StatementPdf $statement,
@@ -41,8 +39,6 @@ final readonly class PrintEntryDocumentAction
             $text = DocumentSettings::query()->where('account_id', $node->accountId)->value('receipt_text') ?? ReceiptText::DEFAULT;
             $pdf = $this->receipt->render($direction, $identity, (string) $text, $titles, $context->today);
         } else {
-            $titles = array_map(fn (array $title): array => [...$title, 'refunded' => $this->documents->refunded($title['entry']),
-                'refund_due' => $this->refundable->unpaid($title['entry']['id'])], $titles);
             $pdf = $this->statement->render($direction, $identity, $titles, $document === 'demonstrativo-duas-vias');
         }
         $name = $document !== 'recibo' ? 'Demonstrativo' : ($direction === EntryDirection::Receivable ? 'Recibo' : 'Comprovante de pagamento');

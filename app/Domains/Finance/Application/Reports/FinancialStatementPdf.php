@@ -80,6 +80,10 @@ final readonly class FinancialStatementPdf
                 : number_format((int) $summary['hidden'], 0, ',', '.').' movimentos').'. Total dos visíveis: '
                 .Money::of($summary['visible_total'])->formatted().'. O saldo mostrado é o real da conta.', 8);
         }
+        if ($summary['reversed'] > 0) {
+            $canvas->paragraph(number_format((int) $summary['reversed'], 0, ',', '.')
+                .' movimentos de baixas estornadas não aparecem e não entram nos totais. Eles se anulam e não mudam o saldo.', 8);
+        }
         $canvas->top += $wide ? 3.6 : 1.6;
         $this->headings($canvas, $nature, $wide);
 
@@ -112,10 +116,10 @@ final readonly class FinancialStatementPdf
         }
         if ($rows === []) {
             $canvas->top += 12;
-            $canvas->text(self::LEFT, $summary['hidden'] > 0 ? 'Os movimentos deste período estão ocultos.' : 'Nenhum movimento no período.', 8);
+            $canvas->text(self::LEFT, (int) $summary['hidden'] + (int) $summary['reversed'] > 0 ? 'Os movimentos deste período estão ocultos.' : 'Nenhum movimento no período.', 8);
             $canvas->top += 6;
         }
-        $this->totals($canvas, $filters, $summary, $composition, $nature, $wide);
+        $this->totals($canvas, $accountName, $filters, $summary, $composition, $nature, $wide);
 
         return $pdf->output(ReportHeader::footer($userName));
     }
@@ -217,6 +221,7 @@ final readonly class FinancialStatementPdf
      */
     private function totals(
         DocumentCanvas $canvas,
+        string $accountName,
         StatementFilterData $filters,
         array $summary,
         array $composition,
@@ -238,7 +243,17 @@ final readonly class FinancialStatementPdf
         ]);
         $measure = static fn (array $lines, float $step): float => 30
             + array_sum(array_map(static fn (array $line): float => $step + (count($line[0]) - 1) * self::LINE, $lines));
-        $canvas->ensure(12 + max($measure($movement, 14), $measure($position, 19)));
+        if ($canvas->ensure(28 + max($measure($movement, 14), $measure($position, 19)))) {
+            // Sozinhos na página, os quadros precisam dizer de quem são.
+            $canvas->top += 6;
+            $canvas->paragraph('Extrato de '.$accountName.', de '.$filters->from->format('d/m/Y').' até '.$filters->to->format('d/m/Y'), 9, true);
+        }
+        if ($summary['hidden'] > 0) {
+            $canvas->top += 12;
+            $canvas->paragraph('Os quadros incluem '.($summary['hidden'] === 1 ? 'o movimento oculto pelos filtros.'
+                : 'os '.number_format((int) $summary['hidden'], 0, ',', '.').' movimentos ocultos pelos filtros.'), 8);
+            $canvas->top -= 8;
+        }
         $top = $canvas->top + 12;
         $boxes = [[$canvas->right() - $width, $balance, $position, 19], ...($movement === [] ? []
             : [[self::LEFT, 'Resumo da Movimentação no Período', $movement, 14]])];
@@ -291,6 +306,7 @@ final readonly class FinancialStatementPdf
 
         return $row['type'].' '.$row['number'].($description === '' ? '' : ': '.$description)
             .($counterparty === '' || str_contains($description, $counterparty) ? '' : ' ('.$counterparty.')')
+            .implode('', array_map(static fn (string $text): string => ' - '.$text, array_filter([$row['tax_document'], $row['method']], filled(...))))
             .(filled($row['reason']) ? '. Motivo: '.$row['reason'] : '')
             .($row['reversed_by'] === null ? '' : '. Estornada pela operação '.$row['reversed_by'])
             .($row['registered_on'] === null ? ''

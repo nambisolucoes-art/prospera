@@ -6,7 +6,7 @@ export const billsPath = '@/financeiro/cartoes-a-pagar';
 export type ChargeStatus = 'planned' | 'unbilled' | 'billed' | 'paid' | 'cancelled' | 'refunded';
 export const chargeStatuses: Record<ChargeStatus, [string, string]> = {
   planned: ['Ciclo aberto', 'primary'], unbilled: ['A fechar', 'warning'], billed: ['Faturada', 'info'],
-  paid: ['Paga', 'success'], cancelled: ['Cancelada', 'inverse'], refunded: ['Reembolsado', 'inverse'],
+  paid: ['Paga', 'success'], cancelled: ['Estornada', 'inverse'], refunded: ['Reembolsado', 'inverse'],
 };
 // O crédito em aberto está disponível para abater a próxima fatura.
 export const chargeLabel = (status: ChargeStatus, credit: boolean): [string, string] => credit && (status === 'planned' || status === 'unbilled')
@@ -19,7 +19,7 @@ export const billStatuses: Record<BillStatus, [string, string]> = {
 
 // Parcelas de uma compra no cartão da empresa, na ficha do lançamento e em Cartões a pagar.
 export type PurchaseCharge = {
-  id: number; sequence: number; closing_on: string; due_on: string; amount: string; cancelled: string; open: string;
+  id: number; sequence: number; closing_on: string; due_on: string; amount: string; open: string;
   status: ChargeStatus; bill_id: number | null; bill: string | null;
 };
 type Snapshot = { id: number; sequence?: number; closing_on: string; due_on: string; amount: string }[];
@@ -32,10 +32,12 @@ export type CorporatePurchase = {
 export type ChargeRow = {
   id: number; purchase_id: number; card_id: string; card: string; supplier: string | null; receipt: string | null; credit: boolean;
   purchased_on: string; sequence: number; installments: number; closing_on: string; due_on: string; closed_on: string | null;
-  amount: string; original: string; cancelled: string; status: ChargeStatus; open: boolean; bill_id: number | null; bill: string | null;
+  amount: string; status: ChargeStatus; open: boolean; bill_id: number | null; bill: string | null;
   entry_id: number | null; entry_number: number | null; installment_id: number | null; opening_operation_id: number | null;
   refund_operation_id: number | null;
 };
+// O crédito vem negativo na lista, porque abate a fatura.
+export const creditValue = (row: ChargeRow) => row.amount.replace('-', '');
 export type BillRow = {
   key: string; id: number | null; card_id: string; card: string; reference: string | null; description: string | null; closed_on: string;
   due_on: string; items: number; total: string; paid: string; open: string; status: BillStatus; overdue: boolean; changed_at: string;
@@ -70,7 +72,7 @@ export type BillsPage = { pending: true } | ({
   pending: false; cards: CardOption[]; accounts: AccountOption[]; today: string; abilities: BillAbilities;
   totals: { id: string; card: string; active: boolean; billed: string; unbilled: string; planned: string; total: string }[] | null;
 } & ({
-  view: 'bills'; rows: PageSummary & { data: BillRow[] }; filters: Record<'view' | 'search' | 'status' | 'from' | 'to' | 'card', string>;
+  view: 'bills'; rows: PageSummary & { data: BillRow[] }; filters: Record<'view' | 'search' | 'status' | 'due' | 'from' | 'to' | 'card', string>;
 } | {
   view: 'charges'; rows: PageSummary & { data: ChargeRow[] };
   filters: Record<'view' | 'search' | 'status' | 'date_type' | 'from' | 'to' | 'card' | 'bill' | 'reference', string>;

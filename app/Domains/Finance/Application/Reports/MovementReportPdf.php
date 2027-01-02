@@ -40,13 +40,17 @@ final readonly class MovementReportPdf
         'history' => ['Histórico', 268, 165],
     ];
 
-    /** @param list<array<string,mixed>> $accounts */
+    /**
+     * @param  list<array<string,mixed>>  $accounts
+     * @param  int  $omitted  Contas do filtro sem nenhuma linha, que ficam fora dos saldos
+     */
     public function render(
         MovementReportLayout $layout,
         ReportIdentity $identity,
         ListMovementsData $filters,
         StatementFilterData $period,
         array $accounts,
+        int $omitted,
         bool $balance,
         string $userName,
     ): string {
@@ -67,10 +71,15 @@ final readonly class MovementReportPdf
                 : number_format($hidden, 0, ',', '.').' movimentos que não estão').' nesta lista. O Extrato mostra todos.', 8);
         }
 
+        if ($balance && $omitted > 0 && $accounts !== []) {
+            $canvas->paragraph(($omitted === 1 ? '1 conta sem movimentação nesta lista não entra' : $omitted.' contas sem movimentação nesta lista não entram')
+                .' nos saldos. Veja o total da empresa em Contas financeiras.', 8);
+        }
+
         $before = $period->from->subDay();
         $canvas->top += 24;
         if ($balance && $accounts !== []) {
-            $this->balances($canvas, 'Saldo anterior em '.$before->format('d/m/Y'), $accounts, 'opening');
+            $this->balances($canvas, 'Saldo anterior em '.$before->format('d/m/Y'), $accounts, 'opening', $omitted === 0);
             $canvas->top += 26;
         }
         $this->headings($canvas, $layout, $balance);
@@ -84,7 +93,7 @@ final readonly class MovementReportPdf
         if ($balance && $accounts !== []) {
             $canvas->ensure(70);
             $canvas->top += 30;
-            $this->balances($canvas, 'Saldo final em '.$period->to->format('d/m/Y'), $accounts, 'closing');
+            $this->balances($canvas, 'Saldo final em '.$period->to->format('d/m/Y'), $accounts, 'closing', $omitted === 0);
         }
 
         return $pdf->output(ReportHeader::footer($userName));
@@ -105,16 +114,19 @@ final readonly class MovementReportPdf
     }
 
     /**
-     * Saldo de cada conta e a soma deles.
+     * Saldo de cada conta e, quando nenhuma ficou de fora, a soma deles: uma soma parcial pareceria o total da empresa.
      *
      * @param  list<array<string,mixed>>  $accounts
      */
-    private function balances(DocumentCanvas $canvas, string $title, array $accounts, string $key): void
+    private function balances(DocumentCanvas $canvas, string $title, array $accounts, string $key, bool $sum): void
     {
         $canvas->text(41, $title, 8);
         $canvas->top += 14;
         foreach ($accounts as $account) {
-            $canvas->ensure(24);
+            if ($canvas->ensure(24)) {
+                $canvas->text(41, $title.' (continuação)', 8);
+                $canvas->top += 14;
+            }
             $name = $this->wrap($account['name'].':', 320);
             foreach ($name as $index => $line) {
                 $canvas->pdf->text(457, $canvas->top + $index * self::LINE, $line, 8, false, true);
@@ -122,8 +134,12 @@ final readonly class MovementReportPdf
             $canvas->text(546, $this->money(Money::of($account[$key])), 8, false, true);
             $canvas->top += 12 + (count($name) - 1) * self::LINE;
         }
+        if (! $sum || count($accounts) < 2) {
+            return;
+        }
         $canvas->pdf->line(461, $canvas->top - 8, 546, $canvas->top - 8);
         $canvas->top += 2;
+        $canvas->text(457, 'Soma das contas:', 8, false, true);
         $canvas->text(546, $this->money(Money::sum(array_map(Money::of(...), array_column($accounts, $key)))), 8, false, true);
     }
 
@@ -150,14 +166,15 @@ final readonly class MovementReportPdf
     {
         $standard = $layout === MovementReportLayout::Standard;
         $opening = Money::of($account['opening']);
+        /** @var list<array<string,mixed>> $lines */
         $lines = array_map(fn (array $row): array => [
             'date' => CarbonImmutable::parse($row['date'])->format('d/m/y'), 'number' => (string) $row['number'],
             'document' => (string) $row['document'], 'other' => (string) $row['counterparty'], 'account' => $account['name'],
             'history' => $this->history($row, $layout), 'amount' => Money::of($row['amount']), 'balance' => Money::of($row['balance']),
         ], $account['rows']);
         if ($balance) {
-            array_unshift($lines, ['date' => $before->format('d/m/y'), 'account' => $account['name'], 'history' => 'SALDO ANTERIOR',
-                'amount' => $opening, 'balance' => $opening]);
+            $lines = [['date' => $before->format('d/m/y'), 'account' => $account['name'], 'history' => 'SALDO ANTERIOR',
+                'amount' => $opening, 'balance' => $opening], ...$this->explained($lines, $account, $opening)];
         }
 
         foreach ($lines as $index => $line) {
@@ -177,6 +194,32 @@ final readonly class MovementReportPdf
             $this->row($canvas, $layout, $line, $cells, $height, $index % 2 === ($balance ? 1 : 0), $balance);
         }
         $canvas->top += $standard ? 8 : 0;
+    }
+
+    /**
+     * O saldo é o real da conta. Onde ele muda por movimento que não está na lista, entra uma linha com a diferença, para
+     * a conta fechar no papel.
+     *
+     * @param  list<array<string,mixed>>  $lines
+     * @param  array<string,mixed>  $account
+     * @return list<array<string,mixed>>
+     */
+    private function explained(array $lines, array $account, Money $balance): array
+    {
+        $found = [];
+        $other = static fn (Money $amount, Money $total): array => ['date' => '', 'account' => $account['name'],
+            'history' => 'OUTROS MOVIMENTOS DA CONTA, VALOR LÍQUIDO. DETALHES NO EXTRATO', 'amount' => $amount, 'balance' => $total];
+        foreach ($lines as $line) {
+            $start = $line['balance']->minus($line['amount']);
+            if (! $start->minus($balance)->isZero()) {
+                $found[] = $other($start->minus($balance), $start);
+            }
+            $found[] = $line;
+            $balance = $line['balance'];
+        }
+        $closing = Money::of($account['closing']);
+
+        return $closing->minus($balance)->isZero() ? $found : [...$found, $other($closing->minus($balance), $closing)];
     }
 
     /** @param array<string,mixed> $account */

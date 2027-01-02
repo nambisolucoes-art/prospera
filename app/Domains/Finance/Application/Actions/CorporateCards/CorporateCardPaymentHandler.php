@@ -20,6 +20,7 @@ final readonly class CorporateCardPaymentHandler implements SettlementPaymentHan
     public function __construct(
         private PrepareCorporatePurchaseAction $prepare,
         private StoreCorporatePurchaseAction $store,
+        private UndoCorporatePurchaseAction $undo,
     ) {}
 
     public function supports(EntryDirection $direction, SettlementBehavior $behavior): bool
@@ -40,7 +41,7 @@ final readonly class CorporateCardPaymentHandler implements SettlementPaymentHan
         ]);
     }
 
-    public function ensureReversible(int $paymentId): void
+    public function ensureCorrectable(int $paymentId): void
     {
         $purchase = DB::table('corporate_card_purchases')->where('payment_id', $paymentId)->first(['id']);
         if ($purchase === null) {
@@ -52,22 +53,15 @@ final readonly class CorporateCardPaymentHandler implements SettlementPaymentHan
         if ($bills !== []) {
             throw ValidationException::withMessages([
                 '_form' => 'Esta baixa tem parcela '.(count($bills) === 1 ? 'na fatura ' : 'nas faturas ').implode(', ', $bills)
-                    .'. Desfaça o fechamento antes, em Cartões a pagar.',
-            ]);
-        }
-        $refunded = DB::table('corporate_card_charges')->where('purchase_id', $purchase->id)
-            ->where(fn ($query) => $query->where('cancelled_amount', '>', 0)
-                ->orWhere(fn ($credit) => $credit->where('direction', 'credit')->whereNull('reversal_operation_id')))->exists();
-        if ($refunded) {
-            throw ValidationException::withMessages([
-                '_form' => 'Esta compra no cartão tem parcela cancelada ou crédito. Estorne a devolução antes.',
+                    .'. Para corrigir, desfaça o fechamento antes, em Cartões a pagar.',
             ]);
         }
     }
 
-    public function reversed(int $paymentId, int $operationId): void
+    public function reversed(FinanceContext $context, int $paymentId, int $operationId): void
     {
-        DB::table('corporate_card_purchases')->where('payment_id', $paymentId)
-            ->update(['reversal_operation_id' => $operationId, 'updated_at' => now()]);
+        foreach (DB::table('corporate_card_purchases')->where('payment_id', $paymentId)->get() as $purchase) {
+            $this->undo->execute($context, $purchase, $operationId);
+        }
     }
 }

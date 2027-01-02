@@ -32,7 +32,6 @@ final readonly class EntryReportRow
         public Money $balance,
         public bool $canceled,
         public string $status,
-        public bool $overdue,
     ) {}
 
     /** O que já entrou mais o que falta, com acréscimos e descontos. */
@@ -55,7 +54,6 @@ final readonly class EntryReportRow
             $this->status === 'canceled' => 'Cancelada',
             $this->status === 'settled' => 'Quitada',
             $this->status === 'renegotiated' => 'Renegociada',
-            $this->overdue => $this->status === 'partial' ? 'Parcial vencida' : 'Vencida',
             $this->status === 'partial' => 'Parcial',
             default => 'Em aberto',
         };

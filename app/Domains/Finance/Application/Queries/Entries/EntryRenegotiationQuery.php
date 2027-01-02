@@ -31,7 +31,7 @@ final readonly class EntryRenegotiationQuery
     {
         $entry->ensureActive();
         if (! in_array($entry->origin, self::ORIGINS, true)) {
-            throw ValidationException::withMessages(['_form' => 'Devolução e taxa de cartão não são renegociadas.']);
+            throw ValidationException::withMessages(['_form' => 'Taxa de cartão não é renegociada.']);
         }
         $chosen = DB::table('financial_installments')->where('entry_id', $entry->id)->whereIn('id', $installmentIds)->orderBy('sequence')->get();
         abort_if($chosen->isEmpty() || $chosen->count() !== count($installmentIds), 404);
@@ -76,7 +76,6 @@ final readonly class EntryRenegotiationQuery
 
         return match (true) {
             $into !== null => "{$subject} já foi renegociado no lançamento {$into}. Estorne essa renegociação antes.",
-            $generated->hasStandingRefund() => "{$subject} tem devolução registrada. Estorne a devolução antes.",
             $generated->hasSettledAmount() => "{$subject} tem {$settled} registrado. Estorne o {$settled} antes.",
             default => $this->lockReason(DB::table('financial_installments')->where('entry_id', $generated->id)
                 ->pluck('id')->map(intval(...))->all()),
@@ -124,7 +123,7 @@ final readonly class EntryRenegotiationQuery
         return array_values($rows->map(fn (\stdClass $row): array => [
             'id' => $row->id, 'original' => $title((int) $row->original_entry_id), 'generated' => $title((int) $row->generated_entry_id),
             'on' => substr((string) $row->renegotiated_on, 0, 10), 'reason' => $row->reason, 'user' => $row->user, 'at' => $row->created_at,
-            // O que já estava quitado no dia do acordo: dinheiro de um lado, desconto e abatimento do outro.
+            // O que já estava quitado no dia do acordo: dinheiro de um lado, desconto do outro.
             'settled' => Money::of($row->settled_amount)->minus($reduced = Money::sum($reductions
                 ->filter(static fn ($parts, $id): bool => (int) $owners->get($id) === (int) $row->original_entry_id)
                 ->map(static fn (Collection $parts): Money => InstallmentReductionsQuery::total($parts, (int) $row->submission_id))->all()))->decimal(),

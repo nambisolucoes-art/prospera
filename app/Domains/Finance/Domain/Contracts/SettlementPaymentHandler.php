@@ -32,8 +32,9 @@ interface SettlementPaymentHandler
      */
     public function registered(FinanceContext $context, int $paymentId, array $line, Money $amount, CarbonImmutable $on): void;
 
-    /** Recusa o estorno quando algo que nasceu da baixa já seguiu adiante. */
-    public function ensureReversible(int $paymentId): void;
+    /** Recusa a correção dos dados quando algo que nasceu da baixa já seguiu adiante. O estorno nunca é recusado por isso. */
+    public function ensureCorrectable(int $paymentId): void;
 
-    public function reversed(int $paymentId, int $operationId): void;
+    /** Desfaz o que nasceu da baixa. O que já seguiu adiante vira ajuste com a operadora ou crédito do emissor. */
+    public function reversed(FinanceContext $context, int $paymentId, int $operationId): void;
 }

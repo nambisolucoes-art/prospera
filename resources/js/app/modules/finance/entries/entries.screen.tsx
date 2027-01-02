@@ -15,10 +15,12 @@ import { warn } from '@/utils/toast';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
 import FinancePending from '@/app/modules/finance/shared/FinancePending';
+import BillActionDialog from '@/app/modules/finance/corporate/BillActionDialog';
 import BillDialog from '@/app/modules/finance/corporate/BillDialog';
 import BillLabel from '@/app/modules/finance/corporate/BillLabel';
 import CardName from '@/app/modules/finance/corporate/CardName';
 import { billsPath, type BillRow } from '@/app/modules/finance/corporate/CorporateCard.types';
+import DueDate from '@/app/modules/finance/shared/DueDate';
 import EntryFilters, { EntryMoreFilters } from './EntryFilters';
 import EntryExport from './EntryExport';
 import EntryEvents, { EntryEventDialog, moved, type EntryEvent } from './EntryEvents';
@@ -27,6 +29,7 @@ import { RenegotiationRecord } from './RenegotiationForm';
 import QuickSettlementForm from './QuickSettlementForm';
 import ReverseBatchDialog from './ReverseBatchDialog';
 import SettlementChoice from './SettlementChoice';
+import CancelEntryDialog from './CancelEntryDialog';
 import SettlementRecord, { SettlementSummary, type SettlementOutcome, type SettlementStep } from './SettlementRecord';
 import { EntryContext, statusLabels, wording, type EntriesPage, type EntryRow } from './Entry.types';
 import './Entries.css';
@@ -36,8 +39,7 @@ const isBill = (row: Line): row is BillRow => 'key' in row;
 
 function RowStatus({ row }: { row: EntryRow }) {
   return <span className="entry-labels">
-    <TableLabel tone={row.overdue ? 'danger' : statusLabels[row.status].tone}>{row.overdue
-      ? row.status === 'partial' ? 'Parcial vencida' : 'Vencida' : statusLabels[row.status].label}</TableLabel>
+    <TableLabel tone={statusLabels[row.status].tone}>{statusLabels[row.status].label}</TableLabel>
   </span>;
 }
 
@@ -57,12 +59,14 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const [process, setProcess] = useState<'settlement' | 'renegotiation'>();
   const [choosing, setChoosing] = useState<HTMLElement>();
   const [reversing, setReversing] = useState<number[]>();
+  const [canceling, setCanceling] = useState<{ id: number; number: number }>();
   const sequence = useRef<{ steps: SettlementStep[]; done: SettlementOutcome[] }>(undefined);
   const [summary, setSummary] = useState<{ steps: SettlementStep[]; done: SettlementOutcome[] }>();
   const resolve = useContextUrl();
   const canRenegotiate = writable && abilities.view && abilities.reschedule;
   const canSettle = writable && abilities.view && abilities.settle;
   const canReverse = writable && abilities.view && abilities.reverse;
+  const canCancel = writable && abilities.view && abilities.cancel;
   // Na ordem em que foram marcadas: é a ordem da sequência e das páginas impressas.
   const chosen = selected.flatMap((id) => rows.data.find((row) => row.id === id) ?? []);
   // No menor celular o saldo vai para baixo da descrição, e a coluna dele sai.
@@ -121,15 +125,26 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (!chosen.length) return warn('Selecione as parcelas com a baixa que deseja estornar.');
     const refused = chosen.find(({ settlements }) => !settlements);
     if (refused) return warn(`${without(refused)} não tem baixa a estornar.`);
-    if (chosen.some(({ origin }) => origin === 'refund')) return warn('A devolução é estornada na ficha do lançamento de origem.');
     setReversing(chosen.map(({ id }) => id));
+  }
+
+  // O cancelamento vale para o lançamento inteiro, e não desfaz baixa.
+  function cancelEntry() {
+    if (!chosen.length) return warn('Selecione o lançamento que deseja cancelar.');
+    const [row] = chosen;
+    if (chosen.some(({ entry_id: id }) => id !== row.entry_id)) return warn('Selecione um só lançamento para cancelar.');
+    if (row.status === 'canceled') return warn(`O lançamento ${row.number} já está cancelado.`);
+    if (row.origin === 'card_fee') return warn('A taxa de cartão é cancelada ao desfazer a compensação.');
+    if (row.origin === 'renegotiated' || row.deal_id !== null) return warn('Estorne a renegociação antes de cancelar.');
+    if (chosen.some(({ settlements }) => settlements > 0)) return warn(`O lançamento ${row.number} tem baixa. Estorne antes de cancelar.`);
+    setCanceling({ id: row.entry_id, number: row.number });
   }
 
   function duplicate(control: HTMLElement) {
     if (!chosen.length) return warn('Selecione o lançamento que deseja duplicar.');
     if (chosen.some(({ entry_id: id }) => id !== chosen[0].entry_id)) return warn('Selecione um só lançamento para duplicar.');
     if (chosen[0].origin === 'renegotiated') return warn('Este título nasceu de uma renegociação. Duplique o lançamento original.');
-    if (!['manual', 'freight'].includes(chosen[0].origin)) return warn('Devolução e taxa de cartão não são duplicadas.');
+    if (!['manual', 'freight'].includes(chosen[0].origin)) return warn('Taxa de cartão não é duplicada.');
     setProcess(undefined);
     setSelected([]);
     record.remote(control, DuplicateRecord, `${text.path}/${chosen[0].entry_id}`);
@@ -139,7 +154,6 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (!chosen.length) return warn('Selecione o que deseja imprimir.');
     const refused = document === 'recibo' && chosen.find(({ settlements }) => !settlements);
     if (refused) return warn(`${without(refused)} não tem ${text.settlement} registrado.`);
-    if (document === 'recibo' && chosen.some(({ origin }) => origin === 'refund')) return warn('A devolução não tem recibo.');
     window.open(resolve(`${text.path}/imprimir/${document}?parcelas=${chosen.map(({ id }) => id).join(',')}`), '_blank', 'noopener');
   }
 
@@ -148,7 +162,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (chosen.some(({ entry_id: id }) => id !== chosen[0].entry_id)) return warn('Selecione parcelas do mesmo lançamento.');
     const refused = chosen.find(({ renegotiable }) => !renegotiable);
     if (refused) return warn(moved(refused) ? `A parcela ${refused.sequence} já foi renegociada.`
-      : refused.status === 'canceled' ? 'Este lançamento está cancelado.' : toCents(refused.balance) > 0 ? 'Devolução e taxa de cartão não são renegociadas.'
+      : refused.status === 'canceled' ? 'Este lançamento está cancelado.' : toCents(refused.balance) > 0 ? 'Taxa de cartão não é renegociada.'
         : `A parcela ${refused.sequence} não tem saldo a renegociar.`);
     setProcess('renegotiation');
     setSelected([]);
@@ -229,9 +243,10 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
         ]} />}
         toolbarActions={abilities.export && rows.total > 0 && <EntryExport page={page} />}
         rowActions={canOpen && <ActionMenu tourTarget="entry-title-actions" actions={[
-          ...(canSettle ? [{ label: text.clear, onSelect: clear }] : []), ...(canReverse ? [{ label: 'Estornar', onSelect: reverse }] : []),
+          ...(canSettle ? [{ label: text.clear, onSelect: clear }] : []), ...(canReverse ? [{ label: 'Estornar baixa', onSelect: reverse }] : []),
           ...(canRenegotiate ? [{ label: 'Renegociar', onSelect: renegotiate }, { label: 'Estornar renegociação', onSelect: undoRenegotiation }] : []),
           ...(writable && abilities.create ? [{ label: text.copy, onSelect: duplicate }] : []),
+          ...(canCancel ? [{ label: 'Cancelar lançamento', onSelect: cancelEntry }] : []),
           { label: text.proof, onSelect: () => print('recibo') }, { label: 'Demonstrativo, uma via', onSelect: () => print('demonstrativo') },
           { label: 'Demonstrativo, duas vias', onSelect: () => print('demonstrativo-duas-vias') },
         ]} />}
@@ -244,18 +259,18 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
               aria-label={`Selecionar o lançamento ${row.number}, parcela ${row.sequence} de ${row.counterparty}`} onChange={(on) => setSelected((current) => on ? [...current, row.id] : current.filter((id) => id !== row.id))} /> }] : []),
           { id: 'title', label: 'Descrição', width: 180, compact: true, compactWidth: 90, render: (row) => isBill(row) ? <>
             <CardName prefix="Fatura " name={row.card} note={row.description} />
-            <small className="compact-note">{tiny && `${formatMoney(row.id === null ? row.total : row.open)}, `}{row.reference && `${row.reference}, `}vence {formatDate(row.due_on)} <BillLabel row={row} /></small></> : <>
+            <small className="compact-note">{tiny && `${formatMoney(row.id === null ? row.total : row.open)}, `}{row.reference && `${row.reference}, `}vence <DueDate on={row.due_on} late={row.overdue} /> <BillLabel row={row} /></small></> : <>
             <span title={[row.title, row.description].filter(Boolean).join(', ')}>{row.title}{row.description && `, ${row.description}`}</span>
-            <small className="entry-party">{row.counterparty}<span className="entry-party__number">, {row.sequence}/{row.count}</span><span className="entry-party__due">, vence {formatDate(row.due_on)}</span></small>
+            <small className="entry-party">{row.counterparty}<span className="entry-party__number">, {row.sequence}/{row.count}</span><span className="entry-party__due">, vence <DueDate on={row.due_on} late={row.overdue} /></span></small>
             <span className="entry-events--inline"><EntryEvents row={row} onOpen={showEvent} /></span>
-            <small className="compact-note">{tiny && `${formatMoney(row.balance)}, `}{row.counterparty}, {formatDate(row.due_on)}, {row.sequence}/{row.count} <RowStatus row={row} /> <EntryEvents row={row} onOpen={showEvent} /></small>
+            <small className="compact-note">{tiny && `${formatMoney(row.balance)}, `}{row.counterparty}, <DueDate on={row.due_on} late={row.overdue} />, {row.sequence}/{row.count} <RowStatus row={row} /> <EntryEvents row={row} onOpen={showEvent} /></small>
           </> },
           { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 1040, render: (row) => isBill(row) ? row.id === null && `Fecha em ${formatDate(row.closed_on)}`
             : <span title={row.counterparty}>{row.counterparty}</span> },
           { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 820, render: (row) => isBill(row) ? row.reference : `${row.sequence}/${row.count}` },
           { id: 'document', label: 'Documento', width: 115, fixed: true, hideBelow: 1180, render: entryCell((row) => row.document ?? '') },
           { id: 'issued', label: 'Emissão', width: 104, fixed: true, hideBelow: 1400, render: entryCell((row) => formatDate(row.issued_on)) },
-          { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 740, render: (row) => formatDate(row.due_on) },
+          { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 740, render: (row) => <DueDate on={row.due_on} late={row.overdue} /> },
           { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1700, render: entryCell((row) => formatMonth(row.competence)) },
           { id: 'last', label: 'Última baixa', width: 122, fixed: true, hideBelow: 1400, render: entryCell((row) => row.last_on
             && `${formatDate(row.last_on)}${row.settlements > 1 ? ` (${row.settlements})` : ''}`) },
@@ -288,11 +303,13 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
             </div>;
           } },
         ]} />
-      {bill && <BillDialog {...bill} accounts={options.accounts} today={options.today} onClose={() => setBill(undefined)} onSaved={scope.reload} />}
+      {bill?.paying && <BillActionDialog id={bill.id} action="pay" accounts={options.accounts} today={options.today} onClose={() => setBill(undefined)} onSaved={scope.reload} />}
+      {bill && !bill.paying && <BillDialog id={bill.id} onClose={() => setBill(undefined)} />}
       {event && <EntryEventDialog {...event} onSaved={async () => { setSelected([]); await scope.reload(); }} onClose={() => setEvent(undefined)} />}
       {choosing && <SettlementChoice count={chosen.length} onClose={() => setChoosing(undefined)}
         onQuick={() => { setChoosing(undefined); quick(choosing); }} onManual={() => { setChoosing(undefined); manual(choosing); }} />}
       {reversing && <ReverseBatchDialog installments={reversing} onClose={() => setReversing(undefined)} onSaved={async () => { setSelected([]); await scope.reload(); }} />}
+      {canceling && <CancelEntryDialog {...canceling} onClose={() => setCanceling(undefined)} onSaved={async () => { setSelected([]); await scope.reload(); }} />}
       {summary && <SettlementSummary {...summary} direction={direction} onClose={() => setSummary(undefined)} />}
     </ModuleLayout>
   </EntryContext.Provider>;

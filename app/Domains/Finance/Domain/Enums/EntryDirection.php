@@ -77,21 +77,4 @@ enum EntryDirection: string
     {
         return $this === self::Receivable ? FinancialParameterKey::FineReceived : FinancialParameterKey::FinePaid;
     }
-
-    /** Escolha do operador na devolução, como aparece no histórico. */
-    public function refundOutcome(string $outcome): string
-    {
-        $sale = $this === self::Receivable ? 'Venda' : 'Compra';
-
-        return match ($outcome) {
-            'full' => $sale.' cancelada por inteiro',
-            'partial' => $sale.' reduzida em parte',
-            default => $this === self::Receivable ? 'O cliente continua devendo' : 'Continuamos devendo',
-        };
-    }
-
-    public function refund(): FinancialParameterKey
-    {
-        return $this === self::Receivable ? FinancialParameterKey::CustomerRefund : FinancialParameterKey::SupplierRefund;
-    }
 }

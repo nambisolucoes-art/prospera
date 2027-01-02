@@ -1,5 +1,5 @@
 import { formatDate } from '@/utils/businessDates';
-import { formatMoney, toCents } from '@/utils/money';
+import { formatMoney } from '@/utils/money';
 import FormTable from '@/components/FormTable/FormTable';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -20,7 +20,7 @@ export default function ChargesTable({ title, charges, credit = false, action, a
     <th scope="col" className="entry-cell--end">Valor</th>{!narrow && <th scope="col">Situação</th>}{acts && <th scope="col" className="entry-cell--actions">Ações</th>}
   </>}>{charges.map((row) => <tr key={row.id}>
     <td>{row.sequence}</td><td className="entry-cell--wide">{formatDate(row.closing_on)}</td><td><span className="text-nowrap">{formatDate(row.due_on)}</span>{narrow && <> {status(row)}</>}</td>
-    <td className="entry-cell--end">{formatMoney(row.amount)}{toCents(row.cancelled) > 0 && <small className="entry-marks">Cancelado {formatMoney(row.cancelled)}</small>}</td>
+    <td className="entry-cell--end">{formatMoney(row.amount)}</td>
     {!narrow && <td>{status(row)}</td>}
     {acts && <td className="entry-cell--actions">{action?.(row)}</td>}
   </tr>)}</FormTable>;

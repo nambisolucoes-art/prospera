@@ -25,12 +25,14 @@ final readonly class ListFinancialAccountsQuery
         CarbonImmutable $to,
         bool $withInactive,
         bool $balanceVisible,
+        ?int $typeId = null,
     ): array {
         $rows = DB::table('financial_accounts as account')
             ->join('financial_account_types as type', 'type.id', '=', 'account.type_id')
             ->leftJoin('banks as bank', 'bank.id', '=', 'account.bank_id')
             ->leftJoin('item_financial_references as plan', 'plan.id', '=', 'account.plan_id')
             ->where('account.company_id', $context->companyId)
+            ->when($typeId !== null, fn ($query) => $query->where('account.type_id', $typeId))
             ->when(! $withInactive, fn ($query) => $query->where('account.active', true))
             ->orderBy('account.system_managed')->orderBy('account.name')
             ->get([
@@ -62,7 +64,7 @@ final readonly class ListFinancialAccountsQuery
             $totals[self::groupOf($nature)] = $totals[self::groupOf($nature)]->plus($balance);
             $accounts[] = [
                 'id' => $row->id, 'name' => $row->name, 'type' => $row->type_name, 'type_id' => $row->type_id,
-                'nature' => $row->nature, 'bank_id' => $row->bank_id,
+                'nature' => $row->nature, 'group' => self::groupOf($nature), 'bank_id' => $row->bank_id,
                 'bank' => $row->bank_name === null ? null : trim($row->bank_code.' '.$row->bank_name),
                 'branch' => $row->branch, 'branch_digit' => $row->branch_digit, 'number' => $row->number,
                 'number_digit' => $row->number_digit, 'plan_id' => $row->plan_id,

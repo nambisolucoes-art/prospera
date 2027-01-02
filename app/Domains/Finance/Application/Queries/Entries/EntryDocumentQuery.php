@@ -19,7 +19,6 @@ final readonly class EntryDocumentQuery
         private BatchSelectionQuery $selection,
         private EntryDetailsQuery $details,
         private SearchCounterpartiesQuery $counterparties,
-        private RefundableAmountQuery $refundable,
     ) {}
 
     /**
@@ -62,15 +61,12 @@ final readonly class EntryDocumentQuery
      * O que entrou ou saiu em dinheiro pelas parcelas marcadas, só das baixas em vigor.
      *
      * @param  array<string,mixed>  $title
-     * @return array{installments:list<array<string,mixed>>,payments:list<array<string,mixed>>,dates:list<string>,total:Money,refunded:Money,refund_due:Money}
+     * @return array{installments:list<array<string,mixed>>,payments:list<array<string,mixed>>,dates:list<string>,total:Money}
      */
     public function receipt(array $title): array
     {
         $entry = $title['entry'];
-        if ($entry['origin'] === 'refund') {
-            throw ValidationException::withMessages(['parcelas' => 'O lançamento '.$entry['number'].' é uma devolução e não tem recibo.']);
-        }
-        $standing = array_filter($entry['settlements'], static fn (array $row): bool => $row['purpose'] === 'settlement' && $row['reversal'] === null);
+        $standing = array_filter($entry['settlements'], static fn (array $row): bool => $row['reversal'] === null);
         $installments = [];
         $payments = [];
         $dates = [];
@@ -117,28 +113,6 @@ final readonly class EntryDocumentQuery
                 'name' => $row['sequence'].'/'.$entry['last_sequence'], 'due_on' => $row['due_on'], 'amount' => Money::of($row['amount']), ...$installments[$row['id']],
             ], $entry['installments']))),
             'payments' => $payments, 'dates' => array_values(array_unique($dates)), 'total' => $total,
-            'refunded' => $this->refunded($entry), 'refund_due' => $this->refundable->unpaid($entry['id']),
         ];
-    }
-
-    /**
-     * Dinheiro do título que já voltou para quem pagou.
-     *
-     * @param  array<string,mixed>  $entry
-     */
-    public function refunded(array $entry): Money
-    {
-        $kept = Money::zero();
-        foreach ($entry['settlements'] as $settlement) {
-            if ($settlement['purpose'] === 'settlement' && $settlement['reversal'] === null) {
-                $kept = $kept->plus(Money::sum(array_map(
-                    static fn (array $part): Money => Money::of($part['principal'])->minus(Money::of($part['discount'])),
-                    $settlement['installments'],
-                )));
-            }
-        }
-
-        return $entry['origin'] === 'refund' ? Money::zero()
-            : $kept->minus($this->refundable->total($entry['id']))->minus($this->refundable->unpaid($entry['id']));
     }
 }

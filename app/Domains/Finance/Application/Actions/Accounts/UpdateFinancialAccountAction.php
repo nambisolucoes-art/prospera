@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Application\Actions\Accounts;
 
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Accounting\Domain\Enums\AccountingModule;
 use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Data\Accounts\UpdateFinancialAccountData;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
@@ -28,7 +29,7 @@ final readonly class UpdateFinancialAccountAction
 
         try {
             AuditLog::transaction(function () use ($dto, $node, $id): void {
-                Client::query()->lockForUpdate()->findOrFail($node->accountId);
+                $client = Client::query()->lockForUpdate()->findOrFail($node->accountId);
                 $context = $this->findContext->require($node->accountId);
                 $account = FinancialAccount::query()->with('type')->where('company_id', $context->companyId)
                     ->lockForUpdate()->findOrFail($id);
@@ -47,8 +48,9 @@ final readonly class UpdateFinancialAccountAction
                 }
                 $plan = $dto->planId === null ? null : ItemFinancialReference::query()
                     ->where('account_id', $node->accountId)->find($dto->planId);
-                if ($dto->planId !== null && $plan === null) {
-                    throw ValidationException::withMessages(['plan_id' => 'Selecione um plano de contas válido.']);
+                $required = $client->accountingRequirements(AccountingModule::FinancialAccounts)->planRequired;
+                if ($plan === null && ($required || $dto->planId !== null)) {
+                    throw ValidationException::withMessages(['plan_id' => 'Selecione o plano de contas desta conta.']);
                 }
                 $account->revise($dto, $type, $plan);
                 $account->ensureDistinctBankData($dto->acknowledged);

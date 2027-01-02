@@ -7,7 +7,7 @@ import type { AccountOption, Option } from '@/app/modules/finance/shared/Finance
 export type Direction = 'receivable' | 'payable';
 export type Status = 'open' | 'partial' | 'settled' | 'renegotiated' | 'canceled';
 export type EntryAbilities = Record<'list' | 'view' | 'export' | 'create' | 'update' | 'cancel' | 'classify' | 'settle' | 'adjust_charges'
-  | 'reverse' | 'refund' | 'reschedule', boolean>;
+  | 'reverse' | 'reschedule', boolean>;
 export type CounterpartyOption = Option & { document: string | null; overdue?: boolean; active?: boolean };
 export type ItemOption = Option & {
   code: string | null; unit: string; price: string; plan_id: number | null; allocation: Rate[];
@@ -22,21 +22,20 @@ export const cardModalities: { value: CardModality; label: string }[] = [
   { value: 'debit', label: 'Débito' }, { value: 'credit', label: 'Crédito à vista' }, { value: 'installments', label: 'Crédito parcelado' },
 ];
 export type CardReceivable = {
-  id: number; sequence: number; due_on: string; gross: string; fee: string; net: string; open: string; cancelled: string;
-  status: 'open' | 'partial' | 'cleared' | 'canceled' | 'reversed';
+  id: number; sequence: number; due_on: string; gross: string; fee: string; net: string; open: string;
+  status: 'open' | 'partial' | 'cleared' | 'reversed';
 };
 type ScheduleSnapshot = { sequence: number; due_on: string; gross: string }[];
 export type CardSale = {
   id: number; version: number; terminal_id: string; terminal: string; modality: CardModality; modality_label: string; sold_on: string;
   installments: number; receivables: CardReceivable[];
-  // Depósitos ainda valendo que compensaram esta venda. Impedem o estorno.
+  // Depósitos ainda valendo que compensaram esta venda.
   deposits: { operation_id: number; number: number }[];
   revisions: { id: number; at: string; user: string; reason: string; before: ScheduleSnapshot; after: ScheduleSnapshot }[];
 };
 export type EntryOptions = {
   requirements: { plan_required: boolean; cost_center_required: boolean };
   methods: MethodOption[];
-  refund_methods: Option[];
   terminals: TerminalOption[];
   // Cartões ativos da empresa, só em contas a pagar.
   corporate_cards: (Option & { closing_day: number; due_day: number })[];
@@ -45,7 +44,7 @@ export type EntryOptions = {
   sellers: Option[];
   // Etiquetas de clientes ou de fornecedores, conforme o lado.
   tags: Option[];
-  configured: Record<'commercial_discount' | 'discount' | 'interest' | 'fine' | 'refund', boolean>;
+  configured: Record<'commercial_discount' | 'discount' | 'interest' | 'fine', boolean>;
   today: string;
 };
 export type EntryRow = {
@@ -56,12 +55,12 @@ export type EntryRow = {
   description: string | null; method: string | null; origin: string; amount: string; balance: string; paid: string;
   charges: string; discount: string; status: Status; overdue: boolean; renegotiated: string;
   // Saldo que pode ser renegociado, e título já encerrado por uma renegociação.
-  renegotiable: boolean; deal_id: number | null; reversed: boolean; refunded: boolean; undone: boolean; withheld: boolean;
+  renegotiable: boolean; deal_id: number | null; reversed: boolean;
   last_on: string | null; settlements: number; accounts: string;
 };
 export type EntryFilters = Record<'search' | 'status' | 'mark' | 'date_type' | 'from' | 'to' | 'competence_from' | 'competence_to'
   | 'method' | 'plan' | 'center' | 'bills' | 'description' | 'counterparty' | 'counterparty_status' | 'tag' | 'item' | 'seller'
-  | 'paid_method' | 'account' | 'value_type' | 'value_from' | 'value_to', string>;
+  | 'paid_method' | 'account' | 'due' | 'value_type' | 'value_from' | 'value_to', string>;
 export type EntryTotals = Record<'forecast' | 'open' | 'overdue' | 'paid' | 'charges' | 'discount' | 'total', string>;
 // Encargo do cartão: a ficha comum, com emissor e cartão já escolhidos.
 export type CardCharge = {
@@ -91,20 +90,17 @@ export type EntryItemDetails = {
 };
 export type InstallmentDetails = {
   id: number; sequence: number; due_on: string; original_due_on: string; amount: string; settled: string; renegotiated: string; balance: string;
-  // Parte do quitado que foi desconto ou abatimento, e não dinheiro.
+  // Parte do quitado que foi desconto, e não dinheiro.
   reduced: string;
   description: string | null; document_number: string | null; payment_method_id: string | null; method: string | null;
-  status: Status; has_history: boolean; overdue: boolean; refundable: string;
+  status: Status; has_history: boolean; overdue: boolean;
   changes: {
     id: number; kind: 'reschedule' | 'correction' | 'undo'; from: string; to: string; balance: string; reason: string; user: string; at: string;
     undone: boolean;
   }[];
 };
 export type SettlementDetails = {
-  id: number; operation_id: number; number: number; kind: string; purpose: string; sign: number; effective_on: string;
-  refund_scope: RefundOutcome | null; refund_entry: number | null;
-  // Parte da devolução por conta da operadora, descontada em um depósito.
-  withheld: string | null;
+  id: number; operation_id: number; number: number; kind: string; effective_on: string;
   notes: string | null; user: string; registered_at: string; replaces: number | null; replaced_by: number | null; total: string;
   reversal: { number: number; reason: string; at: string; by: string } | null;
   movements: { id: number; financial_account_id: number; account: string; amount: string }[];
@@ -119,7 +115,7 @@ export type Attachment = { id: number; name: string; bytes: number; user: string
 type RenegotiatedTitle = { id: number; number: number; version: number; net: string; installment_id: number };
 export type Renegotiation = {
   id: number; original: RenegotiatedTitle; generated: RenegotiatedTitle; on: string; reason: string; user: string; at: string;
-  // Dinheiro já recebido ou pago no dia do acordo, sem o que foi abatido ou descontado.
+  // Dinheiro já recebido ou pago no dia do acordo, sem o que foi descontado.
   settled: string; reduced: string; carried: string; correction: string; correction_percent: string | null; interest: string; fine: string;
   discount: string; discount_percent: string | null; items: string; total: string;
   installments: { id: number; installment_id: number; sequence: number; due_on: string; amount: string; settled: string; reduced: string; carried: string }[];
@@ -149,14 +145,8 @@ export type EntryDetails = {
   description: string | null; document_number: string | null; issued_on: string; competence: string; notes: string | null; gross: string; discount: string;
   charges: string; net: string; modes: Record<string, string> | null; freight_mode: string; freight_treatment: string | null;
   freight_included: string | null; status: Status; canceled: { at: string; reason: string; by: string | null } | null;
-  refunded: boolean; refundable: string;
   locked: boolean; counterparty_locked: boolean; last_sequence: number; numbering_locked: boolean; items: EntryItemDetails[]; installments: InstallmentDetails[];
   settlements: SettlementDetails[];
-  withheld_by: string | null;
-  // Vendas que ainda aceitam devolução pela operadora.
-  card_sales: (CardSale & { limit: string })[];
-  // Compras no cartão da empresa que ainda aceitam cancelamento ou crédito.
-  corporate_purchases: (CorporatePurchase & { limit: string })[];
   // A cadeia inteira da dívida, da primeira renegociação à última, com as estornadas.
   // Alguma parcela está em uma renegociação vigente.
   renegotiated: boolean;
@@ -166,32 +156,9 @@ export type EntryDetails = {
   attachments: Attachment[];
   related: {
     id: number; installment_id: number; number: number; direction: Direction; net: string; canceled: boolean; counterparty: string | null;
-    relation: 'freight' | 'purchase' | 'refund' | 'refunded';
+    relation: 'freight' | 'purchase';
   }[];
 };
-
-export type RefundOutcome = 'full' | 'partial' | 'owed';
-export const refundOutcomes: Record<Direction, Record<RefundOutcome, string>> = {
-  receivable: {
-    full: 'A venda foi cancelada por inteiro', partial: 'A venda foi reduzida em parte', owed: 'O cliente continua devendo',
-  },
-  payable: {
-    full: 'A compra foi cancelada por inteiro', partial: 'A compra foi reduzida em parte', owed: 'Continuamos devendo',
-  },
-};
-
-export const refundEffects: Record<Direction, Record<RefundOutcome, string>> = {
-  receivable: {
-    full: 'Devolve tudo o que foi recebido e zera o saldo.', partial: 'A venda diminui. O saldo só cai no que você abater.',
-    owed: 'A venda não muda, e o valor devolvido volta a ser cobrado.',
-  },
-  payable: {
-    full: 'Recebemos de volta tudo o que foi pago, e o saldo zera.', partial: 'A compra diminui. O saldo só cai no que você abater.',
-    owed: 'A compra não muda, e o valor devolvido volta a ficar em aberto.',
-  },
-};
-// Devolução integral valendo: a venda ou a compra deixou de existir.
-export const undoneBy = (entry: EntryDetails) => entry.settlements.find((row) => row.refund_scope === 'full' && !row.reversal && row.refund_entry !== null);
 
 // Textos dos dois lados. A tela é uma só.
 export const wording = {
@@ -211,7 +178,7 @@ export const wording = {
 
 export const statusLabels: Record<Status, { label: string; tone: string }> = {
   open: { label: 'Em aberto', tone: 'primary' }, partial: { label: 'Parcial', tone: 'warning' },
-  settled: { label: 'Quitado', tone: 'success' }, canceled: { label: 'Cancelado', tone: 'inverse' },
+  settled: { label: 'Quitado', tone: 'success' }, canceled: { label: 'Cancelado', tone: 'danger' },
   renegotiated: { label: 'Renegociado', tone: 'purple' },
 };
 

@@ -131,35 +131,6 @@ final readonly class RegisterEntryAction
     }
 
     /**
-     * Lançamento de devolução: lado contrário, mesma contraparte do original e uma parcela na data em que ocorreu.
-     *
-     * @return array{entry:FinancialEntry,installments:array<string,int>}
-     */
-    public function refund(
-        FinanceContext $context,
-        FinancialEntry $original,
-        EntryComposition $composition,
-        CarbonImmutable $on,
-        int $competence,
-        string $scope,
-        string $notes,
-        int $submissionId,
-        ?int $cardTransactionId = null,
-    ): array {
-        return $this->create($context, [
-            'card_transaction_id' => $cardTransactionId,
-            'direction' => $original->direction->opposite(), 'origin' => 'refund', 'submission_id' => $submissionId,
-            'refund_of_entry_id' => $original->id, 'refund_scope' => $scope, 'customer_id' => $original->customer_id,
-            'supplier_id' => $original->supplier_id,
-            'description' => $original->description === null ? null : mb_substr('Devolução: '.$original->description, 0, 180),
-            'document_number' => $original->document_number,
-            'issued_on' => $on->toDateString(), 'competence' => $competence, 'notes' => $notes,
-            'gross_amount' => $composition->gross->decimal(), 'discount_amount' => '0.00', 'charges_amount' => '0.00',
-            'net_amount' => $composition->net->decimal(),
-        ], $composition, [['due_on' => $on->toDateString(), 'amount' => $composition->net->decimal(), 'key' => 'refund']]);
-    }
-
-    /**
      * Título gerado por renegociação: mesma contraparte do original, com itens transportados e novos já compostos.
      *
      * @return array{entry:FinancialEntry,installments:array<string,int>}

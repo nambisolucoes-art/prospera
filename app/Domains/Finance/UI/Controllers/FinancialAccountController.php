@@ -9,6 +9,7 @@ use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Finance\Application\Actions\Accounts\ChangeFinancialAccountStatusAction;
 use App\Domains\Finance\Application\Actions\Accounts\CreateFinancialAccountAction;
 use App\Domains\Finance\Application\Actions\Accounts\DeleteFinancialAccountAction;
+use App\Domains\Finance\Application\Actions\Accounts\ExportFinancialAccountsAction;
 use App\Domains\Finance\Application\Actions\Accounts\UpdateFinancialAccountAction;
 use App\Domains\Finance\Application\Data\Accounts\CreateFinancialAccountData;
 use App\Domains\Finance\Application\Data\Accounts\UpdateFinancialAccountData;
@@ -22,6 +23,7 @@ use App\Support\ApiPage;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -61,6 +63,7 @@ final readonly class FinancialAccountController
             'today' => $finance->today->toDateString(),
             'abilities' => [
                 'create' => Gate::allows('account.financial-accounts.create', $node),
+                'export' => Gate::allows('account.financial-accounts.export', $node),
                 'update' => Gate::allows('account.financial-accounts.update', $node),
                 'activate' => Gate::allows('account.financial-accounts.activate', $node),
                 'deactivate' => Gate::allows('account.financial-accounts.deactivate', $node),
@@ -71,6 +74,28 @@ final readonly class FinancialAccountController
                     && Gate::allows('account.financial-balances.view', $node),
                 'balance' => Gate::allows('account.financial-balances.view', $node),
             ],
+        ]);
+    }
+
+    public function export(
+        Request $request,
+        OrganizationContext $context,
+        ExportFinancialAccountsAction $export,
+        string $format,
+    ): Response {
+        $csv = $format === 'csv';
+        $content = $export->execute(
+            AccessNode::tenant($context->accountId()),
+            $request->query(),
+            (string) $request->user()?->name,
+            $csv,
+        );
+
+        return response($content, headers: [
+            'Content-Type' => $csv ? 'text/csv; charset=UTF-8' : 'application/pdf',
+            'Content-Disposition' => ($csv ? 'attachment' : 'inline').'; filename="contas-financeiras.'.$format.'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

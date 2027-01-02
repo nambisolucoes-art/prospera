@@ -70,13 +70,6 @@ final readonly class ReverseBatchAction
                         $errors['operations.'.$positions[$operationId]] = $exception->getMessage();
                     }
                 }
-                foreach ($errors === [] ? $entries : [] as $entry) {
-                    try {
-                        $this->undo->ensureRefundsCovered($entry);
-                    } catch (ValidationException $exception) {
-                        $errors['operations.'.$positions[$owners->search($entry->id)]] = $exception->getMessage();
-                    }
-                }
                 if ($errors !== []) {
                     throw ValidationException::withMessages($errors);
                 }

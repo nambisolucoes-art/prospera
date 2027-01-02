@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Database\Seeders\Access\PermissionCatalogSeeder;
 use Database\Seeders\Access\RoleSeeder;
 use Database\Seeders\Customers\CustomerSeeder;
+use Database\Seeders\Finance\BankCatalogSeeder;
 use Database\Seeders\Items\ChartOfAccountsSeeder;
 use Database\Seeders\Items\CostCenterSeeder;
 use Database\Seeders\Organization\CompanySeeder;
@@ -33,6 +34,7 @@ final class DatabaseSeeder extends Seeder
 
         $this->call([
             PermissionCatalogSeeder::class,
+            BankCatalogSeeder::class,
             PlatformAdministratorSeeder::class,
             TenantAccountSeeder::class,
             CompanySeeder::class,

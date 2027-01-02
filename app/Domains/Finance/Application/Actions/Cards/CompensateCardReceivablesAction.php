@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Compensação convencional: um depósito para cada maquineta, na conta do cadastro dela e com a taxa prevista. Valor do banco
- * diferente, devolução descontada e depósito dividido são da conciliação (plano 005, seção 8.4).
+ * diferente, estorno descontado e depósito dividido são da conciliação (plano 005, seção 8.4).
  */
 final readonly class CompensateCardReceivablesAction
 {

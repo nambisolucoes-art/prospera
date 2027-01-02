@@ -27,7 +27,7 @@ O financeiro já separa o título da movimentação de dinheiro. A camada contá
 - **Lançamento e baixa.** A receita ou a despesa é reconhecida uma vez. A baixa só troca a dívida por dinheiro.
 - **Cartão.** A venda reconhece a receita. O repasse compensa o recebível, e só a taxa é despesa. Na compra com cartão da empresa, o pagamento da fatura não é despesa nova.
 - **Renegociação.** O saldo transportado (`carried`) não é receita nova. Só os acréscimos e itens novos são.
-- **Devolução, frete de terceiros e transferência entre contas** seguem as regras próprias dos planos 004 e 005.
+- **Estorno, frete de terceiros e transferência entre contas** seguem as regras próprias dos planos 004 e 005.
 - **Juros, multa e desconto** usam as classificações de Configurações, Financeiro.
 
 ## Condições para começar

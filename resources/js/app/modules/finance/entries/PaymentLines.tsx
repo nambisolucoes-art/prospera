@@ -13,22 +13,13 @@ import CorporatePurchaseFields, { usePurchaseSimulation } from '@/app/modules/fi
 import { validCount } from '@/app/modules/finance/shared/InstallmentCount';
 import { rowErrors } from './entryMath';
 import {
-  PURCHASE_LIMIT, cancellationShares, cancelsCard, cardFor, cardPayload, cardRefund, newPayment, purchasePayload, usesCard, usesCorporateCard, type CardRefund, type PaymentState, type RefundSource,
+  PURCHASE_LIMIT, cardFor, cardPayload, newPayment, purchasePayload, usesCard, usesCorporateCard, type PaymentState,
 } from './settlementMath';
 
 type PaymentMethod = Option & { behavior?: string; card_kind?: CardKind };
 
-// O que acontece com cada devolução pelo cartão.
-function refundNote(refund: CardRefund, shares: { open: string }[]) {
-  const now = shares.length === 1 ? `, hoje de ${formatMoney(shares[0].open)}` : '';
-  return {
-    cancel: `Diminui o repasse${now}. Nada sai do banco.`, withhold: 'Fica em aberto até o depósito em que a operadora descontar.',
-    uncharge: `Diminui a parcela ainda não faturada${now}. Nada entra no banco.`, credit: 'O valor volta como crédito na próxima fatura do cartão.',
-  }[refund.kind];
-}
-
-function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing, source, errors, suggest, onSave, onClose }: {
-  title: string; initial: PaymentState; cents: number; on: string; dateLabel?: string; methods: PaymentMethod[]; outgoing: boolean; source: RefundSource; errors: ApiErrors;
+function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing, errors, suggest, onSave, onClose }: {
+  title: string; initial: PaymentState; cents: number; on: string; dateLabel?: string; methods: PaymentMethod[]; outgoing: boolean; errors: ApiErrors;
   // Presente ao adicionar: linha em branco e o que ainda falta depois de guardar a atual.
   suggest?: (after: PaymentState, cents: number) => { payment: PaymentState; cents: number };
   onSave: (payment: PaymentState, cents: number) => void; onClose: () => void;
@@ -43,10 +34,6 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
   const method = payment.payment_method_id;
   // Na saída, o saldo evita escolher uma conta sem dinheiro.
   const balance = useAccountBalance(outgoing ? payment.financial_account_id : '', date);
-  const refund = cardRefund(method, source);
-  const cancels = cancelsCard(refund);
-  const shares = refund && cancels ? cancellationShares(payment, amount, refund.rows) : [];
-  const shareField = refund?.kind === 'uncharge' ? 'charges' : 'receivables';
   const card = usesCard(methods, method) ? cardFor(methods, method, payment.card) : undefined;
   const sale = cardPayload(card, options.terminals, amount);
   const simulation = useCardSimulation(sale, card ? amount : 0, date);
@@ -62,7 +49,7 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
     ...(method ? {} : { payment_method_id: 'Selecione a forma.' }),
     ...(dateLabel && !date ? { effective_on: 'Informe a data.' } : dateLabel && date > options.today ? { effective_on: 'A data não pode ser futura.' } : {}),
     ...(amount > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
-    ...(!method || card || purchase || refund || payment.financial_account_id ? {} : { financial_account_id: 'Selecione o caixa ou banco.' }),
+    ...(!method || card || purchase || payment.financial_account_id ? {} : { financial_account_id: 'Selecione o caixa ou banco.' }),
     ...(card && !sale.terminal_id ? { 'card.terminal_id': 'Selecione a maquineta.' } : {}),
     ...(card && !sale.modality ? { 'card.modality': 'Selecione a modalidade.' } : {}),
     ...(card && sale.modality === 'installments' && !validCount(sale.installments, 2, Math.max(2, options.terminals.find(({ value: id }) => id === sale.terminal_id)?.limit ?? 12))
@@ -98,31 +85,25 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
   return <RowDialog title={title} size={card || purchase ? 'large' : undefined} again={suggest !== undefined} onSave={save} onClose={onClose}>
     <div key={payment.key}>
       <div className="form-grid">
-        <div data-span="6"><Select label="Forma" layout="stacked" required searchable value={method} error={failed.payment_method_id ?? failed.kind}
-          options={[{ value: '', label: 'Selecione' }, ...methods]} onChange={(next) => change({ payment_method_id: next, shares: undefined })} /></div>
+        <div data-span="6"><Select label="Forma" layout="stacked" required searchable value={method} error={failed.payment_method_id}
+          options={[{ value: '', label: 'Selecione' }, ...methods]} onChange={(next) => change({ payment_method_id: next })} /></div>
         <div data-span="6">{card ? <Select label="Maquineta" layout="stacked" required searchable value={inactive ? '' : sale.terminal_id ?? ''} error={terminalError}
           options={[{ value: '', label: 'Selecione' }, ...options.terminals]}
           onChange={(terminal_id) => change({ card: { ...card, terminal_id, first_on: undefined, schedule: undefined } })} />
           : purchase ? <Select label="Cartão da empresa" layout="stacked" required searchable value={stopped ? '' : corporateId ?? ''} error={corporateError}
             options={[{ value: '', label: 'Selecione' }, ...options.corporate_cards]}
             onChange={(corporate_card_id) => change({ purchase: { installments: purchase.installments, corporate_card_id } })} />
-            : refund ? <p className="formField__hint entry-line__note">{refundNote(refund, shares)}</p> : <>
+            : <>
               <Select label="Caixa ou banco" layout="stacked" required searchable value={payment.financial_account_id} error={failed.financial_account_id}
                 options={[{ value: '', label: 'Selecione' }, ...options.accounts]} onChange={(next) => change({ financial_account_id: next })} />
               {balance !== null && <p className="formField__hint entry-line__hint">Saldo: {formatMoney(balance)}</p>}
             </>}</div>
         {dateLabel && <div data-span="6"><DateField label={dateLabel} layout="stacked" required value={date} max={options.today} error={failed.effective_on}
           onChange={(effective_on) => change({ effective_on })} /></div>}
-        <div data-span="6"><MoneyField label="Valor" layout="stacked" required value={value} error={failed.amount ?? (shares.length === 1 ? failed[`${shareField}.0.amount`] : undefined)}
+        <div data-span="6"><MoneyField label="Valor" layout="stacked" required value={value} error={failed.amount}
           onValueChange={setValue} /></div>
-        {!card && !purchase && refund?.kind !== 'withhold' && <div data-span="6">{reference}</div>}
+        {!card && !purchase && <div data-span="6">{reference}</div>}
       </div>
-      {cancels && shares.length > 1 && <div className="card-sale"><div className="card-sale__fields">
-        {shares.map((row, position) => <div key={row.id}>
-          <MoneyField label={`${refund?.kind === 'cancel' ? 'Repasse' : 'Parcela'} ${row.sequence}, ${formatDate(row.due_on)}`} layout="stacked" value={fromCents(row.cents)}
-            error={failed[`${shareField}.${position}.amount`]} onValueChange={(next) => change({ shares: { ...payment.shares, [row.id]: next } })} />
-          <p className="formField__hint entry-line__hint">{refund?.kind === 'cancel' ? 'A repassar' : 'A faturar'}: {formatMoney(row.open)}</p>
-        </div>)}</div></div>}
       {card && <CardSaleFields card={card} kind={methods.find((option) => option.value === method)?.card_kind} simulation={simulation} amount={amount} soldOn={date}
         prefix="card" errors={failed} onChange={(next) => change({ card: next })}>{reference}</CardSaleFields>}
       {purchase && <CorporatePurchaseFields purchase={purchase} simulation={buying} cardId={stopped ? null : corporateId} amount={amount} on={date} prefix="card" errors={failed}
@@ -131,14 +112,12 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
   </RowDialog>;
 }
 
-const nothing: RefundSource = { card_sales: [], corporate_purchases: [] };
-
-// Formas de uma baixa ou devolução, em tabela. Cada uma é preenchida em janela, já com o que falta.
-export default function PaymentLines({ payments, amounts, due, on, dateLabel, forecast = '', source = nothing, methods, outgoing, prefix, label, name, error, errors, onChange }: {
+// Formas de uma baixa, em tabela. Cada uma é preenchida em janela, já com o que falta.
+export default function PaymentLines({ payments, amounts, due, on, dateLabel, forecast = '', methods, outgoing, prefix, label, name, error, errors, onChange }: {
   payments: PaymentState[]; amounts: number[]; due: number; on: string;
   // Com o rótulo, cada linha tem a própria data.
   dateLabel?: string;
-  forecast?: string; source?: RefundSource; methods: PaymentMethod[]; outgoing: boolean; prefix: string; label: string;
+  forecast?: string; methods: PaymentMethod[]; outgoing: boolean; prefix: string; label: string;
   // Como uma linha é chamada: recebimento, pagamento ou forma.
   name: string;
   // Erro da tabela inteira, como a soma que não fecha.
@@ -150,9 +129,6 @@ export default function PaymentLines({ payments, amounts, due, on, dateLabel, fo
   const paid = amounts.reduce((sum, amount) => sum + amount, 0);
   const account = options.accounts.length === 1 ? options.accounts[0].value : '';
   const dateOf = (payment?: PaymentState) => payment?.effective_on ?? on;
-  // Cada venda ou compra no cartão entra em uma só linha de cada tipo.
-  const free = (method: string, key: string) => !/^(cancel|withhold|uncharge|credit):/.test(method)
-    || !payments.some((payment) => payment.key !== key && payment.payment_method_id === method);
   const failure = (index: number) => Object.values(rowErrors(errors, `${prefix}.${index}.`))[0];
   const place = (payment: PaymentState) => {
     const method = payment.payment_method_id;
@@ -197,7 +173,7 @@ export default function PaymentLines({ payments, amounts, due, on, dateLabel, fo
         { label: 'Valor', className: 'form-table__amount', render: (_, index) => formatCents(amounts[index]) },
       ]} />
     {editing && <PaymentDialog title={`${editing.adding ? 'Adicionar' : 'Editar'} ${name}`} initial={editing.payment} cents={editing.cents} on={on} dateLabel={dateLabel}
-      methods={methods.filter(({ value }) => free(value, editing.payment.key))} outgoing={outgoing} source={source}
+      methods={methods} outgoing={outgoing}
       errors={editing.adding ? {} : rowErrors(errors, `${prefix}.${payments.findIndex(({ key }) => key === editing.payment.key)}.`)}
       suggest={editing.adding ? (after, cents) => ({ payment: { ...newPayment('', account), effective_on: after.effective_on }, cents: Math.max(0, due - paid - cents) }) : undefined}
       onSave={save} onClose={() => setEditing(undefined)} />}

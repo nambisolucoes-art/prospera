@@ -16,8 +16,9 @@ final readonly class SplitCardCreditAction
         DB::table('corporate_card_charges')->where('id', $credit->id)->update(['amount' => $used->decimal()]);
         DB::table('corporate_card_charges')->insert([
             'account_id' => $credit->account_id, 'company_id' => $credit->company_id, 'card_id' => $credit->card_id,
-            'purchase_id' => $credit->purchase_id, 'direction' => 'credit', 'payment_id' => $credit->payment_id,
-            'sequence' => CorporateCardRefundHandler::nextCredit((int) $credit->purchase_id),
+            'purchase_id' => $credit->purchase_id, 'direction' => 'credit', 'operation_id' => $credit->operation_id,
+            'sequence' => (int) DB::table('corporate_card_charges')->where('purchase_id', $credit->purchase_id)
+                ->where('direction', 'credit')->max('sequence') + 1,
             'posted_on' => substr((string) $credit->posted_on, 0, 10), 'closing_on' => $closingOn, 'due_on' => $dueOn,
             'amount' => $rest->decimal(),
         ]);

@@ -66,6 +66,7 @@ final readonly class CreateSettlementAction
                         $data->acknowledged,
                         checkBalances: false,
                         submissionId: $submissionId,
+                        correcting: true,
                     );
                     $posted[] = $reversal->id;
                 }
@@ -82,7 +83,6 @@ final readonly class CreateSettlementAction
                         checkBalances: false,
                     )->id;
                 }
-                $this->undo->ensureRefundsCovered($entry);
                 $this->ensureBalances->execute([...$posted, ...$operations], 'settlement.payments', 'settlement.effective_on');
 
                 return ['operation_id' => $operations[0], 'entry_id' => $entry->id];

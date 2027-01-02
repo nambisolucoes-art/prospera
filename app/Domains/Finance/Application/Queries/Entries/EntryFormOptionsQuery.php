@@ -35,10 +35,6 @@ final readonly class EntryFormOptionsQuery
                 ->get(['id', 'name', $behavior.' as behavior', 'card_kind'])->map(static fn ($row): array => [
                     'value' => (string) $row->id, 'label' => $row->name, 'behavior' => $row->behavior, 'card_kind' => $row->card_kind,
                 ])->all(),
-            // A devolução sai pelo lado contrário do lançamento.
-            'refund_methods' => DB::table('payment_methods')->where('account_id', $accountId)->where('active', true)
-                ->where($direction->opposite()->behaviorColumn(), 'direct')->orderBy('name')->get(['id', 'name'])
-                ->map(static fn ($row): array => ['value' => (string) $row->id, 'label' => $row->name])->all(),
             'accounts' => array_values(array_filter(
                 $this->accounts->execute($context),
                 static fn (array $account): bool => in_array($account['nature'], ['cash', 'institution'], true),
@@ -72,7 +68,7 @@ final readonly class EntryFormOptionsQuery
             'configured' => [
                 'commercial_discount' => $configured($direction->commercialDiscount()),
                 'discount' => $configured($direction->financialDiscount()), 'interest' => $configured($direction->interest()),
-                'fine' => $configured($direction->fine()), 'refund' => $configured($direction->refund()),
+                'fine' => $configured($direction->fine()),
             ],
             'today' => $context->today->toDateString(),
         ];

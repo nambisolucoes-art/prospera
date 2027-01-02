@@ -15,10 +15,8 @@ use App\Domains\Finance\Application\Actions\Entries\PrintEntryDocumentAction;
 use App\Domains\Finance\Application\Actions\Entries\RenegotiateEntryAction;
 use App\Domains\Finance\Application\Actions\Entries\UndoRenegotiationAction;
 use App\Domains\Finance\Application\Actions\Entries\UpdateEntryAction;
-use App\Domains\Finance\Application\Actions\Settlements\CreateRefundAction;
 use App\Domains\Finance\Application\Actions\Settlements\CreateSettlementAction;
 use App\Domains\Finance\Application\Actions\Settlements\ReverseBatchAction;
-use App\Domains\Finance\Application\Actions\Settlements\ReverseRefundAction;
 use App\Domains\Finance\Application\Actions\Settlements\ReverseSettlementAction;
 use App\Domains\Finance\Application\Actions\Settlements\SettleBatchAction;
 use App\Domains\Finance\Application\Data\Entries\CancelEntryData;
@@ -27,7 +25,6 @@ use App\Domains\Finance\Application\Data\Entries\ListEntriesData;
 use App\Domains\Finance\Application\Data\Entries\RenegotiateEntryData;
 use App\Domains\Finance\Application\Data\Entries\UndoRenegotiationData;
 use App\Domains\Finance\Application\Data\Entries\UpdateEntryData;
-use App\Domains\Finance\Application\Data\Settlements\CreateRefundData;
 use App\Domains\Finance\Application\Data\Settlements\CreateSettlementData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseBatchData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseSettlementData;
@@ -367,7 +364,7 @@ final readonly class EntryController
             $id,
             $operation,
         );
-        ApiPage::toast($side === EntryDirection::Receivable ? 'Recebimento estornado.' : 'Pagamento estornado.');
+        ApiPage::toast('Baixa estornada.');
 
         return response()->json($result);
     }
@@ -417,40 +414,6 @@ final readonly class EntryController
     {
         $result = $reverse->execute(ReverseBatchData::fromInput($request->all()), AccessNode::tenant($context->accountId()), EntryDirection::from($direction));
         ApiPage::toast($result['count'] === 1 ? '1 baixa estornada.' : $result['count'].' baixas estornadas.');
-
-        return response()->json($result);
-    }
-
-    public function refund(Request $request, OrganizationContext $context, CreateRefundAction $refund, int $id, string $direction): JsonResponse
-    {
-        $result = $refund->execute(
-            CreateRefundData::fromInput($request->all()),
-            AccessNode::tenant($context->accountId()),
-            EntryDirection::from($direction),
-            $id,
-            $request->all(),
-        );
-        ApiPage::toast('Devolução registrada.');
-
-        return response()->json($result);
-    }
-
-    public function reverseRefund(
-        Request $request,
-        OrganizationContext $context,
-        ReverseRefundAction $reverse,
-        int $id,
-        int $operation,
-        string $direction,
-    ): JsonResponse {
-        $result = $reverse->execute(
-            ReverseSettlementData::fromInput($request->all()),
-            AccessNode::tenant($context->accountId()),
-            EntryDirection::from($direction),
-            $id,
-            $operation,
-        );
-        ApiPage::toast('Devolução estornada.');
 
         return response()->json($result);
     }

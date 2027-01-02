@@ -64,7 +64,7 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
         ], $sale->rows, array_keys($sale->rows)));
     }
 
-    public function ensureReversible(int $paymentId): void
+    public function ensureCorrectable(int $paymentId): void
     {
         $sale = DB::table('card_transactions')->where('payment_id', $paymentId)->first(['id']);
         if ($sale === null) {
@@ -73,15 +73,8 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
         $deposits = self::deposits((int) $sale->id);
         if ($deposits !== []) {
             throw ValidationException::withMessages([
-                '_form' => 'Esta baixa tem recebível do cartão já compensado. Estorne antes '
+                '_form' => 'Esta baixa tem recebível do cartão já compensado. Para corrigir, estorne antes '
                     .(count($deposits) === 1 ? 'o depósito ' : 'os depósitos ').implode(', ', $deposits).', em Cartões a receber.',
-            ]);
-        }
-        $refunded = DB::table('card_receivables')->where('transaction_id', $sale->id)->where('cancelled_amount', '>', 0)->exists()
-            || DB::table('financial_entries')->where('card_transaction_id', $sale->id)->whereNull('canceled_at')->exists();
-        if ($refunded) {
-            throw ValidationException::withMessages([
-                '_form' => 'Esta venda no cartão tem devolução pela operadora. Estorne a devolução antes.',
             ]);
         }
     }
@@ -99,7 +92,8 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
             ->distinct()->orderBy('operation.number')->pluck('operation.number')->map(intval(...))->all());
     }
 
-    public function reversed(int $paymentId, int $operationId): void
+    /** O que a operadora já depositou continua compensado: o saldo da venda estornada vira ajuste a descontar (plano 005, 8.4). */
+    public function reversed(FinanceContext $context, int $paymentId, int $operationId): void
     {
         DB::table('card_transactions')->where('payment_id', $paymentId)
             ->update(['reversal_operation_id' => $operationId, 'updated_at' => now()]);

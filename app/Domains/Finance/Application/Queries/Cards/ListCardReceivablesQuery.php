@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /** Repasses das operadoras, com a última compensação e a pendência que ela deixou. */
 final readonly class ListCardReceivablesQuery
 {
-    private const OPEN = 'receivable.gross - receivable.cleared_amount - receivable.cancelled_amount';
+    private const OPEN = 'receivable.gross - receivable.cleared_amount';
 
     public function __construct(private CardReceivableSourceQuery $source) {}
 
@@ -68,20 +68,20 @@ final readonly class ListCardReceivablesQuery
         $status = CardReceivableStatus::of(
             $gross,
             Money::of($row->cleared_amount),
-            Money::of($row->cancelled_amount),
             $row->reversal_operation_id !== null,
         );
         $open = $row->reversal_operation_id === null && $balance->open->isPositive();
         $due = substr((string) $row->due_on, 0, 10);
-        $fee = CardReceivableBalance::fee($row);
+        $fee = Money::of($row->fee);
+        $adjustment = CardReceivableBalance::adjustment($row);
 
         return [
             'id' => $row->id, 'installment_id' => $row->installment_id ?? null, 'sale_id' => $row->transaction_id, 'due_on' => $due, 'counterparty' => $row->counterparty,
             'terminal' => $row->terminal_name, 'receipt' => $row->receipt, 'sequence' => $row->sequence,
             'installments' => $row->installments, 'sold_on' => substr((string) $row->sold_on, 0, 10),
             'gross' => $gross->decimal(), 'fee' => $fee->decimal(),
-            'net' => $gross->minus(Money::of($row->cancelled_amount))->minus($fee)->decimal(),
-            'cancelled' => $row->cancelled_amount, 'expected' => $open ? $balance->net()->decimal() : '0.00',
+            'net' => $gross->minus($fee)->decimal(),
+            'adjustment' => $adjustment->decimal(), 'expected' => $open ? $balance->net()->decimal() : '0.00',
             'charged' => $row->cleared_fee, 'open' => $open ? $balance->open->decimal() : '0.00',
             'status' => $status->value, 'overdue' => $open && $due < $today,
             'nature' => $open && ($row->nature ?? null) !== null ? CardPendingNature::from($row->nature)->label() : null,
@@ -124,20 +124,25 @@ final readonly class ListCardReceivablesQuery
             ->when($filters->from !== null, fn (Builder $query) => $query->where($date, '>=', $filters->from?->toDateString()))
             ->when($filters->to !== null, fn (Builder $query) => $query->where($date, '<=', $filters->to?->toDateString()))
             ->when($filters->status === 'reversed', fn (Builder $query) => $query->whereNotNull('sale.reversal_operation_id'))
-            ->when(! in_array($filters->status, ['reversed', ''], true), fn (Builder $query) => $query
+            ->when(! in_array($filters->status, ['reversed', 'adjustment', ''], true), fn (Builder $query) => $query
                 ->whereNull('sale.reversal_operation_id'))
-            ->when(in_array($filters->status, ['open', 'overdue', 'pending'], true), fn (Builder $query) => $query->whereRaw($open))
-            ->when($filters->status === 'overdue', fn (Builder $query) => $query
-                ->where('receivable.due_on', '<', $context->today->toDateString()))
+            ->when(in_array($filters->status, ['open', 'pending'], true), fn (Builder $query) => $query->whereRaw($open))
+            ->when($filters->due !== '', fn (Builder $query) => $query->whereNull('sale.reversal_operation_id')->whereRaw($open)
+                ->where('receivable.due_on', $filters->due === 'overdue' ? '<' : '>=', $context->today->toDateString()))
             ->when($filters->status === 'pending', fn (Builder $query) => $query->whereNotNull('last.nature'))
             ->when($filters->status === 'cleared', fn (Builder $query) => $query->where('receivable.cleared_amount', '>', 0))
-            ->when($filters->status === 'canceled', fn (Builder $query) => $query->where('receivable.cancelled_amount', '>', 0));
+            ->when($filters->status === 'adjustment', fn (Builder $query) => $query->whereNotNull('sale.reversal_operation_id')
+                ->whereColumn('receivable.adjusted_amount', '<', 'receivable.cleared_amount'));
     }
 
-    /** Itens de depósitos não estornados. */
-    public static function standing(): Builder
+    /**
+     * Itens, ou estornos descontados, de depósitos que ainda valem.
+     *
+     * @param  'card_clearing_items'|'card_clearing_adjustments'  $table
+     */
+    public static function standing(string $table = 'card_clearing_items'): Builder
     {
-        return DB::table('card_clearing_items as item')->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
+        return DB::table($table.' as item')->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
             ->whereNotExists(fn (Builder $query) => $query->from('financial_operations as reversal')
                 ->whereColumn('reversal.reversal_of_id', 'clearing.operation_id'));
     }

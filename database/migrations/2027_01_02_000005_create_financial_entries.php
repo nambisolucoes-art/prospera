@@ -39,8 +39,6 @@ return new class extends Migration
             $table->decimal('freight_included', 14, 2)->nullable();
             $table->text('notes')->nullable();
             $table->foreignId('related_entry_id')->nullable()->constrained('financial_entries')->restrictOnDelete();
-            $table->foreignId('refund_of_entry_id')->nullable()->constrained('financial_entries')->restrictOnDelete();
-            $table->string('refund_scope', 10)->nullable();
             $table->timestamp('sequence_locked_at')->nullable();
             $table->timestamp('canceled_at')->nullable();
             $table->string('cancel_reason', 500)->nullable();
@@ -190,7 +188,7 @@ return new class extends Migration
                 'financial_entries' => [
                     'net' => 'net_amount > 0 AND net_amount = gross_amount - discount_amount + charges_amount',
                     'competence' => 'competence % 100 BETWEEN 1 AND 12',
-                    'party' => "origin = 'refund' OR (direction = 'receivable' AND customer_id IS NOT NULL AND supplier_id IS NULL)"
+                    'party' => "(direction = 'receivable' AND customer_id IS NOT NULL AND supplier_id IS NULL)"
                         ." OR (direction = 'payable' AND supplier_id IS NOT NULL AND customer_id IS NULL)",
                     'cancel' => '(canceled_at IS NULL) = (cancel_reason IS NULL)',
                 ],

@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Validator;
 final readonly class ListEntriesData
 {
     /** Cada parcela está em exatamente uma, a mesma que a listagem mostra. */
-    public const STATUSES = ['open', 'overdue', 'partial', 'partial_overdue', 'settled', 'renegotiated', 'canceled'];
+    public const STATUSES = ['open', 'partial', 'settled', 'renegotiated', 'canceled'];
 
     /** O que já aconteceu com a parcela, em qualquer situação. */
-    public const MARKS = ['generated', 'refunded', 'reversed'];
+    public const MARKS = ['generated', 'reversed'];
 
     /**
      * @param  list<string>  $statuses  Vazio traz todas
@@ -42,6 +42,7 @@ final readonly class ListEntriesData
         public ?int $sellerId,
         public ?int $paidMethodId,
         public ?int $accountId,
+        public string $due,
         public string $valueType,
         public ?string $valueFrom,
         public ?string $valueTo,
@@ -71,6 +72,7 @@ final readonly class ListEntriesData
             'seller' => ['nullable', 'integer', 'min:1'],
             'paid_method' => ['nullable', 'integer', 'min:1'],
             'account' => ['nullable', 'integer', 'min:1'],
+            'due' => ['nullable', 'in:overdue,upcoming'],
             'value_type' => ['nullable', 'in:amount,balance,paid'],
             'value_from' => ['nullable', 'regex:/\A\d{1,12}(\.\d{1,2})?\z/'],
             'value_to' => ['nullable', 'regex:/\A\d{1,12}(\.\d{1,2})?\z/'],
@@ -101,6 +103,7 @@ final readonly class ListEntriesData
             $id('seller'),
             $id('paid_method'),
             $id('account'),
+            $values['due'] ?? '',
             $values['value_type'] ?? 'amount',
             isset($values['value_from']) ? (string) $values['value_from'] : null,
             isset($values['value_to']) ? (string) $values['value_to'] : null,
@@ -156,7 +159,7 @@ final readonly class ListEntriesData
             'description' => $this->description, 'counterparty' => (string) $this->counterpartyId,
             'counterparty_status' => $this->counterpartyStatus, 'tag' => (string) $this->tagId, 'item' => (string) $this->itemId,
             'seller' => (string) $this->sellerId, 'paid_method' => (string) $this->paidMethodId, 'account' => (string) $this->accountId,
-            'value_type' => $this->valueType, 'value_from' => (string) $this->valueFrom, 'value_to' => (string) $this->valueTo,
+            'due' => $this->due, 'value_type' => $this->valueType, 'value_from' => (string) $this->valueFrom, 'value_to' => (string) $this->valueTo,
         ];
     }
 }

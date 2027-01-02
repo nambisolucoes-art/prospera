@@ -28,15 +28,16 @@ final readonly class ListCardBillsQuery
                 ->whereLike('card_name', $needle)->orWhereLike('description', $needle)))
             ->when($filters->from !== null, fn (Builder $query) => $query->where('due_on', '>=', $filters->from?->toDateString()))
             ->when($filters->to !== null, fn (Builder $query) => $query->where('due_on', '<=', $filters->to?->toDateString()))
-            ->when($filters->status === '', fn (Builder $query) => $query->whereNull('reopened_at')
+            ->when($filters->status === 'pending', fn (Builder $query) => $query->whereNull('reopened_at')
                 ->where(fn (Builder $pending) => $pending->whereNull('bill_id')->orWhereColumn('paid', '<', 'total')))
             ->when($filters->status === 'cycle', fn (Builder $query) => $query->whereNull('bill_id'))
             ->when($filters->status === 'reopened', fn (Builder $query) => $query->whereNotNull('reopened_at'))
-            ->when(in_array($filters->status, ['closed', 'partial', 'overdue', 'paid'], true), fn (Builder $query) => $query
+            ->when(in_array($filters->status, ['closed', 'partial', 'paid'], true), fn (Builder $query) => $query
                 ->whereNotNull('bill_id')->whereNull('reopened_at'))
             ->when($filters->status === 'closed', fn (Builder $query) => $query->where('paid', 0)->where('total', '>', 0))
             ->when($filters->status === 'partial', fn (Builder $query) => $query->where('paid', '>', 0)->whereColumn('paid', '<', 'total'))
-            ->when($filters->status === 'overdue', fn (Builder $query) => $query->whereColumn('paid', '<', 'total')->where('due_on', '<', $today))
+            ->when($filters->due !== '', fn (Builder $query) => $query->whereNull('reopened_at')->whereColumn('paid', '<', 'total')
+                ->where('due_on', $filters->due === 'overdue' ? '<' : '>=', $today))
             ->when($filters->status === 'paid', fn (Builder $query) => $query->whereColumn('paid', '>=', 'total'))
             ->orderBy('due_on')->orderBy('card_name')->orderBy('closed_on')->paginate($filters->perPage)->withQueryString()
             ->through(static fn (\stdClass $row): array => self::present($row, $today));

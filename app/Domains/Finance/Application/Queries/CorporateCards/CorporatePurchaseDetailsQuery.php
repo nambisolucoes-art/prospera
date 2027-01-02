@@ -6,11 +6,10 @@ namespace App\Domains\Finance\Application\Queries\CorporateCards;
 
 use App\Domains\Finance\Domain\Enums\CorporateChargeStatus;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
-use App\Support\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Compras no cartão da empresa com parcelas, créditos e ajustes de agenda, para o histórico e a devolução. */
+/** Compras no cartão da empresa com parcelas, créditos e ajustes de agenda, para o histórico. */
 final readonly class CorporatePurchaseDetailsQuery
 {
     /**
@@ -63,8 +62,8 @@ final readonly class CorporatePurchaseDetailsQuery
 
         return [
             'id' => $row->id, 'sequence' => $row->sequence, 'closing_on' => substr((string) $row->closing_on, 0, 10),
-            'due_on' => substr((string) $row->due_on, 0, 10), 'amount' => $row->amount, 'cancelled' => $row->cancelled_amount,
-            'open' => $open ? Money::of($row->amount)->minus(Money::of($row->cancelled_amount))->decimal() : '0.00',
+            'due_on' => substr((string) $row->due_on, 0, 10), 'amount' => $row->amount,
+            'open' => $open ? $row->amount : '0.00',
             'status' => $status->value, 'bill_id' => $row->bill_id,
             'bill' => $row->bill_reference === null ? null : CorporateChargeQuery::month($row->bill_reference),
         ];

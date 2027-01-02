@@ -50,11 +50,11 @@ function Editor({ data, operation, onClose, onSaved }: {
     </div>
     <dl className="entry-summary" aria-live="polite">
       <div><dt>Valor bruto</dt><dd>{formatCents(numbers.open)}</dd></div><div><dt>Taxa</dt><dd>{formatCents(numbers.fee)}</dd></div>
-      {numbers.refunded > 0 && <div><dt>Devoluções</dt><dd>{formatCents(numbers.refunded)}</dd></div>}
+      {numbers.discounted > 0 && <div><dt>Estornos</dt><dd>{formatCents(numbers.discounted)}</dd></div>}
       {numbers.pending > 0 && <div><dt>Continua a receber</dt><dd>{formatCents(numbers.pending)}</dd></div>}
       <div><dt>Líquido</dt><dd>{formatCents(numbers.amount)}</dd></div>
     </dl>
-    <p className="formField__hint">Se o banco mostra outro valor, use Conciliar depósito, em Ações.</p>
+    {deposit.items.some(({ sale_reversed: reversed }) => !reversed) && <p className="formField__hint">Se o banco mostra outro valor, use Conciliar depósito, em Ações.</p>}
     <AcknowledgeField errors={errors} />
     {others.map((message) => <p key={message} className="formField__error" role="alert">{message}</p>)}
     <MainFormActions inline processing={form.processing} submit="Salvar correção" tone="success" onCancel={onClose} />

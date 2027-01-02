@@ -51,7 +51,7 @@ final readonly class ExportFinancialStatementAction
             ]);
         }
 
-        $statement = $this->statement->all($account->id, $filters, self::LIMIT);
+        $statement = $this->statement->all($context, $account->id, $filters, self::LIMIT);
         $nature = $account->type()->firstOrFail()->nature;
         $content = $layout === FinancialStatementLayout::Csv ? $this->csv->render($statement['rows'], $statement['days'], $nature) : $this->report->render(
             $layout,
@@ -67,7 +67,7 @@ final readonly class ExportFinancialStatementAction
                 Gate::allows('account.card-receivables.view', $node),
                 Gate::allows('account.card-bills.view', $node),
             ),
-            $this->statement->composition($account->id, $filters),
+            $this->statement->composition($account->id, $filters, $nature),
             $userName,
             $nature,
         );

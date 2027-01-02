@@ -2,7 +2,7 @@
 titulo: Cartões a receber
 resumo: Veja o que a operadora vai depositar, compense com a data e concilie o depósito quando o banco mostrar outro valor.
 categoria: Financeiro
-palavras-chave: cartão, maquineta, operadora, recebível, depósito, compensar, conciliar, taxa, antecipação, retenção, devolução, estorno
+palavras-chave: cartão, maquineta, operadora, recebível, depósito, compensar, conciliar, taxa, antecipação, retenção, estorno
 -->
 <p><span class="dropcap text-primary">C</span>ada venda no cartão cria os recebíveis que a operadora vai depositar. Abra <strong>Financeiro</strong> e depois <strong>Cartões a receber</strong>. A lista vem do pagamento mais recente ao mais antigo, com as parcelas da mesma venda juntas, e compensar não muda a posição de nada. O botão de informação mostra a venda e os depósitos do recebível, e dois cliques na linha abrem o título.</p>
 <h2 id="compensar">Compensar</h2>
@@ -12,8 +12,8 @@ palavras-chave: cartão, maquineta, operadora, recebível, depósito, compensar,
 </ol>
 <p>O recebível é compensado por inteiro, com a taxa prevista na venda. O líquido entra na conta de cada maquineta, um depósito por maquineta, e a taxa vira uma conta a pagar já quitada. Se um recebível for recusado, nada é gravado.</p>
 <h2 id="conciliar">Conciliar depósito</h2>
-<p>Use <strong>Conciliar depósito</strong>, no menu <strong>Ações</strong>, só quando o banco mostrar outro valor. Ali você informa o valor depositado, a taxa cobrada, a referência bancária e as devoluções que a operadora descontou. <mark>A diferença nunca vira taxa sozinha.</mark> O que faltou continua a receber, com a natureza que você escolher.</p>
+<p>Use <strong>Conciliar depósito</strong>, no menu <strong>Ações</strong>, só quando o banco mostrar outro valor. Ali você informa o valor depositado, a taxa cobrada, a referência bancária e os estornos que a operadora descontou. <mark>A diferença nunca vira taxa sozinha.</mark> O que faltou continua a receber, com a natureza que você escolher.</p>
 <h2 id="corrigir">Corrigir ou desfazer a compensação</h2>
 <p>As duas opções ficam em <strong>Ações</strong> e pedem o motivo. <strong>Corrigir compensação</strong> muda a data e a taxa cobrada. <strong>Desfazer compensação</strong> devolve todos os recebíveis do depósito para a lista e cancela a taxa. O registro antigo continua no histórico, e a conta não muda.</p>
-<h2 id="devolucao">Compensação, estorno e devolução</h2>
-<p>Desfazer a compensação só diz que o depósito não aconteceu. <strong>Estornar</strong> o recebimento, no título, diz que a venda no cartão foi lançada por engano. <strong>Registrar devolução</strong>, também no título, diz que o dinheiro voltou ao cliente: <strong>Cancelamento na operadora</strong> diminui o recebível, e <strong>A descontar pela operadora</strong> espera até você marcar a devolução ao conciliar o depósito em que ela foi descontada.</p>
+<h2 id="estorno">Compensação e estorno</h2>
+<p>Desfazer a compensação só diz que o depósito não aconteceu. Para desfazer o recebimento, abra o título e use <strong>Estornar</strong>. Se a operadora ainda não depositou, o recebível sai da lista a receber. Se já depositou, ele aparece como <strong>Estornado</strong>, com o valor a descontar. Encontre esses casos no filtro <strong>Estornos a descontar</strong>, e marque o estorno em <strong>Conciliar depósito</strong> quando a operadora fizer o desconto. A taxa já cobrada continua como despesa.</p>

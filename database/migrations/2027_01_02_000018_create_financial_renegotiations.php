@@ -101,7 +101,7 @@ return new class extends Migration
             DB::statement('ALTER TABLE '.self::PARTS.' ADD CONSTRAINT financial_renegotiation_installments_values_check CHECK ('
                 .'carried_amount > 0 AND amount = settled_amount + carried_amount)');
             $undo = implode("' - '", self::UNDO);
-            DB::unprepared('CREATE FUNCTION refuse_renegotiation_change() RETURNS trigger LANGUAGE plpgsql AS $$
+            DB::unprepared('CREATE OR REPLACE FUNCTION refuse_renegotiation_change() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
                     IF TG_OP = \'DELETE\' OR OLD.undone_at IS NOT NULL
                         OR (to_jsonb(NEW) - \''.$undo.'\') <> (to_jsonb(OLD) - \''.$undo.'\') THEN

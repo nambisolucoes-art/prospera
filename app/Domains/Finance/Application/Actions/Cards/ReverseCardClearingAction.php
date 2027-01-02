@@ -45,6 +45,7 @@ final readonly class ReverseCardClearingAction
                     $data->acknowledged || $data->withAdjustments,
                     $submissionId,
                 );
+                $this->undo->ensureAdjustmentsCovered(operationId: $operation->id);
                 $adjustments = $data->withAdjustments
                     ? $this->reverseAdjustments->execute($context, $reversal, $data->reason, $submissionId) : [];
                 $this->ensureBalances->execute([$reversal->id, ...$adjustments]);

@@ -29,21 +29,6 @@ final readonly class EntryInstallmentSource
     public const RENEGOTIABLE = "(entry.canceled_at IS NULL AND entry.origin IN ('manual', 'freight', 'renegotiated')
         AND installment.amount - installment.settled_amount - installment.renegotiated_amount > 0)";
 
-    /** Devolução que reabriu esta parcela, ou lançamento de devolução do título. */
-    public const REFUNDED = "(EXISTS (SELECT 1 FROM financial_entries refund
-        WHERE refund.refund_of_entry_id = entry.id AND refund.canceled_at IS NULL)
-        OR EXISTS (SELECT 1 FROM financial_settlement_installments part
-            JOIN financial_settlements returned ON returned.id = part.settlement_id
-            WHERE part.installment_id = installment.id AND returned.purpose = 'refund' AND entry.origin <> 'refund'
-            AND NOT EXISTS (SELECT 1 FROM financial_settlements undone WHERE undone.reverses_settlement_id = returned.id)))";
-
-    /** Baixa, ou quitação do próprio lançamento de devolução. A que reabre um título (sinal negativo) não é recebimento. */
-    public const CASH = "(settlement.purpose = 'settlement' OR (settlement.purpose = 'refund' AND settlement.sign = 1))";
-
-    /** Venda ou compra cancelada por inteiro, com devolução. */
-    public const UNDONE = "EXISTS (SELECT 1 FROM financial_entries refund
-        WHERE refund.refund_of_entry_id = entry.id AND refund.canceled_at IS NULL AND refund.refund_scope = 'full')";
-
     public function filtered(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): Builder
     {
         $query = $this->matching($context, $direction, $filters);
@@ -60,25 +45,17 @@ final readonly class EntryInstallmentSource
     /** Soma das baixas, para quem chama agrupar por parcela. Nos totais, a última data e os estornos não entram. */
     public function settled(FinanceContext $context, EntryDirection $direction, bool $totalsOnly = false): Builder
     {
-        // O estorno entra pelo propósito do registro que ele desfaz. Abatimento é desconto, nunca dinheiro.
-        // No lançamento de devolução, a parte abatida do original também não é dinheiro.
-        $offset = "(CASE WHEN COALESCE(original.purpose, settlement.purpose) = 'refund' THEN COALESCE((
-            SELECT SUM(payment.amount) FROM financial_settlement_payments payment
-            WHERE payment.settlement_id = settlement.id AND payment.behavior = 'offset'), 0) ELSE 0 END)";
-
         return DB::table('financial_settlement_installments as part')
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
             ->leftJoin('financial_settlements as original', 'original.id', '=', 'settlement.reverses_settlement_id')
             ->where('settlement.company_id', $context->companyId)->where('settlement.direction', $direction->value)
-            ->selectRaw("SUM(CASE WHEN COALESCE(original.purpose, settlement.purpose) = 'abatement' THEN 0
-                ELSE settlement.sign * (part.principal - part.discount + part.interest + part.fine - {$offset}) END) as paid")
+            ->selectRaw('SUM(settlement.sign * (part.principal - part.discount + part.interest + part.fine)) as paid')
             ->selectRaw('SUM(settlement.sign * (part.interest + part.fine)) as charges')
-            ->selectRaw("SUM(settlement.sign * CASE WHEN COALESCE(original.purpose, settlement.purpose) = 'abatement'
-                THEN part.principal ELSE part.discount + {$offset} END) as discount")
+            ->selectRaw('SUM(settlement.sign * part.discount) as discount')
             ->when(! $totalsOnly, fn (Builder $query) => $query
-                ->selectRaw('MAX(CASE WHEN '.self::CASH.' AND NOT EXISTS (
+                ->selectRaw("MAX(CASE WHEN settlement.purpose = 'settlement' AND NOT EXISTS (
                 SELECT 1 FROM financial_settlements undone WHERE undone.reverses_settlement_id = settlement.id
-                ) THEN settlement.effective_on END) as last_on')
+                ) THEN settlement.effective_on END) as last_on")
                 ->selectRaw("SUM(CASE WHEN original.purpose = 'settlement' THEN 1 ELSE 0 END) as reversals"));
     }
 
@@ -118,14 +95,16 @@ final readonly class EntryInstallmentSource
         return $this->source()
             ->where('installment.company_id', $context->companyId)->where('installment.direction', $direction->value)
             ->when($filters->search !== '', fn (Builder $query) => $query->whereIn('installment.id', $this->found($context, $direction, $filters->search)))
-            ->when($filters->statuses !== [], fn (Builder $query) => $query->where(function (Builder $match) use ($filters, $context, $balance): void {
+            ->when($filters->statuses !== [], fn (Builder $query) => $query->where(function (Builder $match) use ($filters, $balance): void {
                 foreach ($filters->statuses as $status) {
-                    $match->orWhere(fn (Builder $one) => $this->situation($one, $status, $balance, $context->today->toDateString()));
+                    $match->orWhere(fn (Builder $one) => $this->situation($one, $status, $balance));
                 }
             }))
+            // Prazo só existe para quem ainda tem saldo.
+            ->when($filters->due !== '', fn (Builder $query) => $query->whereNull('entry.canceled_at')->whereRaw($balance.' > 0')
+                ->where('installment.due_on', $filters->due === 'overdue' ? '<' : '>=', $context->today->toDateString()))
             ->when($filters->marks !== [], fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->when(in_array('generated', $filters->marks, true), fn (Builder $mark) => $mark->orWhere(fn (Builder $deal) => $deal->where('entry.origin', FinancialEntry::RENEGOTIATED)->whereNull('entry.canceled_at')))
-                ->when(in_array('refunded', $filters->marks, true), fn (Builder $mark) => $mark->orWhereRaw(self::REFUNDED))
                 ->when(in_array('reversed', $filters->marks, true), fn (Builder $mark) => $mark->orWhere('settled.reversals', '>', 0))))
             ->when($dateColumn !== null && $filters->from !== null, fn (Builder $query) => $query->where($dateColumn, '>=', $filters->from?->toDateString()))
             ->when($dateColumn !== null && $filters->to !== null, fn (Builder $query) => $query->where($dateColumn, '<=', $filters->to?->toDateString()))
@@ -164,7 +143,7 @@ final readonly class EntryInstallmentSource
                 ->whereExists(fn (Builder $payment) => $payment->from('financial_settlement_installments as part')
                     ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
                     ->join('financial_settlement_payments as payment', 'payment.settlement_id', '=', 'settlement.id')
-                    ->whereColumn('part.installment_id', 'installment.id')->whereRaw(self::CASH)
+                    ->whereColumn('part.installment_id', 'installment.id')->where('settlement.purpose', 'settlement')
                     ->whereNotExists(fn (Builder $reversal) => $reversal->from('financial_settlements as reversal')
                         ->whereColumn('reversal.reverses_settlement_id', 'settlement.id'))
                     ->when($filters->paidMethodId !== null, fn (Builder $paid) => $paid->where('payment.payment_method_id', $filters->paidMethodId))
@@ -174,7 +153,7 @@ final readonly class EntryInstallmentSource
     }
 
     /** @param literal-string $balance */
-    private function situation(Builder $query, string $status, string $balance, string $today): Builder
+    private function situation(Builder $query, string $status, string $balance): Builder
     {
         if ($status === 'canceled') {
             return $query->whereNotNull('entry.canceled_at');
@@ -185,8 +164,7 @@ final readonly class EntryInstallmentSource
         }
 
         return $query->whereRaw($balance.' > 0')
-            ->where('installment.settled_amount', str_starts_with($status, 'partial') ? '>' : '=', 0)
-            ->where('installment.due_on', str_ends_with($status, 'overdue') ? '<' : '>=', $today);
+            ->where('installment.settled_amount', $status === 'partial' ? '>' : '=', 0);
     }
 
     /**
@@ -200,7 +178,6 @@ final readonly class EntryInstallmentSource
         $scope = static fn (string $table): Builder => DB::table($table)->where($table.'.company_id', $context->companyId)->where($table.'.direction', $direction->value);
         $entries = static fn (): Builder => $scope('financial_entries')->select('financial_entries.id');
         $installments = static fn (): Builder => $scope('financial_installments')->select('financial_installments.id');
-        // A devolução é do lado oposto e guarda a contraparte do título de origem.
         $people = static fn (string $table): Builder => DB::table($table)->select($table.'.id')->where($table.'.company_id', $context->companyId)
             ->whereIn($table.'.person_id', DB::table('people')->select('id')->where('account_id', $context->accountId)
                 ->where(static fn (Builder $person) => $person->whereLike('name', $needle)

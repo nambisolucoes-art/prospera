@@ -93,8 +93,8 @@ final readonly class EntryReportPdf
             'cycle' => 'Ciclo aberto',
             'to-close' => 'A fechar',
             'paid' => 'Paga',
-            'partial' => $bill['overdue'] ? 'Parcial vencida' : 'Parcial',
-            default => $bill['overdue'] ? 'Vencida' : 'Fechada',
+            'partial' => 'Parcial',
+            default => 'Fechada',
         };
     }
 

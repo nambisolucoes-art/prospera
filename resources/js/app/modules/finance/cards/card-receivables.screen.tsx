@@ -18,6 +18,7 @@ import { formatMoney, toCents } from '@/utils/money';
 import { warn } from '@/utils/toast';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import FinancePending from '@/app/modules/finance/shared/FinancePending';
+import DueDate from '@/app/modules/finance/shared/DueDate';
 import { receivableName, receivableStatuses, receivablesPath, type ClearingSelection, type ReceivableRow, type ReceivablesPage } from './CardClearing.types';
 import CompensateDialog from './CompensateDialog';
 import CorrectionDialog from './CorrectionDialog';
@@ -32,7 +33,7 @@ type Dialog = { mode: 'clear' | 'reconcile'; selection: ClearingSelection | { op
 
 function RowStatus({ row }: { row: ReceivableRow }) {
   const [label, tone] = receivableStatuses[row.status];
-  return <TableLabel tone={row.overdue ? 'danger' : tone}>{row.overdue ? row.status === 'partial' ? 'Parcial atrasado' : 'Atrasado' : label}</TableLabel>;
+  return <TableLabel tone={tone}>{label}</TableLabel>;
 }
 
 function CardReceivables({ rows, totals, filters, terminals, accounts, limit, abilities }: Exclude<ReceivablesPage, { pending: true }>) {
@@ -45,7 +46,7 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
   const canUndo = writable && abilities.reverse && abilities.view;
   const { query, setQuery, submit, apply } = useMainTableFilters(receivablesPath, filters.search);
   const [dialog, setDialog] = useState<Dialog>();
-  const active = [filters.terminal, filters.account, filters.from, filters.to, !['', 'due'].includes(filters.date_type), filters.order].filter(Boolean).length;
+  const active = [filters.due, filters.terminal, filters.account, filters.from, filters.to, !['', 'due'].includes(filters.date_type), filters.order].filter(Boolean).length;
   // A seleção vale para o filtro em que foi feita e atravessa as páginas dele.
   const scope = JSON.stringify(filters);
   const [chosen, setChosen] = useState<{ scope: string; rows: ReceivableRow[]; all: boolean }>({ scope, rows: [], all: false });
@@ -58,7 +59,7 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
   const choose = (next: ReceivableRow[]) => setChosen({ scope, rows: next, all: false });
   const without = (gone: ReceivableRow[]) => picked.filter(({ id }) => !gone.some((row) => row.id === id));
   const [open, cleared] = [totals.open, totals.cleared].map(toCents);
-  const showsCleared = !['open', 'overdue', 'pending'].includes(filters.status);
+  const showsCleared = !['open', 'pending'].includes(filters.status) && !filters.due;
   const close = () => setDialog(undefined);
   const saved = async () => {
     choose([]);
@@ -87,6 +88,8 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
   function reconcile() {
     if (!count) return warn('Selecione os recebíveis do depósito que deseja conciliar.');
     if (count > limit) return warn(`Selecione até ${limit} recebíveis por vez.`);
+    // O estorno se desconta no depósito de outros recebíveis, e não no que pagou a venda.
+    if (picked.every(({ status }) => status === 'reversed')) return warn('Selecione os recebíveis em aberto do depósito em que a operadora descontou este estorno.');
     if (!selected.all && new Set(picked.map(({ account }) => account)).size > 1) return warn('Estes recebíveis são depositados em contas diferentes. Selecione só os de um depósito.');
     if (selected.all || picked.every(isOpen)) return setDialog({ mode: 'reconcile', selection: selected.all ? { filters, count } : { ids: picked.map(({ id }) => id) } });
     const [{ deposit_id: operation }] = picked;
@@ -107,6 +110,8 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
       empty="Nenhum recebível encontrado."
       moreFilters={<CollapsePanel title="Mais filtros" defaultOpen={active > 0} tourTarget="business-more-filters"
         summary={active > 0 && <small>{active === 1 ? '1 em uso' : `${active} em uso`}</small>}><div className="entry-filters">
+        <SelectControl id="card-receivables-due" label="Prazo" value={filters.due} onChange={(due) => apply({ due })}
+          options={[{ value: '', label: 'Atrasados e a vencer' }, { value: 'overdue', label: 'Só atrasados' }, { value: 'upcoming', label: 'Só a vencer' }]} />
         <SelectControl id="card-receivables-terminal" label="Maquineta" searchable value={filters.terminal} onChange={(terminal) => apply({ terminal })}
           options={[{ value: '', label: 'Todas as maquinetas' }, ...terminals]} />
         {accounts.length > 1 && <SelectControl id="card-receivables-account" label="Conta de depósito" searchable value={filters.account}
@@ -140,8 +145,9 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
       filters={<>
         <MainTableSearch label="Buscar cartões a receber" placeholder="Cliente, recibo, documento ou depósito" value={query} onChange={setQuery} onSubmit={submit} maxLength={120} />
         <SelectControl id="card-receivables-status" label="Situação" value={filters.status} onChange={(status) => apply({ status })} options={[
-          { value: '', label: 'Todos' }, { value: 'open', label: 'A receber' }, { value: 'overdue', label: 'Atrasados' }, { value: 'pending', label: 'Parciais' },
-          { value: 'cleared', label: 'Compensados' }, { value: 'canceled', label: 'Cancelados' }, { value: 'reversed', label: 'Estornados' },
+          { value: '', label: 'Todos' }, { value: 'open', label: 'A receber' }, { value: 'pending', label: 'Parciais' },
+          { value: 'cleared', label: 'Compensados' }, { value: 'reversed', label: 'Estornados' },
+          { value: 'adjustment', label: 'Estornos a descontar' },
         ]} />
         {filters.sale && <Button tone="white" onClick={() => apply({ sale: '', status: '' })}>Ver todas as vendas</Button>}
       </>}
@@ -159,10 +165,10 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
         { id: 'sold', label: 'Pagamento', width: 108, hideBelow: 620, fixed: true, render: (row) => formatDate(row.sold_on) },
         { id: 'counterparty', label: 'Cliente', width: 200, compact: true, compactWidth: 90, render: (row) => <>
           <span title={row.counterparty ?? undefined}>{row.counterparty ?? 'Sem identificação'}</span>
-          <small className="compact-note compact-note--wide">{narrow && <>{formatMoney(row.open)}, </>}{formatDate(row.due_on)}, {row.sequence}/{row.installments}, {row.terminal}</small>
+          <small className="compact-note compact-note--wide">{narrow && <>{formatMoney(row.open)}, </>}<DueDate on={row.due_on} late={row.overdue} />, {row.sequence}/{row.installments}, {row.terminal}</small>
           <small className="compact-note"><RowStatus row={row} /></small></> },
         { id: 'installment', label: 'Parcela', width: 86, hideBelow: 760, fixed: true, render: (row) => `${row.sequence}/${row.installments}` },
-        { id: 'due', label: 'Previsão', width: 94, hideBelow: 700, fixed: true, render: (row) => formatDate(row.due_on) },
+        { id: 'due', label: 'Previsão', width: 104, hideBelow: 700, fixed: true, render: (row) => <DueDate on={row.due_on} late={row.overdue} /> },
         { id: 'terminal', label: 'Maquineta', width: 200, hideBelow: 900, render: (row) => <span title={row.terminal}>{row.terminal}</span> },
         { id: 'receipt', label: 'Recibo', width: 110, hideBelow: 1250, render: (row) => row.receipt ?? '' },
         { id: 'account', label: 'Conta', width: 130, optional: true, render: (row) => row.account },
@@ -173,7 +179,7 @@ function CardReceivables({ rows, totals, filters, terminals, accounts, limit, ab
         { id: 'open', label: 'Falta receber', width: 124, compact: !narrow, compactWidth: 98, fixed: true, render: (row) => formatMoney(row.open) },
         { id: 'status', label: 'Situação', width: 126, fixed: true, render: (row) => <><RowStatus row={row} />
           {row.nature && <small className="entry-marks" title={row.nature}>{row.nature}</small>}
-          {toCents(row.cancelled) > 0 && row.status !== 'canceled' && <small className="entry-marks">Cancelado {formatMoney(row.cancelled)}</small>}</> },
+          {toCents(row.adjustment) > 0 && <small className="entry-marks">A descontar {formatMoney(row.adjustment)}</small>}</> },
         { id: 'actions', label: 'Ações', width: 72, compactWidth: 56, locked: true, render: (row) => <div className="business-list__actions">
           {abilities.view && <Button tone="primary" iconOnly leftIconClass="fa fa-info" title="Visualizar" aria-haspopup="dialog"
             aria-label={`Abrir recebível de ${receivableName(row)}`} onClick={() => setDialog({ mode: 'view', id: row.id })} />}

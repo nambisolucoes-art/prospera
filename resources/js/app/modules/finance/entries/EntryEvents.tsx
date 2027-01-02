@@ -8,9 +8,9 @@ import { apiRequest } from '@/utils/apiRequest';
 import { formatDate, formatTimestamp } from '@/utils/businessDates';
 import { formatCents, formatMoney, toCents } from '@/utils/money';
 import RenegotiationDetails from './RenegotiationDetails';
-import { refundOutcomes, useEntryScope, type Direction, type EntryDetails, type EntryRow, type SettlementDetails } from './Entry.types';
+import { useEntryScope, type Direction, type EntryDetails, type EntryRow, type SettlementDetails } from './Entry.types';
 
-export type EntryEvent = 'paid' | 'renegotiated' | 'generated' | 'refunded' | 'reversed' | 'withheld';
+export type EntryEvent = 'paid' | 'renegotiated' | 'generated' | 'reversed';
 type Shown = { kind: EntryEvent; icon: string; label: string };
 
 export const moved = (row: EntryRow) => toCents(row.renegotiated) > 0;
@@ -22,11 +22,7 @@ function eventsOf(row: EntryRow, direction: Direction): Shown[] {
     // Um ícone só: a janela mostra de onde a dívida veio e para onde foi.
     row.deal_id !== null && row.status !== 'canceled' && { kind: moved(row) ? 'renegotiated' : 'generated', icon: 'fa-exchange',
       label: moved(row) ? 'Renegociado' : 'Gerado por renegociação' },
-    (row.refunded || row.undone || row.origin === 'refund') && {
-      kind: 'refunded', icon: 'fa-reply', label: row.origin === 'refund' ? 'Devolução' : row.undone ? receiving ? 'Venda cancelada' : 'Compra cancelada' : 'Com devolução',
-    },
     row.reversed && { kind: 'reversed', icon: 'fa-undo', label: 'Com baixa estornada' },
-    row.withheld && { kind: 'withheld', icon: 'fa-credit-card', label: 'A descontar pela operadora' },
   ].filter((event): event is Shown => Boolean(event));
 }
 
@@ -46,13 +42,11 @@ const place = (payment: SettlementDetails['payments'][number]) => payment.card ?
 // Formas de uma ou mais operações, uma por linha.
 function Payments({ title, rows }: { title: string; rows: SettlementDetails[] }) {
   const lines = rows.flatMap((row) => row.payments.map((payment) => ({ ...payment, on: row.effective_on })));
-  const withheld = rows.reduce((sum, row) => sum + toCents(row.withheld), 0);
   return <FormTable label={title} title={title} striped columnCount={4} header={<>
     <th scope="col" className="form-table__short">Data</th><th scope="col">Forma</th><th scope="col">Caixa, banco ou cartão</th><th scope="col" className="form-table__amount">Valor</th></>}>
     {lines.map((line) => <tr key={line.id}><td>{formatDate(line.on)}</td>
       <td>{line.method}{line.reference && <small className="entry-marks">{line.card || line.purchase ? 'Recibo' : 'Referência'} {line.reference}</small>}</td>
       <td>{place(line)}</td><td>{formatMoney(line.amount)}</td></tr>)}
-    {withheld > 0 && <tr><td /><td>A descontar pela operadora</td><td /><td>{formatCents(withheld)}</td></tr>}
   </FormTable>;
 }
 
@@ -62,7 +56,7 @@ function EventDetails({ entry, row, event }: { entry: EntryDetails; row: EntryRo
   const empty = <p>Não há mais registro valendo. Atualize a listagem.</p>;
 
   if (event === 'paid') {
-    const rows = entry.settlements.filter((settlement) => !settlement.reversal && part(settlement) && (settlement.purpose === 'settlement' || entry.origin === 'refund'));
+    const rows = entry.settlements.filter((settlement) => !settlement.reversal && part(settlement));
     if (!rows.length) return empty;
     const sum = (key: 'principal' | 'discount' | 'interest' | 'fine') => rows.reduce((total, settlement) => total + toCents(part(settlement)?.[key]), 0);
     const extra = (key: 'discount' | 'interest' | 'fine') => sum(key) > 0 && formatCents(sum(key));
@@ -79,33 +73,18 @@ function EventDetails({ entry, row, event }: { entry: EntryDetails; row: EntryRo
       {others.length > 1 && <p className="formField__hint">Os valores da tabela cobrem as parcelas {others.join(', ')}.</p>}
     </>;
   }
-  if (event === 'refunded') {
-    const rows = entry.settlements.filter(({ purpose, reversal }) => purpose === 'refund' && !reversal);
-    const source = entry.related.find(({ relation }) => relation === 'refunded');
-    if (!rows.length) return source ? <FactList facts={[['Lançamento de origem', String(source.number)], ['Valor', formatMoney(entry.net)]]} /> : empty;
-    return <>{rows.map((settlement) => <div key={settlement.id} className="entry-event__block">
-      <FactList facts={[
-        ['O que aconteceu', refundOutcomes[source ? source.direction : direction][settlement.refund_scope ?? 'owed']], ['Motivo', settlement.notes],
-        ['Lançamento de origem', source && String(source.number)], ['Registrado por', `${settlement.user}, ${formatTimestamp(settlement.registered_at)}`],
-      ]} />
-      <Payments title="Formas da devolução" rows={[settlement]} />
-    </div>)}</>;
-  }
-  if (event === 'reversed') {
-    const rows = entry.settlements.filter((settlement) => settlement.reversal && part(settlement));
-    if (!rows.length) return empty;
-    return <FormTable label="Baixas estornadas" title="Baixas estornadas" striped columnCount={4} header={<>
-      <th scope="col" className="form-table__short">Data da baixa</th><th scope="col" className="form-table__amount">Valor</th><th scope="col">Motivo do estorno</th><th scope="col">Estornado por</th></>}>
-      {rows.map((settlement) => <tr key={settlement.id}><td>{formatDate(settlement.effective_on)}</td><td>{formatMoney(settlement.total)}</td>
-        <td>{settlement.reversal?.reason}{settlement.replaced_by && <small className="entry-marks">Corrigida pela operação {settlement.replaced_by}</small>}</td>
-        <td>{settlement.reversal?.by}<small className="entry-marks">{settlement.reversal && formatTimestamp(settlement.reversal.at)}</small></td></tr>)}
-    </FormTable>;
-  }
-  return <FactList facts={[['Operadora', entry.withheld_by], ['Valor em aberto', formatMoney(row.balance)], ['Quando sai', 'No depósito em que a operadora descontar']]} />;
+  const rows = entry.settlements.filter((settlement) => settlement.reversal && part(settlement));
+  if (!rows.length) return empty;
+  return <FormTable label="Baixas estornadas" title="Baixas estornadas" striped columnCount={4} header={<>
+    <th scope="col" className="form-table__short">Data da baixa</th><th scope="col" className="form-table__amount">Valor</th><th scope="col">Motivo do estorno</th><th scope="col">Estornado por</th></>}>
+    {rows.map((settlement) => <tr key={settlement.id}><td>{formatDate(settlement.effective_on)}</td><td>{formatMoney(settlement.total)}</td>
+      <td>{settlement.reversal?.reason}{settlement.replaced_by && <small className="entry-marks">Corrigida pela operação {settlement.replaced_by}</small>}</td>
+      <td>{settlement.reversal?.by}<small className="entry-marks">{settlement.reversal && formatTimestamp(settlement.reversal.at)}</small></td></tr>)}
+  </FormTable>;
 }
 
 const titles: Record<Exclude<EntryEvent, 'paid'>, string> = {
-  renegotiated: 'Informações da renegociação', generated: 'Informações da renegociação', refunded: 'Informações da devolução', reversed: 'Informações do estorno', withheld: 'A descontar pela operadora',
+  renegotiated: 'Informações da renegociação', generated: 'Informações da renegociação', reversed: 'Informações do estorno',
 };
 
 export function EntryEventDialog({ row, event, undoing, onSaved, onClose }: {

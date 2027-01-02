@@ -8,7 +8,7 @@ use App\Support\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Parte quitada das parcelas que não foi dinheiro: desconto da baixa e saldo abatido em devolução. */
+/** Parte quitada das parcelas que não foi dinheiro: o desconto da baixa. */
 final readonly class InstallmentReductionsQuery
 {
     /**
@@ -20,10 +20,8 @@ final readonly class InstallmentReductionsQuery
         return DB::table('financial_settlement_installments as part')
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
             ->join('financial_operations as operation', 'operation.id', '=', 'settlement.operation_id')
-            ->leftJoin('financial_settlements as original', 'original.id', '=', 'settlement.reverses_settlement_id')
             ->whereIn('part.installment_id', $installmentIds)->orderBy('part.id')
-            ->selectRaw("part.installment_id, operation.submission_id, settlement.sign * CASE
-                WHEN COALESCE(original.purpose, settlement.purpose) = 'abatement' THEN part.principal ELSE part.discount END as amount")
+            ->selectRaw('part.installment_id, operation.submission_id, settlement.sign * part.discount as amount')
             ->get()->groupBy('installment_id');
     }
 

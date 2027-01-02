@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Application\Queries\Entries;
 
 use App\Domains\Finance\Application\Queries\Attachments\ListAttachmentsQuery;
-use App\Domains\Finance\Application\Queries\Cards\CardRefundQuery;
 use App\Domains\Finance\Application\Queries\Cards\CardSaleDetailsQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporatePurchaseDetailsQuery;
-use App\Domains\Finance\Application\Queries\CorporateCards\CorporateRefundQuery;
 use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
@@ -23,11 +21,8 @@ use Illuminate\Support\Facades\DB;
 final readonly class EntryDetailsQuery
 {
     public function __construct(
-        private RefundableAmountQuery $refundable,
         private CardSaleDetailsQuery $cards,
-        private CardRefundQuery $cardRefunds,
         private CorporatePurchaseDetailsQuery $corporate,
-        private CorporateRefundQuery $corporateRefunds,
         private ListAttachmentsQuery $attachments,
         private EntryRenegotiationQuery $renegotiation,
         private FinancialPeriodQuery $period,
@@ -66,11 +61,9 @@ final readonly class EntryDetailsQuery
                 'at' => $entry->canceled_at->toIso8601ZuluString(), 'reason' => $entry->cancel_reason,
                 'by' => DB::table('users')->where('id', $entry->canceled_by)->value('name'),
             ],
-            // Com baixa ou devolução, itens e valores só se consultam.
-            'locked' => $entry->canceled_at !== null || $settledAny || $renegotiated || $entry->hasStandingRefund()
-                || in_array($entry->origin, ['refund', 'card_fee', FinancialEntry::RENEGOTIATED], true),
-            // Com devolução valendo, nem parcelas nem itens mudam, mesmo que o saldo tenha voltado inteiro.
-            'refunded' => $entry->hasStandingRefund(), 'refundable' => $this->refundable->total($entry->id)->decimal(),
+            // Com baixa, itens e valores só se consultam.
+            'locked' => $entry->canceled_at !== null || $settledAny || $renegotiated
+                || in_array($entry->origin, ['card_fee', FinancialEntry::RENEGOTIATED], true),
             'renegotiated' => $renegotiated,
             // Emissão em período fechado: só vencimento e observações mudam.
             'closed_through' => $this->period->lockOver($context, $entry->issued_on)?->toDateString(),
@@ -78,13 +71,6 @@ final readonly class EntryDetailsQuery
             'last_sequence' => $entry->last_sequence, 'numbering_locked' => $entry->sequence_locked_at !== null,
             'items' => $this->items($entry), 'installments' => $installments, 'settlements' => $this->settlements($context, $entry),
             'renegotiations' => $this->renegotiation->chain($entry), 'related' => $this->related($entry), 'attachments' => $this->attachments->execute($entry->id),
-            // Parte desta devolução que ainda depende do depósito da operadora.
-            'withheld_by' => $entry->card_transaction_id === null ? null
-                : DB::table('card_transactions')->where('id', $entry->card_transaction_id)->value('terminal_name'),
-            'card_sales' => $entry->direction === EntryDirection::Receivable && $entry->canceled_at === null
-                ? $this->cardRefunds->options($entry->id) : [],
-            'corporate_purchases' => $entry->direction === EntryDirection::Payable && $entry->canceled_at === null
-                ? $this->corporateRefunds->options($context, $entry->id) : [],
         ];
     }
 
@@ -138,10 +124,9 @@ final readonly class EntryDetailsQuery
         $changes = DB::table('financial_installment_reschedules as change')->join('users', 'users.id', '=', 'change.user_id')
             ->whereIn('change.installment_id', $rows->pluck('id'))->orderBy('change.sequence')
             ->get(['change.*', 'users.name as user'])->groupBy('installment_id');
-        $refundable = $this->refundable->installments($entry->id);
         $reductions = $this->reductions->execute($rows->pluck('id'));
 
-        return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $refundable, $reductions): array {
+        return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $reductions): array {
             $amount = Money::of($row->amount);
             $settled = Money::of($row->settled_amount);
             $renegotiated = Money::of($row->renegotiated_amount);
@@ -157,7 +142,6 @@ final readonly class EntryDetailsQuery
                 'description' => $row->description, 'document_number' => $row->document_number,
                 'payment_method_id' => $row->payment_method_id === null ? null : (string) $row->payment_method_id,
                 'method' => $row->method, 'status' => $status, 'has_history' => $history->has($row->id),
-                'refundable' => ($refundable[$row->id] ?? Money::zero())->decimal(),
                 'changes' => self::changes($changes->get($row->id, collect())),
                 'overdue' => in_array($status, ['open', 'partial'], true) && $due < $today,
             ];
@@ -182,8 +166,7 @@ final readonly class EntryDetailsQuery
     /** @return list<array<string,mixed>> */
     private function settlements(FinanceContext $context, FinancialEntry $entry): array
     {
-        $owners = DB::table('financial_entries')->where('refund_of_entry_id', $entry->id)->pluck('id')->push($entry->id);
-        $rows = DB::table('financial_settlements as settlement')->whereIn('settlement.entry_id', $owners)
+        $rows = DB::table('financial_settlements as settlement')->where('settlement.entry_id', $entry->id)
             ->join('financial_operations as operation', 'operation.id', '=', 'settlement.operation_id')
             ->join('users', 'users.id', '=', 'operation.user_id')
             ->leftJoin('financial_settlements as reversal', 'reversal.reverses_settlement_id', '=', 'settlement.id')
@@ -191,16 +174,10 @@ final readonly class EntryDetailsQuery
             ->leftJoin('users as undoer', 'undoer.id', '=', 'undo.user_id')
             ->leftJoin('financial_operations as replaced', 'replaced.id', '=', 'operation.replaces_operation_id')
             ->leftJoin('financial_operations as replacement', 'replacement.replaces_operation_id', '=', 'operation.id')
-            ->join('financial_entries as owner', 'owner.id', '=', 'settlement.entry_id')
-            // A devolução aparece na ficha do título. O abatimento sai na mesma linha dela, sem repetir.
-            // O que foi pago ou descontado depois fica na ficha da própria devolução.
-            ->where(fn ($query) => $query->where(fn ($refund) => $refund->where('owner.refund_of_entry_id', $entry->id)
-                ->where('operation.kind', 'refund'))->orWhere(fn ($own) => $own
-                ->where('settlement.entry_id', $entry->id)->where('settlement.purpose', '<>', 'abatement')))
             ->whereNull('settlement.reverses_settlement_id')
             ->orderBy('settlement.effective_on')->orderBy('settlement.id')
             ->get([
-                'settlement.*', 'owner.number as entry_number', 'owner.refund_scope', 'operation.number', 'operation.kind', 'operation.created_at as registered_at', 'users.name as user',
+                'settlement.*', 'operation.number', 'operation.kind', 'operation.created_at as registered_at', 'users.name as user',
                 'undo.number as undo_number', 'undo.reason as undo_reason', 'undo.created_at as undone_at',
                 'undoer.name as undone_by', 'replaced.number as replaces', 'replacement.number as replaced_by',
             ]);
@@ -212,8 +189,6 @@ final readonly class EntryDetailsQuery
         $payments = DB::table('financial_settlement_payments')->whereIn('settlement_id', $ids)->orderBy('position')
             ->get()->groupBy('settlement_id');
 
-        $withheld = CardRefundQuery::withheld(canceled: true)->where(fn ($query) => $query->where('refund.refund_of_entry_id', $entry->id)
-            ->orWhere('refund.id', $entry->id))->get()->keyBy('id');
         $cards = $this->cards->execute($payments->flatten(1)->pluck('id'));
         $purchases = $this->corporate->execute($context, $payments->flatten(1)->pluck('id'));
         $movements = DB::table('financial_movements as movement')
@@ -228,10 +203,6 @@ final readonly class EntryDetailsQuery
                 'account' => $movement->name, 'amount' => $movement->amount,
             ])->all(),
             'id' => $row->id, 'operation_id' => $row->operation_id, 'number' => $row->number, 'kind' => $row->kind,
-            'purpose' => $row->purpose, 'sign' => $row->sign,
-            'withheld' => $row->kind === 'refund' && $withheld->has($row->entry_id)
-                ? Money::of($withheld->get($row->entry_id)?->total)->decimal() : null,
-            'refund_scope' => $row->purpose === 'refund' ? $row->refund_scope ?? 'owed' : null, 'refund_entry' => $row->entry_id === $entry->id ? null : $row->entry_number,
             'effective_on' => substr((string) $row->effective_on, 0, 10),
             'notes' => $row->notes, 'user' => $row->user, 'registered_at' => $row->registered_at,
             'replaces' => $row->replaces, 'replaced_by' => $row->replaced_by,
@@ -258,8 +229,7 @@ final readonly class EntryDetailsQuery
     private function related(FinancialEntry $entry): array
     {
         return array_values(FinancialEntry::query()
-            ->where(fn ($query) => $query->where('related_entry_id', $entry->id)->orWhere('id', $entry->related_entry_id ?? 0)
-                ->orWhere('refund_of_entry_id', $entry->id)->orWhere('id', $entry->refund_of_entry_id ?? 0))
+            ->where(fn ($query) => $query->where('related_entry_id', $entry->id)->orWhere('id', $entry->related_entry_id ?? 0))
             ->orderBy('id')->get()->map(static function (FinancialEntry $row) use ($entry): array {
                 $table = $row->customer_id !== null ? 'customers' : 'suppliers';
 
@@ -269,10 +239,7 @@ final readonly class EntryDetailsQuery
                     'canceled' => $row->canceled_at !== null,
                     'counterparty' => DB::table($table)->join('people', 'people.id', '=', $table.'.person_id')
                         ->where($table.'.id', $row->counterpartyId())->value('people.name'),
-                    'relation' => match (true) {
-                        $row->related_entry_id === $entry->id => 'freight', $row->id === $entry->related_entry_id => 'purchase',
-                        $row->refund_of_entry_id === $entry->id => 'refund', default => 'refunded',
-                    },
+                    'relation' => $row->related_entry_id === $entry->id ? 'freight' : 'purchase',
                 ];
             })->all());
     }

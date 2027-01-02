@@ -40,7 +40,7 @@ final readonly class CancelEntryAction
             $entry = FinancialEntry::lockVersion($context->companyId, $direction, $id, $data->version);
             $entry->ensureActive();
             $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
-            if ($entry->origin === 'refund' || $entry->origin === 'card_fee') {
+            if ($entry->origin === 'card_fee') {
                 throw ValidationException::withMessages([
                     '_form' => 'Este lançamento é desfeito pelo estorno da operação que o criou.',
                 ]);
@@ -50,9 +50,6 @@ final readonly class CancelEntryAction
                 throw ValidationException::withMessages([
                     '_form' => 'Este lançamento nasceu de uma renegociação. Estorne a renegociação em vez de cancelar.',
                 ]);
-            }
-            if ($entry->hasStandingRefund()) {
-                throw ValidationException::withMessages(['_form' => 'Há devolução registrada neste lançamento.']);
             }
             if ($entry->hasSettledAmount()) {
                 throw ValidationException::withMessages(['_form' => 'Há baixa neste lançamento. Estorne antes de cancelar.']);

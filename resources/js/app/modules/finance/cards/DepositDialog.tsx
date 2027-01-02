@@ -30,22 +30,21 @@ export default function DepositDialog({ operation, onClose }: { operation: numbe
         ['Valor bruto', formatMoney(deposit.gross)],
         ['Taxa', toCents(deposit.fee) > 0 && <>{formatMoney(deposit.fee)}{deposit.fee_entry && <>, {payable(deposit.fee_entry.number, deposit.fee_entry.installment_id)}</>}</>],
         ['Taxa prevista', deposit.fee !== deposit.expected_fee && `${formatMoney(deposit.expected_fee)}. Motivo da diferença: ${deposit.fee_reason}`],
-        ['Devoluções', deposit.refund_entries.length > 0 && deposit.refund_entries.map((refund, index) => <span key={refund.entry_id}>
-          {index > 0 && '; '}{formatMoney(refund.amount)}, {payable(refund.number, refund.installment_id)}</span>)],
+        ['Estornos descontados', deposit.adjustments.map((row) => `${formatMoney(row.amount)}, ${receivableName(row)}`).join('; ')],
         ['Depositado', formatMoney(deposit.deposited)],
         ['Registrado por', `${deposit.user}, ${formatTimestamp(deposit.registered_at)}`],
         ['Correção', [deposit.replaces && `Substitui o depósito ${deposit.replaces}`, deposit.replaced_by && `Substituído pelo ${deposit.replaced_by}`].filter(Boolean).join('. ')],
         ['Estorno', deposit.reversal && `${deposit.reversal.by}, ${formatTimestamp(deposit.reversal.at)}. Motivo: ${deposit.reversal.reason}`],
       ]} />
-      <FormTable label="Recebíveis do depósito" title="Recebíveis" columnCount={6} header={<>
+      <FormTable label="Recebíveis do depósito" title="Recebíveis" columnCount={5} header={<>
         <th scope="col" className="deposit-item">Recebível</th><th scope="col" className="entry-cell--end entry-cell--wide">Bruto</th>
-        <th scope="col" className="entry-cell--end entry-cell--wide">Taxa</th><th scope="col" className="entry-cell--end entry-cell--wide">Devolução</th>
+        <th scope="col" className="entry-cell--end entry-cell--wide">Taxa</th>
         <th scope="col" className="entry-cell--end">Líquido</th><th scope="col" className="entry-cell--end entry-cell--wide">Ficou a receber</th>
       </>}>{deposit.items.map((item) => <tr key={item.receivable_id}>
         <td>{receivableName(item)}<small className="entry-marks">Previsto para {formatDate(item.due_on)}, {item.terminal}, {receivableOrigin(item)}
           {item.nature && `. Ficaram ${formatMoney(item.pending)} a receber: ${item.nature}${item.note ? `, ${item.note}` : ''}`}</small></td>
         <td className="entry-cell--end entry-cell--wide">{formatMoney(item.gross)}</td><td className="entry-cell--end entry-cell--wide">{formatMoney(item.fee)}</td>
-        <td className="entry-cell--end entry-cell--wide">{formatMoney(item.refund)}</td><td className="entry-cell--end">{formatMoney(item.net)}</td>
+        <td className="entry-cell--end">{formatMoney(item.net)}</td>
         <td className="entry-cell--end entry-cell--wide">{formatMoney(item.pending)}</td>
       </tr>)}</FormTable>
     </>}

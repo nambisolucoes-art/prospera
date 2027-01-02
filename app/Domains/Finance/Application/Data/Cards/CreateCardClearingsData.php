@@ -14,9 +14,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Depósitos a gravar, da compensação ou da conciliação. A conta nunca vem daqui: é a da maquineta. `open`, `expected_fee` e `account` são o que a tela mostrava: se mudaram, a gravação é recusada.
  *
- * @phpstan-type Item array{receivable_id:int,account:?int,open:Money,expected_fee:Money,fee:Money,refund:Money,pending:Money,nature:?string,note:?string}
+ * @phpstan-type Item array{receivable_id:int,account:?int,open:Money,expected_fee:Money,fee:Money,pending:Money,nature:?string,note:?string}
  * @phpstan-type Deposit array{effective_on:CarbonImmutable,reference:?string,amount:Money,fee_confirmed:bool,
- *     fee_reason:?string,refunds:array<int,array{amount:Money,open:Money}>,items:list<Item>}
+ *     fee_reason:?string,adjustments:array<int,array{amount:Money,open:Money}>,items:list<Item>}
  */
 final readonly class CreateCardClearingsData
 {
@@ -39,11 +39,11 @@ final readonly class CreateCardClearingsData
     public static function whole(array $groups, CarbonImmutable $on, string $submissionKey, bool $acknowledged): self
     {
         return new self(array_map(static fn (array $rows): array => [
-            'effective_on' => $on, 'reference' => null, 'fee_confirmed' => false, 'fee_reason' => null, 'refunds' => [],
+            'effective_on' => $on, 'reference' => null, 'fee_confirmed' => false, 'fee_reason' => null, 'adjustments' => [],
             'amount' => Money::sum(array_column($rows, 'open'))->minus(Money::sum(array_column($rows, 'fee'))),
             'items' => array_map(static fn (array $row): array => [
                 'receivable_id' => $row['id'], 'account' => $row['account'], 'open' => $row['open'], 'expected_fee' => $row['fee'], 'fee' => $row['fee'],
-                'refund' => Money::zero(), 'pending' => Money::zero(), 'nature' => null, 'note' => null,
+                'pending' => Money::zero(), 'nature' => null, 'note' => null,
             ], $rows),
         ], $groups), $submissionKey, $acknowledged, null, null);
     }
@@ -61,10 +61,10 @@ final readonly class CreateCardClearingsData
             $deposit.'amount' => $money,
             $deposit.'fee_confirmed' => ['sometimes', 'boolean'],
             $deposit.'fee_reason' => ['nullable', 'string', 'max:500'],
-            $deposit.'refunds' => ['sometimes', 'array', 'max:100'],
-            $deposit.'refunds.*.entry_id' => ['required', 'integer', 'min:1', 'distinct'],
-            $deposit.'refunds.*.amount' => $money,
-            $deposit.'refunds.*.open' => $money,
+            $deposit.'adjustments' => ['sometimes', 'array', 'max:100'],
+            $deposit.'adjustments.*.receivable_id' => ['required', 'integer', 'min:1', 'distinct'],
+            $deposit.'adjustments.*.amount' => $money,
+            $deposit.'adjustments.*.open' => $money,
             $deposit.'items' => ['required', 'array', 'min:1', 'max:'.self::LIMIT],
             $item.'receivable_id' => ['required', 'integer', 'min:1', 'distinct'],
             // A correção fica na conta original, e por isso não a confere.
@@ -72,7 +72,6 @@ final readonly class CreateCardClearingsData
             $item.'open' => $money,
             $item.'expected_fee' => $money,
             $item.'fee' => $money,
-            $item.'refund' => $money,
             $item.'pending' => $money,
             $item.'nature' => ['nullable', 'in:'.implode(',', array_column(CardPendingNature::cases(), 'value'))],
             $item.'note' => ['nullable', 'string', 'max:500'],
@@ -85,11 +84,11 @@ final readonly class CreateCardClearingsData
             $deposit.'reference' => 'Use até 60 caracteres.',
             $deposit.'amount' => 'Informe quanto caiu na conta.',
             $deposit.'fee_reason' => 'Use até 500 caracteres.',
-            $deposit.'refunds.*.amount' => 'Informe um valor válido.',
-            $deposit.'refunds.*.entry_id.distinct' => 'Esta devolução já está em outro depósito.',
+            $deposit.'adjustments.*.amount' => 'Informe um valor válido.',
+            $deposit.'adjustments.*.receivable_id.distinct' => 'Este estorno já está em outro depósito.',
             $item.'receivable_id.distinct' => 'Este recebível já está em outro depósito.',
             $item.'account_id' => 'Recarregue a página e tente de novo.',
-            $item.'fee' => 'Informe um valor válido.', $item.'refund' => 'Informe um valor válido.',
+            $item.'fee' => 'Informe um valor válido.',
             $item.'pending' => 'Informe um valor válido.', $item.'nature' => 'Escolha o motivo da diferença.',
             'replace_reason' => 'Explique o motivo, com ao menos 5 caracteres.',
             'submission_key' => 'Recarregue a página e tente de novo.',
@@ -104,14 +103,14 @@ final readonly class CreateCardClearingsData
                 'effective_on' => CarbonImmutable::parse($row['effective_on']), 'reference' => $row['reference'] ?? null,
                 'amount' => Money::of($row['amount']), 'fee_confirmed' => (bool) ($row['fee_confirmed'] ?? false),
                 'fee_reason' => $row['fee_reason'] ?? null,
-                'refunds' => array_map(static fn (array $refund): array => [
-                    'amount' => Money::of($refund['amount']), 'open' => Money::of($refund['open']),
-                ], array_column($row['refunds'] ?? [], null, 'entry_id')),
+                'adjustments' => array_map(static fn (array $row): array => [
+                    'amount' => Money::of($row['amount']), 'open' => Money::of($row['open']),
+                ], array_column($row['adjustments'] ?? [], null, 'receivable_id')),
                 'items' => array_values(array_map(static fn (array $part): array => [
                     'receivable_id' => (int) $part['receivable_id'],
                     'account' => isset($part['account_id']) ? (int) $part['account_id'] : null, 'open' => Money::of($part['open']),
                     'expected_fee' => Money::of($part['expected_fee']), 'fee' => Money::of($part['fee']),
-                    'refund' => Money::of($part['refund']), 'pending' => Money::of($part['pending']),
+                    'pending' => Money::of($part['pending']),
                     'nature' => $part['nature'] ?? null, 'note' => $part['note'] ?? null,
                 ], $row['items'])),
             ], $values['deposits'])),

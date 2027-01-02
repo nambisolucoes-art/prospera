@@ -45,10 +45,10 @@
 .clearing__hint { margin: -4px 0 8px; }
 .clearing__notice { margin: 0 0 8px; font-size: 12px; }
 .clearing .business-form__short-control { max-width: none; }
-.clearing__refunds { min-width: 0; margin: 4px 0 8px; padding: 0; border: 0; }
-.clearing__refunds > legend { margin-bottom: 6px; padding: 0; border: 0; font-size: 12px; font-weight: 600; }
-.clearing__refund { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
-.clearing__refund > .formField { flex: 0 1 160px; }
+.clearing__adjustments { min-width: 0; margin: 4px 0 8px; padding: 0; border: 0; }
+.clearing__adjustments > legend { margin-bottom: 6px; padding: 0; border: 0; font-size: 12px; font-weight: 600; }
+.clearing__adjustment { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.clearing__adjustment > .formField { flex: 0 1 160px; }
 .clearing__row { padding-block: 8px; border-bottom: 1px solid var(--bold-color-border); }
 .clearing__row > p { margin: 0 0 6px; font-size: 12px; }
 .clearing__impeded { margin-bottom: 12px; }
@@ -105,7 +105,8 @@
 }
 
 .card-account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding-top: 7px; }
-.card-missing { display: block; white-space: normal; }
+.card-missing { display: block; color: #8a5a00; white-space: normal; }
+.card-guidance { margin-bottom: 16px; padding: 8px 12px; border: 1px solid var(--prospera-inspection-border); background: var(--prospera-inspection-background); color: var(--prospera-inspection-text); font-size: 13px; }
 @media (max-width: 560px) { .business-list__table td[data-column="name"] .business-list__cell:has(> .card-missing) { display: block; overflow-wrap: anywhere; white-space: normal; } }
 
 /* O que sai das colunas no celular, nos mesmos limites delas. */

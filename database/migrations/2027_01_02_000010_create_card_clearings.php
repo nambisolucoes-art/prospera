@@ -7,10 +7,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** Depósitos da operadora, devoluções no cartão e recebíveis anteriores ao sistema (plano 005, F13). */
+/** Depósitos da operadora, ajustes por estorno de venda e recebíveis anteriores ao sistema (plano 005, F13). */
 return new class extends Migration
 {
-    private const IMMUTABLE = ['card_clearing_items', 'card_clearings', 'card_receivable_cancellations'];
+    private const IMMUTABLE = ['card_clearing_items', 'card_clearing_adjustments', 'card_clearings'];
 
     public function up(): void
     {
@@ -23,10 +23,6 @@ return new class extends Migration
         Schema::table('card_receivables', function (Blueprint $table): void {
             $table->decimal('cleared_fee', 14, 2)->default(0);
         });
-        Schema::table('financial_entries', function (Blueprint $table): void {
-            // Devolução que a operadora vai descontar de um depósito.
-            $table->foreignId('card_transaction_id')->nullable()->index()->constrained('card_transactions')->restrictOnDelete();
-        });
 
         Schema::create('card_clearings', function (Blueprint $table): void {
             $table->id();
@@ -38,7 +34,7 @@ return new class extends Migration
             $table->string('account_name', 80);
             $table->date('effective_on');
             $table->string('reference', 120)->nullable();
-            foreach (['gross', 'fee', 'refunds', 'deposited'] as $column) {
+            foreach (['gross', 'fee', 'adjustments', 'deposited'] as $column) {
                 $table->decimal($column, 14, 2);
             }
             $table->decimal('expected_fee', 14, 2);
@@ -58,7 +54,7 @@ return new class extends Migration
             $this->scope($table);
             $table->unsignedBigInteger('clearing_id');
             $table->foreignId('receivable_id')->constrained('card_receivables')->restrictOnDelete();
-            foreach (['gross', 'expected_fee', 'fee', 'refund', 'net', 'pending'] as $column) {
+            foreach (['gross', 'expected_fee', 'fee', 'net', 'pending'] as $column) {
                 $table->decimal($column, 14, 2);
             }
             $table->string('nature', 16)->nullable();
@@ -68,13 +64,16 @@ return new class extends Migration
                 ->on('card_clearings')->restrictOnDelete();
         });
 
-        Schema::create('card_receivable_cancellations', function (Blueprint $table): void {
+        // Venda estornada depois de compensada: o que a operadora descontou neste depósito.
+        Schema::create('card_clearing_adjustments', function (Blueprint $table): void {
             $table->id();
             $this->scope($table);
-            $table->foreignId('payment_id')->constrained('financial_settlement_payments')->restrictOnDelete();
-            $table->foreignId('receivable_id')->constrained('card_receivables')->restrictOnDelete();
+            $table->unsignedBigInteger('clearing_id');
+            $table->foreignId('receivable_id')->index()->constrained('card_receivables')->restrictOnDelete();
             $table->decimal('amount', 14, 2);
-            $table->unique(['payment_id', 'receivable_id']);
+            $table->unique(['clearing_id', 'receivable_id']);
+            $table->foreign(['clearing_id', 'company_id', 'account_id'])->references(['id', 'company_id', 'account_id'])
+                ->on('card_clearings')->restrictOnDelete();
         });
 
         $this->protect();
@@ -82,10 +81,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::table('card_clearings')->exists() || DB::table('card_receivable_cancellations')->exists()
-            || DB::table('card_transactions')->whereNotNull('operation_id')->exists()
-            || DB::table('financial_entries')->whereNotNull('card_transaction_id')->exists()) {
-            throw new RuntimeException('Há depósitos, cargas ou devoluções de cartão gravados. Restaure um backup para reverter.');
+        if (DB::table('card_clearings')->exists()
+            || DB::table('card_transactions')->whereNotNull('operation_id')->exists()) {
+            throw new RuntimeException('Há depósitos ou cargas de cartão gravados. Restaure um backup para reverter.');
         }
         foreach (self::IMMUTABLE as $name) {
             Schema::drop($name);
@@ -94,11 +92,6 @@ return new class extends Migration
             DB::statement('ALTER TABLE card_transactions DROP CONSTRAINT card_transactions_source_check');
             DB::statement('ALTER TABLE card_receivables DROP CONSTRAINT card_receivables_cleared_fee_check');
         }
-        Schema::table('financial_entries', function (Blueprint $table): void {
-            $table->dropForeign(['card_transaction_id']);
-            $table->dropIndex(['card_transaction_id']);
-            $table->dropColumn('card_transaction_id');
-        });
         Schema::table('card_receivables', function (Blueprint $table): void {
             $table->dropColumn('cleared_fee');
         });
@@ -139,18 +132,18 @@ return new class extends Migration
             'card_transactions' => ['source' => '(payment_id IS NULL) <> (operation_id IS NULL)'],
             'card_receivables' => ['cleared_fee' => 'cleared_fee BETWEEN 0 AND cleared_amount'],
             'card_clearings' => [
-                'values' => 'gross > 0 AND fee >= 0 AND refunds >= 0 AND deposited >= 0 AND expected_fee >= 0
-                    AND gross = fee + refunds + deposited',
+                'values' => 'gross > 0 AND fee >= 0 AND adjustments >= 0 AND deposited >= 0 AND expected_fee >= 0
+                    AND gross = fee + adjustments + deposited',
                 'fee' => '(fee > 0) = (fee_entry_id IS NOT NULL)',
                 'reason' => 'fee = expected_fee OR fee_reason IS NOT NULL',
             ],
             'card_clearing_items' => [
-                'values' => 'gross > 0 AND expected_fee >= 0 AND fee >= 0 AND refund >= 0 AND net >= 0 AND pending >= 0
-                    AND gross = fee + refund + net',
+                'values' => 'gross > 0 AND expected_fee >= 0 AND fee >= 0 AND net >= 0 AND pending >= 0
+                    AND gross = fee + net',
                 'nature' => "(pending > 0) = (nature IS NOT NULL) AND (nature IS NULL OR nature IN
                     ('partial', 'retention', 'advance', 'dispute', 'cancellation', 'unidentified'))",
             ],
-            'card_receivable_cancellations' => ['amount' => 'amount > 0'],
+            'card_clearing_adjustments' => ['amount' => 'amount > 0'],
         ] as $name => $checks) {
             foreach ($checks as $check => $rule) {
                 DB::statement("ALTER TABLE {$name} ADD CONSTRAINT {$name}_{$check}_check CHECK ({$rule})");

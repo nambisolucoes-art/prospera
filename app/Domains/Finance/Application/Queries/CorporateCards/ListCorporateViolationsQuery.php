@@ -26,25 +26,15 @@ final readonly class ListCorporateViolationsQuery
             $found[] = "Compra no cartão #{$id}: não confere com a baixa.";
         }
 
-        $cancelled = DB::table('corporate_card_charge_cancellations as part')
-            ->join('financial_settlement_payments as payment', 'payment.id', '=', 'part.payment_id')
-            ->whereNotExists(fn ($query) => $query->from('financial_settlements as reversal')
-                ->whereColumn('reversal.reverses_settlement_id', 'payment.settlement_id'))
-            ->groupBy('part.charge_id')->select('part.charge_id')->selectRaw('SUM(part.amount) as amount');
-        $charges = DB::table('corporate_card_charges as charge')->leftJoinSub($cancelled, 'cancelled', 'cancelled.charge_id', '=', 'charge.id')
-            ->whereRaw('ROUND(charge.cancelled_amount - COALESCE(cancelled.amount, 0), 2) <> 0')->pluck('charge.id');
-        foreach ($charges as $id) {
-            $found[] = "Parcela do cartão #{$id}: o valor cancelado não confere com as devoluções.";
-        }
-
-        $credits = DB::table('corporate_card_charges as charge')
-            ->join('financial_settlement_payments as payment', 'payment.id', '=', 'charge.payment_id')
-            ->leftJoin('financial_settlements as reversal', 'reversal.reverses_settlement_id', '=', 'payment.settlement_id')
-            ->where('charge.direction', 'credit')->groupBy('payment.id', 'payment.amount')
-            ->havingRaw('ROUND(SUM(charge.amount) - payment.amount, 2) <> 0
-                OR SUM(CASE WHEN (charge.reversal_operation_id IS NULL) <> (reversal.id IS NULL) THEN 1 ELSE 0 END) > 0')->pluck('payment.id');
+        // Da compra estornada, o que ficou em fatura precisa ter o mesmo valor em crédito.
+        $credits = DB::table('corporate_card_charges as charge')->join('corporate_card_purchases as purchase', 'purchase.id', '=', 'charge.purchase_id')
+            ->groupBy('purchase.id', 'purchase.reversal_operation_id')
+            ->havingRaw("(purchase.reversal_operation_id IS NULL AND SUM(CASE WHEN charge.direction = 'credit'
+                    OR charge.reversal_operation_id IS NOT NULL THEN 1 ELSE 0 END) > 0)
+                OR (purchase.reversal_operation_id IS NOT NULL AND ROUND(SUM(CASE WHEN charge.reversal_operation_id IS NOT NULL THEN 0
+                    WHEN charge.direction = 'credit' THEN -charge.amount ELSE charge.amount END), 2) <> 0)")->pluck('purchase.id');
         foreach ($credits as $id) {
-            $found[] = "Crédito no cartão, forma #{$id}: não confere com a devolução.";
+            $found[] = "Compra no cartão #{$id}: o crédito não confere com o estorno.";
         }
 
         $bills = DB::table('corporate_card_bills as bill')
@@ -59,7 +49,7 @@ final readonly class ListCorporateViolationsQuery
 
         $billed = CorporateChargeQuery::base()->whereNotNull('bill.id')
             ->where(fn ($query) => $query->whereRaw('ROUND(billed.amount - ('.CorporateChargeQuery::NET.'), 2) <> 0')
-                ->orWhereNotNull('purchase.reversal_operation_id')->orWhereNotNull('charge.reversal_operation_id')
+                ->orWhereNotNull('charge.reversal_operation_id')
                 ->orWhereRaw(CorporateChargeQuery::REFUNDED))->pluck('charge.id');
         foreach ($billed as $id) {
             $found[] = "Parcela do cartão #{$id}: mudou depois de entrar na fatura.";

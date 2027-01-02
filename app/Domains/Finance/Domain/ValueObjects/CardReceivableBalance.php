@@ -14,31 +14,24 @@ final readonly class CardReceivableBalance
     /** @param \stdClass $row Linha de `card_receivables` */
     public static function of(\stdClass $row): self
     {
-        $gross = Money::of($row->gross);
-        $cancelled = Money::of($row->cancelled_amount);
-        $open = $gross->minus(Money::of($row->cleared_amount))->minus($cancelled);
+        $open = Money::of($row->gross)->minus(Money::of($row->cleared_amount));
         if (! $open->isPositive()) {
             return new self(Money::zero(), Money::zero());
         }
-        $due = self::fee($row)->minus(Money::of($row->cleared_fee));
+        $due = Money::of($row->fee)->minus(Money::of($row->cleared_fee));
 
         return new self($open, Money::cents(max(0, min($due->cents, $open->cents))));
     }
 
     /**
-     * Taxa prevista sobre o que não foi cancelado. O cancelamento leva junto a parte percentual; a fixa é da operação e continua.
+     * Venda estornada depois de compensada: o que a operadora ainda vai descontar.
      *
-     * @param  \stdClass  $row  Linha de `card_receivables`
+     * @param  \stdClass  $row  Linha de `card_receivables` com `reversal_operation_id` da venda
      */
-    public static function fee(\stdClass $row): Money
+    public static function adjustment(\stdClass $row): Money
     {
-        $kept = Money::of($row->gross)->minus(Money::of($row->cancelled_amount));
-        if (! $kept->isPositive()) {
-            return Money::zero();
-        }
-        $fixed = Money::of($row->fixed_fee);
-
-        return Money::of($row->fee)->minus($fixed)->allocate([$kept->cents, Money::of($row->cancelled_amount)->cents])[0]->plus($fixed);
+        return $row->reversal_operation_id === null ? Money::zero()
+            : Money::of($row->cleared_amount)->minus(Money::of($row->adjusted_amount));
     }
 
     public function net(): Money

@@ -3,3 +3,5 @@
 .action-menu__item:focus-visible { outline: 2px solid var(--bold-color-primary); outline-offset: -2px; }
 .action-menu__item[aria-disabled="true"] { color: var(--bold-color-legacy-muted); cursor: default; }
 .action-menu > .selectControl__menu { min-width: 190px; }
+/* O menu é o último da barra em várias telas: abre para a esquerda, sem sair do quadro. */
+@media (min-width: 768px) { .action-menu > .selectControl__menu { inset-inline: auto 0; width: max-content; } }

@@ -21,7 +21,7 @@ enum CorporateChargeStatus: string
             self::Unbilled => 'A faturar',
             self::Billed => 'Faturada',
             self::Paid => 'Paga',
-            self::Cancelled => 'Cancelada',
+            self::Cancelled => 'Estornada',
             self::Refunded => 'Reembolsada',
         };
     }

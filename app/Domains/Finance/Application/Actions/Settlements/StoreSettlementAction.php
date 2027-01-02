@@ -13,7 +13,7 @@ use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Grava uma quitação, devolução ou abatimento de um lançamento dentro de uma operação já lançada, e atualiza o valor
+ * Grava a quitação de um lançamento dentro de uma operação já lançada, e atualiza o valor
  * quitado das parcelas. Interna: quem chama valida limites, trava e autoriza.
  */
 final readonly class StoreSettlementAction
@@ -21,8 +21,6 @@ final readonly class StoreSettlementAction
     public function __construct(private CardPositionQuery $position) {}
 
     /**
-     * @param  'settlement'|'refund'|'abatement'  $purpose
-     * @param  1|-1  $sign  Negativo reabre o saldo da parcela
      * @param  array<int,array{principal:Money,discount?:Money,interest?:Money,fine?:Money}>  $installments
      * @param  list<SettlementPayment>  $payments
      * @param  list<array<string,mixed>>  $parts
@@ -31,8 +29,6 @@ final readonly class StoreSettlementAction
         FinanceContext $context,
         FinancialEntry $entry,
         FinancialOperation $operation,
-        string $purpose,
-        int $sign,
         array $installments,
         array $payments,
         array $parts,
@@ -40,7 +36,7 @@ final readonly class StoreSettlementAction
     ): void {
         $settlementId = DB::table('financial_settlements')->insertGetId([
             'entry_id' => $entry->id, 'account_id' => $entry->account_id, 'company_id' => $entry->company_id,
-            'operation_id' => $operation->id, 'direction' => $entry->direction->value, 'purpose' => $purpose, 'sign' => $sign,
+            'operation_id' => $operation->id, 'direction' => $entry->direction->value, 'purpose' => 'settlement', 'sign' => 1,
             'effective_on' => $operation->effective_on->toDateString(), 'notes' => $notes, 'created_at' => now(),
         ]);
         $scope = ['settlement_id' => $settlementId, 'account_id' => $entry->account_id];
@@ -55,7 +51,7 @@ final readonly class StoreSettlementAction
                 'interest' => ($row['interest'] ?? Money::zero())->decimal(),
                 'fine' => ($row['fine'] ?? Money::zero())->decimal(),
             ]);
-            $settled = Money::cents(Money::of($saved->get($id)?->settled_amount)->cents + $sign * $row['principal']->cents);
+            $settled = Money::cents(Money::of($saved->get($id)?->settled_amount)->cents + $row['principal']->cents);
             DB::table('financial_installments')->where('id', $id)->update(['settled_amount' => $settled->decimal(), 'changed_at' => now()]);
         }
 

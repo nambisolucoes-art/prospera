@@ -43,14 +43,16 @@ final readonly class LockFinancialResourcesAction
 
         DB::table('financial_operations')->where('company_id', $context->companyId)->whereIn('id', $operationIds)
             ->orderBy('id')->lockForUpdate()->pluck('id');
-        // Venda e depois repasses, como no Ajustar agenda: os da baixa, da carga, do depósito e do cancelamento.
+        // Venda e depois repasses, como no Ajustar agenda: os da baixa, da carga, do depósito e dos estornos descontados.
         $payments = DB::table('financial_settlement_payments as payment')
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'payment.settlement_id')
             ->whereIn('settlement.operation_id', $operationIds)->select('payment.id');
         $touched = DB::table('card_clearing_items as item')
             ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
             ->whereIn('clearing.operation_id', $operationIds)->select('item.receivable_id')
-            ->union(DB::table('card_receivable_cancellations')->whereIn('payment_id', $payments)->select('receivable_id'));
+            ->union(DB::table('card_clearing_adjustments as item')
+                ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
+                ->whereIn('clearing.operation_id', $operationIds)->select('item.receivable_id'));
         $sales = DB::table('card_transactions')->where('company_id', $context->companyId)->where(fn ($query) => $query
             ->whereIn('id', $saleIds)->orWhereIn('payment_id', $payments)->orWhereIn('operation_id', $operationIds)
             ->orWhereIn('id', DB::table('card_receivables')->whereIn('id', $touched)->select('transaction_id')))

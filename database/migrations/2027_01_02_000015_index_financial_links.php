@@ -10,14 +10,12 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private const LINKS = [
-        'financial_entries' => ['refund_of_entry_id', 'related_entry_id'],
+        'financial_entries' => ['related_entry_id'],
         'financial_settlement_payments' => ['movement_id'],
         'card_transactions' => ['reversal_operation_id'],
         'card_clearing_items' => ['receivable_id'],
-        'card_receivable_cancellations' => ['receivable_id'],
         'corporate_card_purchases' => ['reversal_operation_id'],
         'corporate_card_charges' => ['reversal_operation_id'],
-        'corporate_card_charge_cancellations' => ['charge_id'],
         'corporate_card_charge_revisions' => ['purchase_id'],
         'corporate_card_credit_refunds' => ['charge_id'],
     ];

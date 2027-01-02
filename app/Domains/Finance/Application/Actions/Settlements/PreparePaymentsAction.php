@@ -15,16 +15,14 @@ use Illuminate\Container\Attributes\Tag;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Confere as formas de uma baixa ou devolução e acha quem executa cada uma. Interna: nada é gravado aqui. */
+/** Confere as formas de uma baixa e acha quem executa cada uma. Interna: nada é gravado aqui. */
 final readonly class PreparePaymentsAction
 {
     /** @param iterable<SettlementPaymentHandler> $handlers */
     public function __construct(#[Tag('finance.payment-handler')] private iterable $handlers) {}
 
     /**
-     * @param  EntryDirection  $flow  Receber ou pagar: na devolução, é o lado contrário do lançamento
      * @param  array<int,array<string,mixed>>  $lines  A posição identifica o campo de erro
-     * @param  bool  $cards  A devolução só sai ou entra direto de caixa ou banco
      * @return array{payments:list<SettlementPayment>,errors:array<string,string>,total:Money}
      */
     public function execute(
@@ -33,7 +31,6 @@ final readonly class PreparePaymentsAction
         array $lines,
         CarbonImmutable $on,
         string $prefix,
-        bool $cards = true,
     ): array {
         $methods = DB::table('payment_methods')->where('account_id', $context->accountId)
             ->whereIn('id', array_column($lines, 'payment_method_id'))->get()->keyBy('id');
@@ -57,7 +54,7 @@ final readonly class PreparePaymentsAction
             }
             $handler = null;
             foreach ($this->handlers as $candidate) {
-                if (($cards || $behavior === SettlementBehavior::Direct) && $candidate->supports($flow, $behavior)) {
+                if ($candidate->supports($flow, $behavior)) {
                     $handler = $candidate;
                 }
             }

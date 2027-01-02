@@ -12,7 +12,6 @@ return new class extends Migration
 {
     private const IMMUTABLE = [
         'corporate_card_credit_refunds', 'corporate_card_bill_payments', 'corporate_card_charge_revisions',
-        'corporate_card_charge_cancellations',
     ];
 
     public function up(): void
@@ -83,27 +82,18 @@ return new class extends Migration
             $table->unsignedBigInteger('purchase_id');
             $table->string('direction', 8);
             $table->unsignedSmallInteger('sequence');
-            // Crédito: linha da devolução que o criou.
-            $table->foreignId('payment_id')->nullable()->index()->constrained('financial_settlement_payments')->restrictOnDelete();
+            // Crédito: o estorno que o criou, quando a parcela já estava em fatura fechada.
+            $table->foreignId('operation_id')->nullable()->index()->constrained('financial_operations')->restrictOnDelete();
             $table->date('posted_on');
             $table->date('closing_on');
             $table->date('due_on');
             $table->decimal('amount', 14, 2);
-            $table->decimal('cancelled_amount', 14, 2)->default(0);
+            // Parcela que o estorno da compra tirou da agenda.
             $table->foreignId('reversal_operation_id')->nullable()->constrained('financial_operations')->restrictOnDelete();
             $table->unique(['purchase_id', 'direction', 'sequence']);
             $table->index(['card_id', 'closing_on', 'id']);
             $table->foreign(['purchase_id', 'company_id', 'account_id'])->references(['id', 'company_id', 'account_id'])
                 ->on('corporate_card_purchases')->restrictOnDelete();
-        });
-
-        Schema::create('corporate_card_charge_cancellations', function (Blueprint $table): void {
-            $table->id();
-            $this->scope($table);
-            $table->foreignId('payment_id')->constrained('financial_settlement_payments')->restrictOnDelete();
-            $table->foreignId('charge_id')->constrained('corporate_card_charges')->restrictOnDelete();
-            $table->decimal('amount', 14, 2);
-            $table->unique(['payment_id', 'charge_id']);
         });
 
         Schema::create('corporate_card_charge_revisions', function (Blueprint $table): void {
@@ -231,10 +221,9 @@ return new class extends Migration
                 OR payment_account_id <> financial_account_id)",
             'corporate_card_purchases' => $days.' AND total > 0 AND installments > 0
                 AND (payment_id IS NULL) <> (operation_id IS NULL)',
-            'corporate_card_charges' => "amount > 0 AND cancelled_amount BETWEEN 0 AND amount AND due_on >= closing_on
-                AND ((direction = 'charge' AND payment_id IS NULL AND reversal_operation_id IS NULL)
-                    OR (direction = 'credit' AND payment_id IS NOT NULL AND cancelled_amount = 0))",
-            'corporate_card_charge_cancellations' => 'amount > 0',
+            'corporate_card_charges' => "amount > 0 AND due_on >= closing_on
+                AND ((direction = 'charge' AND operation_id IS NULL)
+                    OR (direction = 'credit' AND operation_id IS NOT NULL AND reversal_operation_id IS NULL))",
             'corporate_card_bills' => 'total >= 0 AND (printed_total IS NULL OR printed_total >= 0) AND due_on >= closed_on
                 AND (reopened_at IS NULL) = (reopened_by IS NULL) AND (reopened_at IS NULL) = (reopen_reason IS NULL)',
             'corporate_card_bill_charges' => 'amount <> 0',

@@ -53,7 +53,6 @@ final readonly class ReverseSettlementAction
                     checkBalances: false,
                     submissionId: $submissionId,
                 );
-                $this->undo->ensureRefundsCovered($entry);
                 $adjustments = $data->withAdjustments
                     ? $this->reverseAdjustments->execute($context, $reversal, $data->reason, $submissionId) : [];
                 $this->ensureBalances->execute([$reversal->id, ...$adjustments]);

@@ -125,10 +125,15 @@
   gap: 8px;
 }
 
+/* Os nomes cabem inteiros: a lista pode passar da largura do campo, sem sair da tela. */
+.selectControl--checklist > .selectControl__menu {
+  inset-inline: var(--select-menu-offset, 0px) auto;
+  width: max(100%, min(230px, calc(100vw - 16px)));
+}
 .selectControl__checklist {
-  max-height: 210px;
-  overflow-y: auto;
-  padding: 3px 10px;
+  max-height: 320px;
+  overflow: hidden auto;
+  padding: 6px 14px;
 }
 
 .selectControl__checklist .checkbox { margin-block: 6px; }

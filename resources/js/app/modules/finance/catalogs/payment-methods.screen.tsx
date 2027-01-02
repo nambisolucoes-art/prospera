@@ -32,7 +32,7 @@ export default function PaymentMethods({ behaviors, suggestions, ...page }: Cata
   suggestions: string[];
 }) {
   const label = (side: Behavior[], value: string | null) => side.find((option) => option.value === value)?.label ?? 'Não se usa';
-  return <FinancialCatalog page={page} title="Formas de pagamento" singular="forma de pagamento" tour="payment-methods"
+  return <FinancialCatalog page={page} title="Formas de pagamento e recebimento" singular="forma de pagamento" tour="payment-methods"
     path="@/financeiro/formas-de-pagamento" suggestions={suggestions} columns={[
       { id: 'name', label: 'Nome', width: 220, compact: true, render: (row) => row.name },
       { id: 'receipt', label: 'Ao receber', width: 260, render: (row) => label(behaviors.receipt, row.receipt_behavior)

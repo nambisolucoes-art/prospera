@@ -23,7 +23,7 @@ Este documento complementa o [plano 004](004-modulo-financeiro.md) e forma com e
 4. **`settlement_effect` deixa de existir.** Cada forma passa a ter um comportamento ao receber e outro ao pagar, porque "Cartão de crédito" não faz a mesma coisa nos dois lados [R].
 5. **Saldo nunca é digitado.** É a soma dos movimentos, que não podem ser alterados nem apagados. Corrigir é estornar [R]. Ver o saldo tem permissão própria, separada de usar a conta [D].
 6. **Taxa de cartão é despesa comum**, criada na compensação pelo valor que o operador identificou. Diferença sem explicação fica pendente no recebível e nunca vira taxa [D].
-7. **Quatro operações que não se confundem:** estorno corrige registro errado; devolução restitui dinheiro; renegociação encerra o saldo e gera um título novo; cancelamento encerra o título [D].
+7. **Três operações que não se confundem:** estorno desfaz uma baixa, qualquer que seja o motivo; renegociação encerra o saldo e gera um título novo; cancelamento encerra o título [D]. Não existe devolução à parte (6.10).
 8. **Cartão da empresa quita o fornecedor e cria dívida com o emissor.** Fechar a fatura só agrupa o que já existe. Pagar a fatura reduz banco e dívida. Nenhum dos dois cria despesa [D].
 9. **Contas a pagar usa o mesmo motor e a mesma ficha de contas a receber**, com a seção Outros valores para frete, custos, despesas e desconto geral [D].
 
@@ -40,7 +40,7 @@ As decisões de produto estão encerradas na seção 18. As contábeis continuam
 | 5.4 | `due_on` | `due_on` é o vencimento vigente, e `original_due_on` guarda o primeiro. Seção 6.4 | Edição do vencimento |
 | 5.4 e 5.5 | Forma prevista | Rótulo **Forma de cobrança prevista**, opcional | Decisão P3 |
 | 5.2 | `idempotency_key` e `request_hash` no lançamento | Tabela `financial_submissions`, única para o motor | Um lote gera várias operações com uma só chave |
-| 5.2 | Sem origem | `origin`: `manual`, `card_fee` ou `refund`. Técnico. Contraparte cruzada só em `refund` | Taxa não pode ser editada à mão. Devolução usa a mesma pessoa (6.10) |
+| 5.2 | Sem origem | `origin`: `manual`, `card_fee`, `freight` ou `renegotiated`. Técnico | Taxa não pode ser editada à mão |
 | 5.4 | `settled_amount` adiado | Entra junto com a quitação | Agora há quem o escreva |
 | 5.6 | `for_receipt`, `for_payment`, `settlement_effect` | `receipt_behavior`, `payment_behavior` | Seção 5 |
 | 5.7 | Seis parâmetros, só plano de contas | Treze parâmetros, com rateio herdado ou próprio | Seção 6.5 |
@@ -56,7 +56,7 @@ As decisões de produto estão encerradas na seção 18. As contábeis continuam
 | 12 | E0 a E9 | F0 a F18, com correspondência. Seção 15 | Novas dependências |
 | 15 | P1 a P10, C1 a C6 | Matriz única. Seção 18 | Uma só lista de decisões |
 
-O lançamento ganha `origin`, `refund_of_entry_id` e `competence`, perde `establishment_id`, e o CHECK de contraparte passa a aceitar a devolução. Continuam sem alteração: as demais colunas do lançamento, herança, valores, rateio, parcelas, gerador, simulação, numeração, datas, listagem por parcela, retratos históricos e os 39 cenários, com as adaptações listadas na seção 16.
+O lançamento ganha `origin` e `competence` e perde `establishment_id`. Continuam sem alteração: as demais colunas do lançamento, herança, valores, rateio, parcelas, gerador, simulação, numeração, datas, listagem por parcela, retratos históricos e os 39 cenários, com as adaptações listadas na seção 16.
 
 ### 2.2 Contexto financeiro da primeira versão
 
@@ -96,7 +96,7 @@ O lançamento ganha `origin`, `refund_of_entry_id` e `competence`, perde `establ
 | Saldo | Oculto para quem era de uma unidade | Permissão própria, para qualquer conta (7.4) |
 | Competência | Dependia do contador | Campo mês e ano (6.6) |
 | Baixa | Histórico com formas em texto corrido | Cada linha com sua conta, referência e repasses (6.9) |
-| Devolução | Lançamento oposto | Dois efeitos e três caminhos para cartão (6.10) |
+| Devolução | Lançamento oposto | Deixou de existir em 01/01/2027. Toda reversão de baixa é estorno (6.10) |
 | Reparcelamento | Bloqueado | Substituído em 01/01/2027: a data é editada na parcela (6.4), e a renegociação gera um título novo com as parcelas escolhidas (6.8) |
 | Cartão | Simulação só de leitura | Datas e valores editáveis antes de salvar (8.3) |
 | Diferença no depósito | Virava taxa | Fica pendente. Taxa é informada à parte (8.4) |
@@ -205,8 +205,7 @@ Cabeçalho imutável do fato financeiro.
 | Operação | Soma dos movimentos |
 | --- | --- |
 | Transferência | 0 |
-| Compensação de cartão | Menos a taxa cobrada e as devoluções descontadas |
-| Devolução | Igual ao dinheiro devolvido: negativa quando devolvemos ao cliente, positiva quando o fornecedor nos devolve ou credita o cartão. O abatimento de saldo não movimenta |
+| Compensação de cartão | Menos a taxa cobrada e os estornos que a operadora descontou |
 | Pagamento de fatura e reembolso do emissor | 0 |
 | Quitação | Igual à soma das formas que movem conta: positiva ao receber, negativa ao pagar |
 | Saldo inicial e ajuste | Igual ao valor informado ou à diferença calculada, em uma só conta |
@@ -251,18 +250,17 @@ Ordem global de travas. Ninguém trava para trás:
 
 - Espelho exato da original, montado pelo servidor. Sem estorno parcial.
 - Uma operação só pode ser estornada uma vez. Estorno não se estorna: registra-se de novo.
-- **Estorno é só para erro de registro [D].** Usa a data original, porque o fato nunca ocorreu [R, P13]. A tela avisa quando saldos passados vão mudar.
-- **Devolver dinheiro não é estorno [D].** O recebimento existiu. Ver 6.10. A tela de estorno pergunta "O dinheiro chegou a entrar?" e, se sim, leva à devolução.
+- **Um único motor para qualquer motivo [D].** Lançamento errado, dinheiro devolvido ao cliente, pagamento registrado por engano ou desistência da compra: a operação é sempre o estorno. O motivo é texto de auditoria e nunca muda o que acontece. A tela não pergunta se o dinheiro entrou ou saiu.
+- **Data original [D].** O estorno entra na data da baixa, e a tela avisa quando saldos passados vão mudar. **É uma correção retroativa**, também quando o motivo informado for devolução ao cliente: o extrato daquele dia passa a mostrar que o dinheiro não entrou, e não uma saída no dia em que ele voltou. Consequência aceita pelo responsável em 01/01/2027, a levar ao contador (C12).
 - **Motivo obrigatório.** Responsável, data, hora e motivo ficam na operação de estorno e **aparecem no histórico da baixa** [D]. A homologação mostrou que o protótipo não exibia o motivo.
 - **Não cancela o título [D].** Ele volta a Em aberto ou Parcial, conforme as baixas que continuam válidas.
-- Estornar um recebimento é recusado se deixar o quitado abaixo do já devolvido, **ou se algum repasse gerado por ele já teve valor cancelado na operadora**. Nos dois casos, estorna-se antes a devolução. Vale também para Corrigir. Sem a segunda regra, a conta da maquineta ficaria negativa.
-- **Estornar uma devolução** é recusado se uma baixa posterior já ocupou o saldo que ela reabriu. O quitado nunca passa do valor da parcela nem fica abaixo de zero.
 - O efeito em cada conta é somado **por operação** antes de verificar se o caixa ficaria negativo. Duas linhas no mesmo caixa contam juntas.
 - **Ajuste posterior:** registro ou estorno com data igual ou anterior a um ajuste exige confirmação e lista os ajustes atingidos. `counted_balance` e `computed_balance` não mudam, e o ajuste passa a mostrar "Conferência anterior a movimento retroativo" [D]. No estorno, a tela também oferece estornar o ajuste junto. Sem isso, estornar um recebimento duplicado que a contagem já corrigiu deixaria o caixa errado duas vezes.
 - **Corrigir** é uma ação só: estorna e registra de novo na mesma transação, com `replaces_operation_id`. O saldo negativo é conferido no **resultado final**, não no passo intermediário. Sem isso, trocar uma abertura de 500 por 480 seria recusado depois de gastar 450.
   Exige a permissão de estornar **e** a de criar aquele tipo de operação.
 - **Saldo inicial** é a única operação aceita na própria data de corte, inclusive no estorno e na correção. A data de corte precisa ser anterior ao primeiro movimento da conta, tanto ao criar quanto ao corrigir.
-- **Sem cascata.** Quitação com recebível já compensado, no todo ou em parte, é recusada, com a lista das compensações a estornar antes [D].
+- **Baixa com cartão já depositado ou já faturado também se estorna [D].** O que a operadora já pagou vira ajuste a descontar no próximo depósito (8.4). O que já entrou em fatura vira crédito na próxima (9.7). **Corrigir** é que exige desfazer antes o depósito ou a fatura, porque regravaria a venda.
+- **O que impede o estorno:** baixa já estornada, parcela com renegociação vigente e período bloqueado. A mensagem diz o que fazer.
 - Conta inativa precisa ser reativada para receber estorno, pois inativar exigiu saldo zero.
 
 ### 4.7 Período fechado
@@ -285,9 +283,9 @@ Ordem global de travas. Ninguém trava para trás:
 | Comportamento | O operador lê | Lado | Efeito ao quitar | Entrega |
 | --- | --- | --- | --- | --- |
 | `direct` | Entra ou sai direto de caixa ou banco | Ambos | Movimento em conta disponível | F8 |
-| `acquirer` | Passa pela maquineta | Receber. Na devolução, reduz os recebíveis da própria venda (6.10) | Recebíveis de cartão | F12 |
-| `withheld` | Retida no repasse do cartão | Pagar | Baixa a taxa ou a devolução descontada pela operadora. Só a compensação a usa | F13 |
-| `corporate_card` | Entra na fatura do cartão da empresa | Pagar. Na devolução, credita o cartão (9.7) | Obrigação com o emissor | F16A |
+| `acquirer` | Passa pela maquineta | Receber | Recebíveis de cartão | F12 |
+| `withheld` | Retida no repasse do cartão | Pagar | Baixa a taxa descontada pela operadora. Só a compensação a usa | F13 |
+| `corporate_card` | Entra na fatura do cartão da empresa | Pagar | Obrigação com o emissor | F16A |
 | `offset` | Encontro de contas | Ambos | Nenhum movimento | F17 |
 | `credit` | Usa crédito ou adiantamento | Ambos | Consome saldo de crédito | F17 |
 | `instrument` | Cheque | Ambos | Conta de cheques a compensar | F17 |
@@ -336,7 +334,7 @@ Uma parcela pode ter várias baixas, e uma baixa pode gerar vários repasses. Na
 
 | Tabela | Conteúdo |
 | --- | --- |
-| `financial_settlements` | `operation_id`, `entry_id`, `direction`, `effective_on`, `notes`, `reverses_settlement_id`, `sign`, `purpose` (quitação, devolução, abatimento, estorno). **Uma por lançamento dentro da operação**, única por `(operation_id, entry_id)`. Uma operação pode ter várias: a taxa e a devolução descontadas no mesmo depósito ou, no futuro, os dois lados da permuta |
+| `financial_settlements` | `operation_id`, `entry_id`, `direction`, `effective_on`, `notes`, `reverses_settlement_id`, `sign`, `purpose` (quitação ou estorno). **Uma por lançamento dentro da operação**, única por `(operation_id, entry_id)`. Uma operação pode ter várias, como, no futuro, os dois lados da permuta |
 | `financial_settlement_installments` | Parcela de cobrança, `principal`, `discount`, `interest`, `fine` |
 | `financial_settlement_payments` | Posição, forma, nome e comportamento da época, conta financeira, valor, `reference`. Sem unicidade por forma. Conta obrigatória em `direct`, `acquirer`, `withheld` e `corporate_card` |
 | `financial_settlement_apportionments` | Linha do lançamento ou acréscimo dela (6.11), plano e centro com retrato, tipo (principal, desconto, juros, multa) e valor |
@@ -346,7 +344,7 @@ Uma parcela pode ter várias baixas, e uma baixa pode gerar vários repasses. Na
 ### 6.2 Regras
 
 - **Principal** é o que sai do saldo, incluindo o desconto. Soma das formas = principal menos desconto mais juros mais multa.
-- Uma quitação cobre uma ou várias parcelas **de um lançamento**. Na tela, cada registro trata um lançamento por vez [R, P14]. Só a compensação e a devolução com abatimento criam várias quitações na mesma operação, uma por lançamento.
+- Uma quitação cobre uma ou várias parcelas **de um lançamento**. Na tela, cada registro trata um lançamento por vez [R, P14]. Só a compensação cria quitações de mais de um lançamento na mesma operação.
 - **Uma baixa tem uma data.** Pagamentos em dias diferentes são baixas diferentes [D]. Depois de salvar, a tela oferece registrar outra.
 - Cada linha da baixa gera o seu próprio movimento.
 - O vencimento não muda com baixa parcial [D].
@@ -407,9 +405,7 @@ Substitui as linhas correspondentes da matriz 7.1 do 004. As demais linhas de l�
 | Com vencimento já editado | Sim | Sim, no lápis | Não, há histórico | Sim | Sim |
 | Título com todas as parcelas encerradas e alguma renegociada | Não | Não | Não | Não, só observações | Não, antes estornar a renegociação |
 | Título gerado por renegociação, sem baixa | Sim, mantido o líquido | Sim, no lápis | Sim | Não. Descrição, documento, complemento e vendedor sim | Não. O caminho é estornar a renegociação |
-| Com devolução registrada | Não | Sim, no lápis, se houver saldo | Não | Não | Não |
-| Lançamento de taxa ou devolução | Não | Não | Não | Não | Só pelo estorno da operação que o criou |
-| Devolução a descontar, ainda não descontada | Não | Não | Não | Não | Sim, com motivo, **só sem baixa em dinheiro vigente**. Se parte já foi paga por caixa, estornar antes. Desfaz também o abatimento, na mesma transação |
+| Lançamento de taxa de cartão | Não | Não | Não | Não | Só ao desfazer a compensação que o criou |
 
 - A apropriação guarda plano, centro e valores próprios. Mudar o rateio depois do estorno não altera o que foi gravado.
 - A primeira quitação congela a numeração das parcelas em definitivo, inclusive no cadastro.
@@ -419,22 +415,21 @@ Substitui as linhas correspondentes da matriz 7.1 do 004. As demais linhas de l�
 
 ### 6.5 Parâmetros de classificação
 
-Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto financeiro** concedido e obtido, juros recebidos e pagos, multas recebidas e pagas, devoluções a clientes e de fornecedores (6.10) e, opcionais, frete, outros custos e outras despesas (6.11). A separação dos descontos existe para o caso de o contador exigir [C1]. A tela oferece "Usar a mesma conta do desconto comercial", que grava a escolha. Não há substituição silenciosa.
+Onze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto financeiro** concedido e obtido, juros recebidos e pagos, multas recebidas e pagas e, opcionais, frete, outros custos e outras despesas (6.11). A separação dos descontos existe para o caso de o contador exigir [C1]. A tela oferece "Usar a mesma conta do desconto comercial", que grava a escolha. Não há substituição silenciosa.
 
 - Valor maior que zero sem parâmetro válido é recusado no campo. Zero nunca exige [D].
 - **Centro de custos:** só o plano não atendia ao pedido de avaliar centro e rateio. Cada parâmetro ganha `allocation_mode`: **herdar** do lançamento (padrão) ou **rateio próprio**, em `financial_parameter_allocations`, com soma de 10000 pontos. O desconto comercial continua sempre com o rateio do item.
 - Lançamento antigo sem rateio pode ser quitado mesmo que o centro tenha se tornado obrigatório: o valor vai para "Não classificado", com aviso. A exigência é cobrada ao criar e editar, não ao receber.
 - Taxa de cartão não é parâmetro: a classificação vem do item de despesa da maquineta.
-- Os dois parâmetros de **devolução** aceitam Receita, Despesa ou Custo, aparecem na tela de configuração e são exigidos só quando a devolução reduz a venda ou a compra (6.10).
 
 ### 6.6 Competência
 
 `financial_entries.competence`, inteiro no formato AAAAMM, como `202612`, com CHECK de mês entre 1 e 12 [R]. Não há dia guardado, portanto não há dia a interpretar. Ordena, filtra por intervalo e agrupa igual nos dois bancos. Na API, `"2026-12"`. Na tela, `12/2026` [D].
 
 - Obrigatória. Sugerida pela emissão. Mudar a emissão atualiza a sugestão só enquanto o operador não a alterou.
-- Independente de vencimento e baixa. Baixa, estorno, devolução, mudança de vencimento e renegociação **nunca** a alteram [D].
+- Independente de vencimento e baixa. Baixa, estorno, mudança de vencimento e renegociação **nunca** a alteram [D].
 - Aparece na ficha, nos filtros (de e até) e como coluna opcional da listagem.
-- Taxa de cartão nasce com o mês do depósito. Devolução nasce com o mês em que ocorreu, e o operador pode ajustar antes de salvar.
+- Taxa de cartão nasce com o mês do depósito.
 - As regras de relatório por competência continuam sujeitas ao contador [C3]. O campo não depende disso.
 
 ### 6.7 Situações e indicadores
@@ -451,10 +446,9 @@ Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto 
 
 | Indicador | Regra |
 | --- | --- |
-| Vencido | Há saldo e o vencimento **vigente** é anterior a hoje. Vencer hoje não é vencido |
+| Vencido | Há saldo e o vencimento **vigente** é anterior a hoje. Vencer hoje não é vencido. **Não é situação [D]:** a etiqueta continua Em aberto ou Parcial, e a data de vencimento fica em vermelho. Filtra-se por Prazo, em Mais filtros. Vale também para faturas e recebíveis de cartão |
 | Gerado por renegociação | O lançamento nasceu de uma renegociação vigente |
 | Possui baixa estornada | Há baixa com estorno |
-| Possui devolução | Há devolução não estornada |
 
 **Transições:**
 
@@ -463,8 +457,6 @@ Treze chaves, por tenant: **desconto comercial** concedido e obtido, **desconto 
 | Em aberto | Baixa parcial ou total | Parcial ou Quitado |
 | Parcial | Nova baixa | Parcial ou Quitado |
 | Parcial ou Quitado | Estorno de baixa | Em aberto ou Parcial, conforme o que restou |
-| Parcial ou Quitado | Devolução em que a obrigação continua | Em aberto ou Parcial |
-| Parcial ou Quitado | Devolução por venda cancelada ou reduzida | Não muda. Com abatimento do saldo, Parcial passa a Quitado |
 | Em aberto ou Parcial | Renegociação do título | Renegociado |
 | Renegociado | Estorno da renegociação | Em aberto ou Parcial, como estava |
 | Qualquer, com saldo | Mudança de vencimento | Não muda |
@@ -514,17 +506,17 @@ Substitui, por decisão de 01/01/2027, o reparcelamento da mesma parcela. Mudar 
 
 **Regras**
 
-- Só título ativo, com saldo, de origem manual, frete ou renegociação. Devolução e taxa de cartão são recusadas.
+- Só título ativo, com saldo, de origem manual, frete ou renegociação. Taxa de cartão é recusada.
 - Parcela com cobrança ativa bloqueia, pelo mesmo contrato `InstallmentLockSource`.
 - A data não é futura, não é anterior à emissão nem à última baixa vigente das parcelas escolhidas, e respeita o bloqueio por período.
 - Desconto, correção, juros ou multa exigem também `adjust-charges`.
 - Contraparte inativa não impede: a dívida já existe.
-- A parcela renegociada não aceita baixa, estorno de baixa, edição nem outra renegociação. Com alguma parcela renegociada, o título inteiro não aceita devolução, estorno de devolução nem cancelamento, e os itens e o valor total não mudam. As parcelas livres seguem editáveis, mantido o total, e a numeração fica congelada. A contraparte não muda mais, nem depois do estorno. A recusa diz para estornar a renegociação antes.
+- A parcela renegociada não aceita baixa, estorno de baixa, edição nem outra renegociação. Com alguma parcela renegociada, o título inteiro não aceita cancelamento, e os itens e o valor total não mudam. As parcelas livres seguem editáveis, mantido o total, e a numeração fica congelada. A contraparte não muda mais, nem depois do estorno. A recusa diz para estornar a renegociação antes.
 - Renegociar de novo parte do título gerado. Cada elo tem o próprio registro, e a tela mostra a cadeia inteira.
 - Uma renegociação vigente por parcela. O mesmo título pode ter várias, cada uma sobre as suas parcelas e estornável por si. Juntar parcelas de títulos diferentes não entra nesta entrega [R].
 - Novos itens exigem também a permissão `create`. Repetir o envio devolve o mesmo resultado.
 
-**Estorno da renegociação.** Exige motivo e usa a mesma permissão `reschedule`. Cancela o título gerado, devolve o saldo às parcelas do original e não toca em nenhuma baixa. É recusado, com a orientação do que fazer, se o título gerado tem baixa ou devolução vigente, cobrança vinculada ou outra renegociação vigente. Baixa já estornada não impede. Depois do estorno, o original pode ser renegociado de novo.
+**Estorno da renegociação.** Exige motivo e usa a mesma permissão `reschedule`. Cancela o título gerado, devolve o saldo às parcelas do original e não toca em nenhuma baixa. É recusado, com a orientação do que fazer, se o título gerado tem baixa vigente, cobrança vinculada ou outra renegociação vigente. Baixa já estornada não impede. Depois do estorno, o original pode ser renegociado de novo.
 
 **Informações da renegociação.** O original mostra Renegociado, com o recebido e o transferido. O novo mostra Gerado por renegociação. Os dois usam o mesmo ícone e abrem a mesma janela, com composição, parcelas, autor, motivo, cadeia e acesso ao outro título.
 
@@ -543,46 +535,36 @@ A ficha tem a seção **Recebimentos registrados** ou **Pagamentos registrados**
 | Registro | Responsável, data e hora, observações |
 | Estorno | Responsável, data, hora e motivo |
 
-O recebível tem o caminho de volta: **Ver recebimento de origem**. Devoluções aparecem na mesma seção, com sinal e rótulo próprios. O conteúdo vem das linhas gravadas, com nomes da época, e não muda se o lançamento for alterado depois. Consultar a baixa não revela saldo de conta.
+O recebível tem o caminho de volta: **Ver recebimento de origem**. O conteúdo vem das linhas gravadas, com nomes da época, e não muda se o lançamento for alterado depois. Consultar a baixa não revela saldo de conta.
 
-### 6.10 Devolução
+### 6.10 Estorno da baixa, caminho único
 
-Restituição de dinheiro que de fato ocorreu. Ação **Registrar devolução** na baixa ou no título [D].
+**Determinação do responsável em 01/01/2027 [D]:** existe uma só operação para reverter recebimento ou pagamento, o **Estorno**. A devolução, com lançamento oposto, abatimento de saldo, classificação própria, permissão, formas especiais de cartão e situações exclusivas, foi retirada da interface e da arquitetura. Não recriar com outro nome.
 
-**Campos:** origem, valor, data, forma, conta financeira, motivo e **o que acontece com a obrigação**, sem valor pré-marcado:
+**Na ficha**, a tabela de recebimentos ou pagamentos registrados traz **Estornar** em cada baixa. O modal tem só o título "Estornar baixa", o **Motivo do estorno**, obrigatório, e os botões Cancelar e Estornar. Na listagem, **Ações**, Estornar faz o mesmo em lote (6.12).
 
-| Escolha | Efeito |
+O estorno:
+
+- desfaz os movimentos da baixa escolhida, na data original, e recalcula saldo e situação;
+- preserva as demais baixas do título;
+- desfaz ou ajusta os vínculos de cartão, como na tabela;
+- respeita o período bloqueado e é aceito uma só vez por baixa;
+- guarda responsável, data, hora e motivo, e a baixa estornada continua no histórico;
+- **não cancela o título**, que volta a Em aberto ou Parcial.
+
+| Baixa | O que acontece com o vínculo |
 | --- | --- |
-| **A venda foi cancelada por inteiro** ou **foi reduzida em parte** [D] | O título continua Quitado. Cria lançamento no sentido oposto, `origin = refund`, com `refund_of_entry_id`, já quitado na mesma transação. O resultado diminui pela classificação do parâmetro de devolução |
-| **O cliente continua devendo** | Baixa de sentido contrário, com a data real. O saldo da parcela reabre. Nenhum lançamento novo, e a receita não muda |
+| Caixa ou banco | O dinheiro sai ou volta na conta, na data da baixa |
+| Cartão a receber, ainda não depositado | Os recebíveis saem da lista a receber |
+| Cartão a receber, já depositado | O depósito não muda. O valor pago pela operadora vira **estorno a descontar**, marcado em Conciliar depósito quando o desconto aparecer (8.4). A taxa já cobrada continua despesa |
+| Cartão da empresa, ainda não faturado | As parcelas da compra saem das próximas faturas |
+| Cartão da empresa, já faturado | A fatura não muda. O valor vira crédito no cartão, que abate a próxima fatura (9.7) |
 
-Em despesas, os textos são "A compra foi cancelada ou reduzida" e "Continuamos devendo".
-
-- **Cancelamento integral e redução parcial são escolhas distintas [D].** No cancelamento integral, a tela preenche a devolução de tudo o que foi recebido e o abatimento de todo o saldo, e exige que os dois fechem o valor do título. Na redução parcial, o operador informa quanto devolver e quanto abater, sempre abaixo do total. `refund_scope` guarda `full` ou `partial`.
-- **Enquanto houver devolução vigente**, o título não pode ser cancelado nem ter itens, valores ou parcelas alterados, mesmo que o saldo tenha voltado inteiro.
-- Devolução a descontar que já foi paga em parte por caixa é descontada só pelo **saldo que falta**, e o depósito guarda o valor descontado.
-- Reabrir uma parcela vale só para o que veio de baixa, e nunca para valor abatido.
-- **Limite:** principal recebido, já sem descontos financeiros, menos estornos e devoluções anteriores. Devolver juros e multa fica fora e é recusado com mensagem [R].
-- Itens e rateio são copiados na proporção devolvida. Sem parâmetro configurado, a primeira escolha é recusada no campo.
-- A contraparte é a mesma do original. O CHECK do 004 aceita cliente em conta a pagar, ou fornecedor em conta a receber, só em `refund`.
-- Os recebimentos anteriores não mudam. Devolução registrada por engano pode ser estornada.
-- **Dívida mantida e desconto pela operadora** não se combinam: a tela recusa. Quando o depósito vier menor, a diferença fica pendente com a natureza contestação (8.4), até a F17.
-- **Dívida mantida com várias parcelas:** o operador informa o valor por parcela. A reabertura nunca passa do que foi quitado em cada uma.
-- **Venda cancelada com saldo em aberto [R, P25].** Recebidos 50 de 60 e venda cancelada: devolver 50 deixaria 10 cobrados para sempre. A tela mostra o saldo e pede **quanto abater dele**, de zero ao total. O lançamento de devolução nasce com 60: 50 quitados em dinheiro e 10 por encontro com a parcela aberta, na mesma operação e sem movimento. O título fica Quitado, e o resultado, zero. Usa as tabelas da 6.1 com `offset` interno e `purpose = abatement`, sem oferecê-lo na tela de baixa. O limite vale só para a parte em dinheiro, e o abatido nunca conta como recebido em devolução futura nem como caixa. Cancelar uma devolução ainda não descontada pela operadora desfaz o abatimento e reabre os 10.
-
-**Cartão, tratamento mínimo:**
-
-| Situação | Tratamento |
-| --- | --- |
-| Ainda não compensado | Forma "Cancelamento na operadora". Reduz os recebíveis em aberto da venda, no todo ou em parte, e a conta da maquineta. Nada sai do banco. O operador informa de quais repasses a operadora abateu |
-| Já compensado, devolvido por caixa ou banco | Devolução comum. Os recebíveis não mudam |
-| Já compensado, a operadora vai descontar | O lançamento de devolução fica **em aberto**, marcado "A descontar pela operadora". É quitado dentro do depósito em que o desconto aparecer (8.4). Enquanto não for descontado, pode ser **cancelado com motivo** ou **quitado por caixa ou banco** |
-
-Exemplo do terceiro caso: bruto 300,00, taxa 6,00, devolução 100,00. Entram 194,00 no banco, e a devolução fica quitada.
+**Cancelar lançamento** é outra função, disponível só na listagem, em **Ações**. Exige título sem baixa vigente e motivo.
 
 ### 6.11 Despesas: fornecedor e outros valores
 
-**Nada é duplicado [D].** Despesa e receita usam as mesmas tabelas, Actions e ficha. `direction` decide textos, contraparte, parâmetros e sinal. Baixa, estorno, devolução, renegociação, competência e histórico valem iguais nos dois lados.
+**Nada é duplicado [D].** Despesa e receita usam as mesmas tabelas, Actions e ficha. `direction` decide textos, contraparte, parâmetros e sinal. Baixa, estorno, renegociação, competência e histórico valem iguais nos dois lados.
 
 **Fornecedor.** O Prospera já resolve o compartilhamento: `people` guarda a identidade no tenant, e `customers` e `suppliers` são relações independentes. A mesma pessoa pode ter as duas. Não há tabela nova.
 
@@ -612,7 +594,7 @@ Exemplo do terceiro caso: bruto 300,00, taxa 6,00, devolução 100,00. Entram 19
 **Uma só verdade [D].** Os valores ficam gravados **nos itens**, em `financial_entry_item_charges` (item, tipo, valor, plano de contas com retrato). O cabeçalho guarda só modalidade, tratamento e a **incidência** de cada tipo: geral ou por item, nunca as duas. Em "geral", o total é repartido pelos itens pelo maior resto, com peso no bruto menos o desconto do próprio item, e a coluna do item fica só leitura. Sem base, usa o bruto; se também for zero, partes iguais.
 
 - **Líquido do item** = bruto - desconto + frete somado + outros custos + outras despesas. **É este o valor da despesa.** Relatórios leem bruto, desconto e acréscimos como partes dele, e nunca somam os acréscimos ao líquido.
-- **Cada acréscimo é uma linha própria** de classificação: tem plano de contas e rateio de centros gravados, entra separado na apropriação da baixa e é copiado na devolução, sempre pelo maior resto. Devolver metade de 950,00 é 500,00 - 50,00 + 25,00 = 475,00. O CHECK do 004 passa a incluir os acréscimos. As parcelas somam o líquido total, centavo a centavo.
+- **Cada acréscimo é uma linha própria** de classificação: tem plano de contas e rateio de centros gravados, entra separado na apropriação da baixa, sempre pelo maior resto. O CHECK do 004 passa a incluir os acréscimos. As parcelas somam o líquido total, centavo a centavo.
 - **Classificação:** por padrão, o plano de contas e os centros de custos do próprio item. Três parâmetros opcionais (Frete, Outros custos, Outras despesas) permitem outro plano de contas [R, C13]. São 13 chaves, e não mais 10.
 - **Desconto comercial** reduz o líquido no lançamento. **Desconto financeiro** só existe na baixa (6.2). Chaves e relatórios são separados.
 - Nesta entrega a seção aparece só em despesas [R].
@@ -645,9 +627,9 @@ A aba mostra contraparte, título, parcelas escolhidas com vencimento, valor, j�
 **Estorno em lote [D].** Mostra cada baixa em vigor das parcelas marcadas, com data original, formas, valor e impedimento. O estorno fica na data original e respeita o período fechado. Motivo obrigatório, tudo ou nada.
 
 - A baixa que também cobre uma parcela não marcada vem desmarcada, com o aviso de qual parcela seria estornada junto.
-- Repasse compensado, fatura paga, devolução e renegociação impedem, com a orientação do que desfazer antes.
+- Renegociação vigente e período bloqueado impedem, com a orientação do que desfazer antes. Cartão já depositado ou faturado não impede (6.10).
 
-**Duplicar [D].** Abre o Cadastro preenchido com contraparte, descrição, itens, classificações, rateios, descontos, outros valores, observações, parcelas e vencimentos. Não leva número, baixas, movimentos, recebíveis, faturas, estornos, acordos, anexos nem documentos. Um aviso lembra que as datas são as do original. Nada é gravado até salvar. Título gerado por renegociação, devolução e taxa de cartão não são duplicados [R].
+**Duplicar [D].** Abre o Cadastro preenchido com contraparte, descrição, itens, classificações, rateios, descontos, outros valores, observações, parcelas e vencimentos. Não leva número, baixas, movimentos, recebíveis, faturas, estornos, acordos, anexos nem documentos. Um aviso lembra que as datas são as do original. Nada é gravado até salvar. Título gerado por renegociação e taxa de cartão não são duplicados [R].
 
 ## 7. Bancos e contas financeiras
 
@@ -697,7 +679,7 @@ Nome, tipo, banco, agência, dígito da agência, número, dígito da conta, pla
   - **Classificação sem código fixo no programa:** o modelo de plano de contas ganha uma finalidade técnica, `cash`, na linha Caixa, e a aplicação do modelo a grava na tabela. A criação procura a finalidade, nunca o código. Sem ela, a conta nasce sem classificação e mostra a pendência. Em tenant que já usa o modelo, a migration reconhece a linha Caixa comparando a estrutura inteira, como já faz `protect_standard_financial_roots`. Em plano próprio, o operador escolhe a classificação na ficha da conta.
   - O tipo **Caixa** é criado junto, com chave técnica, porque os demais tipos são só sugestões.
 - **Várias contas financeiras na mesma classificação do plano de contas** são permitidas: duas contas correntes podem apontar para "Bancos Conta Movimento", e o extrato é por conta financeira.
-- **Plano de contas:** classificação analítica, ativa, patrimonial. Passivo para `card_payable`, Ativo para as demais; `transit` aceita os dois. Opcional por padrão, com exigência em Configurações > Contábil [C7].
+- **Plano de contas:** classificação analítica, ativa, patrimonial. Passivo para `card_payable`, Ativo para as demais; `transit` aceita os dois. Obrigatório por padrão, com exigência em Configurações > Contábil (T124).
 - Classificação transitória é sugerida, não exigida, para recebíveis. Classificação marcada como repasse gera aviso [C7].
 - Trocar a classificação depois vale para os movimentos novos. Os antigos guardam o retrato.
 - Banco, agência e número travam após o primeiro movimento. Corrigir digitação exige motivo.
@@ -800,7 +782,7 @@ Conta do sistema não aceita transferência, ajuste, saldo inicial nem exclusão
 
 ### 8.4 Compensação
 
-`card_clearings`: operação, operadora, conta de destino, data, **referência do depósito**, bruto compensado, taxa, devoluções descontadas, depositado. `card_clearing_items`: recebível, bruto compensado, taxa prevista, taxa cobrada, devolução descontada, líquido, e natureza e observação da pendência.
+`card_clearings`: operação, operadora, conta de destino, data, **referência do depósito**, bruto compensado, taxa, estornos descontados, depositado. `card_clearing_items`: recebível, bruto compensado, taxa prevista, taxa cobrada, líquido, e natureza e observação da pendência. `card_clearing_adjustments`: recebível já pago cuja venda foi estornada e o valor descontado neste depósito.
 
 **Um registro para cada depósito real [D].** Gera uma operação e **uma linha no banco**, que abre a composição. Todos os recebíveis de um depósito têm a mesma operadora e a mesma conta de destino.
 
@@ -809,14 +791,16 @@ Conta do sistema não aceita transferência, ajuste, saldo inicial nem exclusão
 | | Compensar | Conciliar depósito |
 | --- | --- | --- |
 | Para quê | O banco mostra o líquido previsto | O banco mostra outro valor |
-| Pede | Só a data | Data, valor depositado, taxa cobrada, referência, devoluções descontadas |
+| Pede | Só a data | Data, valor depositado, taxa cobrada, referência, estornos descontados |
 | Seleção | Uma ou várias maquinetas | Recebíveis de um depósito |
 | Resultado | Sempre integral, com a taxa prevista | Integral, ou parcial com a natureza da diferença |
 | Depósitos | Um por maquineta, na conta cadastrada nela | Um |
 
 A conta nunca vem da requisição: o servidor usa a da maquineta, e conta inativa impede a operação. **Corrigir compensação** muda data e taxa de um depósito e pede motivo; outra divergência vai para a conciliação. Recebíveis parciais já gravados são preservados.
 
-**Quatro atos diferentes:** desfazer a compensação anula o depósito; estornar a baixa anula o recebimento; a devolução registra dinheiro que voltou ao cliente e nasce só no título; a devolução descontada é apenas vinculada na conciliação, sem novo movimento de devolução.
+**Dois atos diferentes:** desfazer a compensação anula o depósito; estornar a baixa, no título, anula o recebimento.
+
+**Estorno de venda já depositada [D]:** o recebível passa a Estornado, com o valor pago **a descontar**. Nos filtros de Cartões a receber, "Estornos a descontar" lista esses casos. Na conciliação de um depósito da mesma operadora, o operador marca o estorno e informa quanto foi descontado, até o que falta e até o que cabe no depósito. O desconto pode ser dividido em vários depósitos. Desfazer um depósito é recusado se um estorno dele já foi descontado em outro: desfaz-se antes o outro.
 
 Na conciliação:
 
@@ -826,7 +810,7 @@ Na conciliação:
 | --- | --- |
 | Valor depositado | O que caiu no banco. Sugere o líquido previsto |
 | Taxa cobrada | O que a operadora informou como taxa. Sugere a prevista. **Não muda quando o depósito muda** |
-| Devoluções descontadas | Só as marcadas "A descontar pela operadora" (6.10) |
+| Estornos descontados | Só vendas estornadas depois de depositadas (6.10) |
 | **Diferença sem explicação** | Bruto menos os três acima. Calculada |
 
 - **Diferença zero:** compensa por inteiro.
@@ -834,7 +818,7 @@ Na conciliação:
 - **Diferença negativa:** recusada. O excedente é outra receita, a lançar com sua origem.
 - **Taxa diferente da prevista** exige confirmar que consta no demonstrativo da operadora e um motivo.
 - **Taxa prevista do que resta** é a prevista menos a já cobrada, nunca negativa, e é recalculada quando há cancelamento. No exemplo abaixo, os 94,00 restantes são sugeridos com taxa zero.
-- **Encerrar a pendência:** novo depósito com o que faltava; taxa identificada depois, com depósito zero; ou devolução, se a venda foi cancelada. Contestação e custo de antecipação não têm fluxo próprio ainda e permanecem pendentes até a F17.
+- **Encerrar a pendência:** novo depósito com o que faltava; taxa identificada depois, com depósito zero; ou estorno da baixa, se a venda foi desfeita. Contestação e custo de antecipação não têm fluxo próprio ainda e permanecem pendentes até a F17.
 
 **Exemplo da homologação:** bruto 300,00, taxa prevista 6,00, depositado 200,00. Entram 200,00 no banco, 6,00 viram despesa e **94,00 continuam a receber**, pendentes. Antes o sistema lançaria 100,00 de taxa.
 
@@ -865,7 +849,7 @@ Depois das cinco: recebíveis 0, banco 254,80, despesa 5,20, receita 260,00.
 4. Trava no recebível, conferência do valor em aberto e CHECK do total impedem compensar duas vezes, mesmo com dois operadores simultâneos.
 5. "Selecionar todos do filtro" é resolvido no servidor, que confere quantidade e soma. Limite inicial de 500, a medir. Acima disso recusa, nunca corta.
 
-**Estornar** desfaz aquele depósito inteiro: recebíveis voltam, o banco devolve, as quitações da taxa e das devoluções descontadas são desfeitas. O lançamento da taxa fica **Cancelado e consultável** (6.7). "Corrigir depósito" estorna e refaz sem o item errado, em uma transação.
+**Estornar** desfaz aquele depósito inteiro: recebíveis voltam, o banco devolve, a quitação da taxa é desfeita e os estornos descontados voltam a ficar a descontar. O lançamento da taxa fica **Cancelado e consultável** (6.7). "Corrigir depósito" estorna e refaz sem o item errado, em uma transação.
 
 **Fora desta entrega:** fluxo próprio de contestação, antecipação e dia útil. A carga de repasses de vendas anteriores ao sistema existiu e foi **retirada a pedido** em 01/01/2027: não há mais tela, rota nem permissão. Cargas já gravadas (`card_opening`) continuam no histórico e podem ser compensadas. Nelas, `card_transactions` aponta para a operação de carga, e não para um pagamento. Um CHECK exige exatamente um dos dois.
 
@@ -970,22 +954,20 @@ Com fatura parcialmente paga, as parcelas continuam **Faturadas**. O sistema nã
 | --- | --- | --- | --- |
 | Fatura fechada errada | **Desfazer fechamento**, com motivo | Libera as parcelas. A fatura fica no histórico. Nenhum movimento | Há pagamento vigente: estornar antes |
 | Pagamento registrado errado | **Estornar pagamento**, com motivo | Banco e cartão voltam, e a situação é recalculada | Regras da 4.6 |
-| Compra baixada no cartão por engano | **Estornar baixa** | Dívida com o fornecedor volta, parcelas canceladas | Alguma parcela em fatura vigente, ou já cancelada ou creditada em parte |
-| Compra cancelada de verdade, parcela não faturada | **Registrar devolução**, "Cancelar parcelas não faturadas" | Reduz as parcelas escolhidas e o total devido, na data real | Até o valor ainda não faturado e o limite do cartão da linha abaixo |
-| Crédito dado depois de faturar | **Registrar devolução**, "Crédito no cartão" | Cria crédito para a próxima fatura e reduz o total devido. A fatura fechada não muda | Até o que foi pago **naquele cartão**, menos cancelamentos e créditos já dados |
+| Compra no cartão, por engano ou desistência | **Estornar baixa** | A dívida com o fornecedor volta. Parcela não faturada sai das próximas faturas. Parcela faturada vira crédito na próxima | Regras da 4.6 |
 
-- **Ordem para corrigir tudo:** estornar pagamentos, desfazer o fechamento, estornar a baixa.
-- As duas devoluções usam a pergunta da 6.10: a compra foi cancelada ou reduzida, ou continuamos devendo.
-- Estornar uma devolução é recusado se o crédito, **ou a parcela que ela reduziu**, já está em fatura vigente, ou se o crédito já foi reembolsado.
-- **Reembolso do emissor:** quando o crédito é depositado em conta, e não abatido em fatura, a operação `card_credit_refund` lança banco +X e cartão -X, sem receita, e encerra o crédito. Sem isso, um cartão encerrado nunca zeraria.
-- Crédito do emissor sem compra de origem, como estorno de anuidade, é devolução da despesa do encargo.
+- **Para apagar a compra também da fatura**, sem gerar crédito: estornar o pagamento, desfazer o fechamento e estornar a baixa.
+- **Reembolso do emissor:** não é reversão de baixa, e sim o recebimento de um crédito que já existe no cartão. Quando o crédito é depositado em conta, e não abatido em fatura, a operação `card_credit_refund` lança banco +X e cartão -X, sem receita, e encerra o crédito. Sem isso, um cartão encerrado nunca zeraria.
+- Crédito do emissor sem compra de origem, como anuidade devolvida, é o estorno da despesa do encargo.
 
 ### 9.8 Telas
 
 **Cartões a pagar**, com duas visões:
 
-- **Parcelas.** Filtros: cartão, recibo, fornecedor, situação, tipo de data (compra, fechamento, vencimento) e período, fatura, mês de referência. Colunas: cartão, fornecedor, recibo, data da compra, parcela, fechamento previsto e efetivo, vencimento, fatura, valor, situação, acesso à despesa.
-- **Faturas.** Ciclos abertos e faturas fechadas, com previsto, faturado, pago e em aberto. Ações: fechar, conferir, pagar, estornar pagamento, desfazer.
+- **Parcelas.** Filtros: cartão, recibo, fornecedor, situação, tipo de data (compra, fechamento, vencimento) e período, fatura, mês de referência. Colunas: cartão, fornecedor, recibo, data da compra, parcela, fechamento previsto e efetivo, vencimento, fatura, valor, situação, acesso à despesa. Em **Ações**: ajustar agenda, receber reembolso, estornar reembolso e estornar compras anteriores.
+- **Faturas.** Ciclos abertos e faturas fechadas, com previsto, faturado, pago e em aberto. Na linha: fechar e pagar. Em **Ações**: estornar pagamento e desfazer fechamento.
+
+As janelas de fatura, compra e crédito só informam [D]. Uma ação que não serve à linha marcada avisa o motivo.
 
 Acima, por cartão: faturado em aberto, a faturar, próximos meses e total devido. O card em Contas financeiras mostra **A pagar**, em valor positivo. **Todos os totais por cartão seguem a 7.4**, porque somados revelam o total devido. Sem a permissão, aparecem só as linhas de parcelas e faturas.
 
@@ -1060,7 +1042,7 @@ Sem Histórico nos dois.
 
 ```text
 Financeiro: Contas a receber · Contas a pagar · Contas financeiras · Movimentações entre contas · Cartões a receber · Cartões a pagar · Extrato
-Cadastros financeiros: Formas de pagamento · Bancos · Tipos de conta · Maquinetas · Cartões da empresa · Bandeiras
+Cadastros financeiros: Pagamento e recebimento · Bancos · Tipos de conta · Maquinetas · Cartões da empresa · Bandeiras
 Configurações: Contábil · Financeiro (parâmetros) · Recibos e documentos
 ```
 
@@ -1077,7 +1059,7 @@ O operador diário usa só o primeiro grupo. Cada item aparece por permissão, e
 
 **Filtros das duas listagens:** texto (documento ou contraparte), situação com Vencidas e Quitadas, tipo de data (vencimento, emissão, pagamento) e período, competência, forma prevista, plano de contas, centro de custos. Em contas a pagar, também "Incluir faturas de cartão". **Conta financeira prevista** não é adotada: a conta é escolhida na baixa [R, P33].
 
-**Totais do filtro inteiro:** previsto, em aberto, pago, acréscimos, descontos e geral. Geral = previsto + acréscimos - descontos financeiros. Pago = o que saiu pelas formas, menos devoluções em que a dívida continua. Abatimento de saldo (6.10) entra em descontos, com detalhe próprio. Assim, geral = pago + em aberto.
+**Totais do filtro inteiro:** previsto, em aberto, pago, acréscimos, descontos e geral. Geral = previsto + acréscimos - descontos financeiros. Pago = o que saiu pelas formas, sem as baixas estornadas. Assim, geral = pago + em aberto.
 
 **Data do pagamento** mostra a última baixa e, quando há mais de uma, a quantidade. **Contas utilizadas** lista as contas ou cartões. Os detalhes ficam na ficha (6.9). Sispag e outras integrações das imagens não são simuladas [D].
 
@@ -1105,24 +1087,26 @@ O operador diário usa só o primeiro grupo. Cada item aparece por permissão, e
 
 ## 11. Extrato
 
+- **Abre vazio [D]:** nenhuma conta vem escolhida. Sem conta, a tela pede a escolha e nada é consultado.
+- **Linha única [D]:** cada movimentação ocupa uma linha fina, sem segundo texto embaixo. O que não cabe é cortado com reticências e aparece inteiro ao passar o mouse.
 - **Filtros [D]:** conta, data inicial, data final, exibir estornos, só movimentações entre contas.
 - **Indicadores:** saldo anterior, créditos, débitos, saldo final. Bloqueado e disponível não aparecem, porque não há regra que os produza.
-- **Linhas** agrupadas por dia: tipo, descrição, contraparte, documento, valor, saldo acumulado e acesso à origem. A linha do dia traz a quantidade de movimentos visíveis e ocultos, os créditos, os débitos e o saldo do dia, e abre ou recolhe as movimentações.
-- **Ordem:** data e sequência de registro. Lançamento com data passada mostra "registrado em".
+- **Árvore por dia [D]**, no mesmo quadro branco do plano de contas, com Expandir tudo e Recolher tudo. Colunas: número do documento, descrição, valor, tipo (C ou D) e saldo. A primeira linha é o saldo anterior, e cada dia fecha com o saldo do dia. A descrição junta operação com acesso à origem, lançamento e parcela, contraparte, CPF ou CNPJ e forma de pagamento. O documento sai mascarado para quem não consulta o cadastro. Plano de contas e quem registrou ficam fora da tela.
+- **Ordem:** data e sequência de registro.
 - **Uma quitação com várias parcelas na mesma conta é uma linha**, como no banco. Um depósito de cartão também, com expansão para os recebíveis.
-- **Dia dividido entre páginas** aparece como continuação, sempre com os totais do dia inteiro.
+- **Dia dividido entre páginas** aparece como continuação, e o saldo do dia só na página em que ele termina.
 
 **Só movimentações entre contas** inclui os estornos de transferências.
 
-**Filtro nunca falseia saldo [D].** O saldo acumulado é calculado sobre todos os movimentos e só depois as linhas são ocultadas. Com filtro ativo a tela mostra três coisas distintas: saldo real da conta, total das linhas visíveis e aviso de linhas ocultas. Ocultar estornos esconde só pares completos dentro do período.
+**Filtro nunca falseia saldo [D].** Com os estornos ocultos, que é o padrão, a baixa estornada e o estorno dela saem juntos da lista, do saldo por linha e dos totais. Os dois têm a mesma data e se anulam: o saldo do dia e o saldo final não mudam, e as linhas à mostra somam até eles. Com **Exibir estornos**, os dois lados aparecem e entram nos créditos e débitos. **Só movimentações entre contas** apenas esconde linhas: o saldo e os totais continuam sendo os reais da conta. A tela não conta as linhas ocultas, por determinação de 01/01/2027. O PDF avisa, porque circula fora do sistema.
 
 **Nomenclatura por natureza:** banco e caixa usam créditos, débitos e saldo; cartões a receber usam vendido, compensado e a receber; cartão corporativo usa compras, pagamentos e a pagar.
 
 **Sem a permissão de saldo, o extrato não abre** (7.4).
 
-**PDF e CSV [D]:** o CSV traz uma linha por movimentação, com os filtros da tela e o mesmo limite. O PDF traz os mesmos filtros, totais e avisos da tela, inclusive **quantas linhas estão ocultas, o total das visíveis e a frase de que o saldo é o real da conta**. Usa a mesma consulta da tela, o gerador que já existe em `app/Support/Pdf` e traz empresa, conta, período, filtros, saldos, agrupamento diário e data de emissão. Respeita filtros e permissões. Limite de 5.000 linhas, que em PDF podem passar de 280 páginas em pé e 370 deitadas quando há muita composição. Acima disso recusa e pede período menor, sem cortar. A exportação é registrada na auditoria.
+**PDF e CSV [D]:** o CSV traz uma linha por movimentação, com os filtros da tela e o mesmo limite. O PDF traz os mesmos filtros, totais e avisos da tela, inclusive **quantas linhas cada filtro ocultou**. Usa a mesma consulta da tela, o gerador que já existe em `app/Support/Pdf` e traz empresa, conta, período, filtros, saldos, agrupamento diário e data de emissão. Respeita filtros e permissões. Limite de 5.000 linhas, que em PDF podem passar de 280 páginas em pé e 370 deitadas quando há muita composição. Acima disso recusa e pede período menor, sem cortar. A exportação é registrada na auditoria.
 
-**Formatos do PDF [D]:** o botão abre o menu com **Retrato** (data em cada linha, um só valor com C ou D) e **Paisagem** (agrupado por dia, com créditos e débitos em colunas). Os dois abrem com o saldo anterior e fecham com dois quadros: a movimentação do período por forma de pagamento ou operação, cuja soma fecha com créditos e débitos reais, e os saldos. A composição do depósito e da fatura sai recuada, dentro do histórico e sem saldo, só para quem pode ver recebíveis ou faturas. Na conta de cartão a receber ela mostra o bruto, que é o que sai da conta. No cartão da empresa, só as faturas dele.
+**Formatos do PDF [D]:** o botão abre o menu com **Retrato** (data em cada linha, um só valor com C ou D) e **Paisagem** (agrupado por dia, com créditos e débitos em colunas). Os dois abrem com o saldo anterior e fecham com dois quadros: a movimentação do período por forma de pagamento ou operação, cuja soma fecha com créditos e débitos reais, e os saldos. Baixas estornadas e ocultas ficam fora dos quadros, e o PDF diz quantas são. Com Só movimentações entre contas, o PDF avisa que os quadros incluem as linhas ocultas, e na tela a coluna e o fechamento do dia passam a dizer Saldo real. No cartão da empresa, o resumo fala em compras, e no cartão a receber, em vendas. A composição do depósito e da fatura sai recuada, dentro do histórico e sem saldo, só para quem pode ver recebíveis ou faturas. Na conta de cartão a receber ela mostra o bruto, que é o que sai da conta. No cartão da empresa, só as faturas dele.
 
 ### 11.1 Recibos e demonstrativos
 
@@ -1132,10 +1116,10 @@ Emitidos pelo menu Ações, para um ou vários títulos, em um só PDF na ordem 
 | --- | --- | --- |
 | **Recibo** (contas a receber) | Só o dinheiro das baixas em vigor nas parcelas marcadas, com principal, acréscimo, desconto, datas, formas e valor por extenso | A4 em pé, um título por página |
 | **Comprovante de pagamento** (contas a pagar) | O mesmo, com texto próprio: é a empresa registrando o que pagou, e não um recibo do fornecedor | Igual |
-| **Demonstrativo, uma via** | O título inteiro, mesmo em aberto: partes, itens, parcelas quando há mais de uma, acréscimos, descontos, valor total e, conforme o caso, recebido, renegociado, devolvido, a devolver, cancelado e saldo. Recebido é tudo o que entrou, antes da devolução. Data da quitação em branco enquanto não houver. Diz que a quitação se dá por comprovante de pagamento | A4 em pé, um título por página, totais e assinatura no fim da folha |
+| **Demonstrativo, uma via** | O título inteiro, mesmo em aberto: partes, itens, parcelas quando há mais de uma, acréscimos, descontos, valor total e, conforme o caso, recebido, renegociado, cancelado e saldo. Data da quitação em branco enquanto não houver. Diz que a quitação se dá por comprovante de pagamento | A4 em pé, um título por página, totais e assinatura no fim da folha |
 | **Demonstrativo, duas vias** | O mesmo, com 1ª e 2ª via | Na mesma folha, uma em cada metade, com linha de corte. Sem espaço, cada via ganha as próprias páginas, sem reduzir a letra |
 
-- Parcela sem recebimento em vigor não tem recibo. Baixa estornada, abatimento e renegociação não são dinheiro recebido. Desconto aparece à parte. Devolução vigente é informada.
+- Parcela sem recebimento em vigor não tem recibo. Baixa estornada e renegociação não são dinheiro recebido. Desconto aparece à parte.
 - Quando a baixa cobriu outra parcela, entra só a parte das marcadas, dividida entre as formas pelo maior resto.
 - A numeração de página recomeça em cada título, e a continuação repete o número dele.
 
@@ -1154,8 +1138,6 @@ Substitui a seção 10 do 004. Continua a regra de nunca somar após juntar iten
 | Receita, despesa e desconto comercial | Itens `regular` do lançamento e seus rateios | Competência |
 | Saldo renegociado | Bruto de itens `carried`. **Não é receita nem despesa**: já foi reconhecido no título de origem [C17] | Não entra no resultado |
 | Ajustes da renegociação | Desconto e linhas `correction`, `interest` e `fine` dos itens `carried` | Competência do título novo |
-| Devolução | Itens de lançamentos `refund`, sempre com sinal oposto ao do original, qualquer que seja a classificação do plano. Receita de 500 com devolução de 100 resulta em 400, nunca 600 | Competência da devolução |
-| Devolução com obrigação mantida | `financial_settlements` com `purpose = refund`. Reduz quitação e caixa, nunca a receita | Data da devolução |
 | Vencimento e inadimplência | Saldo da parcela | Vencimento vigente |
 | Quitação do título | `financial_settlement_installments` | Quitação |
 | Juros, multa e desconto financeiro | `financial_settlement_apportionments` | Quitação |
@@ -1187,7 +1169,7 @@ Substitui a seção 10 do 004. Continua a regra de nunca somar após juntar iten
 4. **Cartão:** venda, recebíveis, compensação, banco.
 5. **Receber aos poucos:** uma baixa por data, até o saldo zerar.
 6. **Adiar uma parcela:** editar o vencimento no lápis. **Refazer a dívida:** marcar as parcelas, Ações, Renegociar.
-7. **Devolver:** Registrar devolução, dizer se a venda acabou ou se a dívida continua, escolher conta e forma.
+7. **Desfazer uma baixa:** Estornar, informar o motivo. Vale para erro, desistência ou dinheiro devolvido.
 8. **Dia do caixa:** contas financeiras, extrato do caixa, contagem, ajuste se autorizado, transferência ao banco.
 9. **Corrigir:** estornar com motivo, registrar de novo. Com cartão compensado, estornar antes a compensação.
 10. **Cartão da empresa:** despesa, baixa no cartão, conferir e fechar a fatura, registrar o pagamento.
@@ -1202,7 +1184,6 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `account.receivables` e `account.payables`: **`settle`** | Registrar baixa. Não vem com `create` |
 | `account.receivables` e `account.payables`: **`adjust-charges`** | Informar desconto financeiro, juros ou multa na baixa [D]. Sem ela, os campos não aparecem e o servidor recusa valor maior que zero |
 | `account.receivables` e `account.payables`: **`reverse`** | Estornar baixa |
-| `account.receivables` e `account.payables`: **`refund`** | Registrar devolução do que foi recebido ou pago. Dispensa `create` no lado oposto: é consequência autorizada |
 | `account.receivables` e `account.payables`: **`reschedule`** | Renegociar o título e estornar a renegociação |
 | `account.payment-methods`, `account.financial-account-types`, `account.banks`: `list`, `create`, `update`, `activate`, `deactivate`, `delete` | |
 | `account.financial-settings`: `view`, `update` | Parâmetros |
@@ -1220,7 +1201,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 | `account.companies.promote` | Trocar a empresa principal (2.2) |
 | `platform.banks`: `list`, `sync` | Plataforma |
 
-- **Separação [D]:** quem só cadastra não recebe baixa, estorno, devolução, renegociação, compensação, transferência nem ajuste.
+- **Separação [D]:** quem só cadastra não recebe baixa, estorno, renegociação, compensação, transferência nem ajuste.
 - **Contrapartes [D]:** quem lança pesquisa por nome ou documento e vê só nome e documento, de relações ativas, em páginas de 30. O documento aparece mascarado para quem não pode consultar o cadastro (decisão T71 do 006). Não dá acesso à ficha nem a telefone, e-mail ou endereço. Limite de requisições por minuto evita cópia do cadastro.
 - Ao baixar, os seletores de conta e de maquineta trazem só nome, prazo e taxa prevista.
 - **Atenção:** a sincronização dá toda permissão nova ao Administrador em todos os tenants. Para ele o controle é auditoria e justificativa. Aprovação por duas pessoas é P20.
@@ -1231,7 +1212,7 @@ Todas as permissões têm alvo `tenant` (2.2). Uma unidade ou empresa nunca é o
 
 **Proteção de referências:** forma, conta financeira, tipo, banco, maquineta, cartão da empresa, bandeira, plano de contas, centro de custos, fornecedor e item em uso não podem ser excluídos nem mudar o que altere o passado. Entram no contrato de uso da F1, com FK restritiva.
 
-**Auditoria:** um evento por operação e um por lançamento afetado, com o mesmo `operation_id`, totais e contagens. Estorno, devolução, renegociação e ajuste levam motivo. Movimentos, recebíveis e reagendamentos são linhas imutáveis, e a própria linha é o histórico. Nenhum evento grava saldo.
+**Auditoria:** um evento por operação e um por lançamento afetado, com o mesmo `operation_id`, totais e contagens. Estorno, renegociação e ajuste levam motivo. Movimentos, recebíveis e reagendamentos são linhas imutáveis, e a própria linha é o histórico. Nenhum evento grava saldo.
 
 ## 15. Etapas
 
@@ -1252,10 +1233,10 @@ Substitui a seção 12 do 004. A ordem efetivamente executada e a correspondênc
 | **F9. Ficha única** | Cadastro, edição, Outros valores, seção de baixa e histórico expansível | E6 | F2, F7A, F8 |
 | **F10. Listagem** | Parcelas, competência, situações, indicadores, canceladas, totais, receber e pagar | E7 | F9 |
 | **F10A. Renegociação do título** | Vencimento editável com histórico; novo título a partir do saldo, ajustes, novos itens, estorno, cadeia | | F10 |
-| **F10B. Devolução** | Dois efeitos, por caixa ou banco, integral e parcial, configuração | | F4, F10A |
+| **F10B. Devolução** | Entregue e depois retirada, por determinação de 01/01/2027. O estorno único ocupa o lugar (6.10) | | F4, F10A |
 | **F11. Contas e extrato** | Cards, movimentações, lançamento para saldo, extrato, PDF com contexto dos filtros | | F2, F6. Homologação com baixas após a F9 |
 | **F12. Maquinetas e venda no cartão** | Cadastro, quatro taxas, agenda editável, Ajustar agenda | | F8, F9 |
-| **F13. Compensação** | Depósitos montados pelo operador, pendências, lote, taxas, estorno por depósito, **devolução em cartão**, carga inicial | | F10B, F11, F12 |
+| **F13. Compensação** | Depósitos montados pelo operador, pendências, lote, taxas, estorno por depósito, **estorno de venda já depositada** | | F10B, F11, F12 |
 | **F16A. Cartões da empresa** | Bandeiras, cadastro, conta do cartão, compra parcelada, agenda, créditos | | F9, F10B, F11 |
 | **F16B. Faturas** | Fechamento, desfazimento, pagamento, estorno, visão consolidada, carga inicial | | F16A |
 | **F14. Anexos** | Arquivos privados | E8 | F9 |
@@ -1358,7 +1339,7 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 101 | Item com histórico | Receber, estornar e remover o item: recusado; editar o valor: aceito, apropriação antiga intacta | F | F8 |
 | 102 | Caixa da unidade | **F18.** Operador de uma unidade só movimenta o caixa dela | F, N | F18 |
 | 103 | Permissões sensíveis | Sem `reverse`, `refund`, `reschedule`, `clear` ou `import`, o servidor responde 403 e a tela não mostra a ação | F, N | F13 |
-| 104 | Devolução por venda reduzida | Recebido 500 em janeiro, devolvido 100 em fevereiro: mesma contraparte, sem criar fornecedor; título segue quitado; caixa de fevereiro -100; janeiro intacto; resultado acumulado 400; devolver mais 401 recusado; estornar os 500 recusado | F, N | F10B |
+| 104 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
 | 105 | Taxa divergente em dois recebíveis | Prevista 2,08, informada 2,40: distribuir dá 1,20 para cada, soma exata | U, F | F13 |
 | 106 | Estorno antes de contagem | Recebimento duplicado de 200 e ajuste posterior de -200: aviso exibido; estornar os dois mantém o saldo contado | F, N | F11 |
 | 107 | Taxa sem configuração | Taxa informada em maquineta sem item: recusada no campo, nada gravado | F | F13 |
@@ -1368,7 +1349,7 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 111 | Caixas livres | Guanambi, Valença e Administrativo criados, usados em recebimento e transferência, sem estabelecimento | F, N | F11 |
 | 112 | Saldo protegido | Sem a permissão: recebe no Banco do Brasil, e card, totais, seletor, extrato, PDF, ajuste, saldo inicial, avisos e erros não trazem o valor. O teste procura o número em toda a resposta | F, N | F11 |
 | 113 | Competência | Sugerida `12/2026` pela emissão; alterada para `11/2026` e a emissão muda depois: continua `11/2026`; mês 13 recusado; filtro e coluna corretos | F, N | F10 |
-| 114 | Competência preservada | Baixa parcial, quitação, estorno, devolução e renegociação não a alteram | F | F10B |
+| 114 | Competência preservada | Baixa parcial, quitação, estorno e renegociação não a alteram | F | F10B |
 | 115 | Baixa mista de 55,00 | Dinheiro BB 10, dinheiro Caixa Econômica 15, cartão 30 em 2x: quitado, saldo 0, BB +10, Caixa Econômica +15, dois recebíveis de 15, receita 55 | F, N | F12 |
 | 116 | Formas repetidas | Duas linhas iguais de forma, conta e valor são aceitas e geram dois movimentos; repetir o envio não duplica | F, PG | F8 |
 | 117 | Baixa mista a pagar | Despesa de 55 paga de duas contas na mesma forma: duas saídas, fornecedor quitado | F, N | F9 |
@@ -1380,11 +1361,11 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 123 | Estorno repetido | Segunda tentativa recusada, também em paralelo | F, PG | F8 |
 | 124 | Estorno de baixa mista | Do 115, antes de compensar: as duas contas e os dois recebíveis voltam | F, N | F12 |
 | 125 | Estorno em período bloqueado | Com bloqueio financeiro real até a data, recusado sem gravar nada | F | F8 |
-| 126 | Devolução com obrigação mantida | Recebido 60, devolvidos 20, cliente continua devendo: saldo 20, Parcial, receita 60, caixa -20 na data real, nenhum lançamento novo | F, N | F10B |
-| 127 | Devolução integral | Recebido 60, devolvidos 60 por cancelamento: título Quitado com indicador, resultado 0; segunda devolução recusada | F, N | F10B |
-| 128 | Devolução de cartão não compensado | 300 em 3x, cancelados 100 na operadora: recebíveis 200, banco intacto, devolução quitada | F, N | F13 |
-| 129 | Devolução descontada pela operadora | Bruto 300, taxa 6, devolução 100: banco +194, devolução quitada, sem pendência | F, N | F13 |
-| 130 | Devolução sem parâmetro | Recusada no campo; com obrigação mantida, aceita | F, N | F10B |
+| 126 | Estorno parcial do recebido | Baixas de 40 e 20 em título de 60; estornar a de 20: saldo 20, Parcial, a de 40 intacta, caixa do dia da baixa recalculado | F, N | F10B |
+| 127 | Estorno integral | Baixa de 60 estornada: título Em aberto, caixa 0, receita 60; segundo estorno recusado | F, N | F10B |
+| 128 | Estorno de venda não depositada | 300 em 3x estornados: recebíveis 0, banco intacto | F, N | F13 |
+| 129 | Estorno descontado pela operadora | Venda depositada e estornada; no depósito seguinte, bruto 300, taxa 6, estorno 100: banco +194, sem pendência | F, N | F13 |
+| 130 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
 | 131 | Virada do dia | "Vencido" muda à meia-noite do fuso da empresa principal, não em UTC | F | F10 |
 | 132 | ~~Reparcelar~~ Substituído por 212 a 227 | 60, recebidos 50: vencimento de 31/01 para 28/02/2027; saldo 10; mesma parcela; emissão, competência, caixa e receita iguais; Parcial e Reparcelado | F, N | F10A |
 | 133 | ~~Recusas do reparcelamento~~ Substituído por 212 a 227 | Sem motivo, mesma data, data passada, parcela quitada ou cancelada: recusados | F, N | F10A |
@@ -1404,14 +1385,14 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 147 | Busca de contraparte | Só nome e documento, mascarado sem permissão de consultar o cadastro; ficha responde 403 | F | F7 |
 | 148 | Datas brasileiras | Datas em dia/mês/ano e competência em mês/ano com navegador em inglês | N | F9 |
 | 149 | Três naturezas | Título em 2 cobranças, a primeira paga em cartão 3x: 2 parcelas, 1 baixa, 3 repasses, e nenhuma lista mistura as três | F, N | F12 |
-| 150 | Estorno de baixa com cartão cancelado em parte | 500 = 300 cartão + 200 Pix; cancelados 100 na operadora: estornar a baixa do cartão é recusado; após estornar a devolução, aceito, e a maquineta termina em 0 | F | F13 |
-| 151 | Devolução nunca descontada | Cancelar com motivo libera o limite de devolução; ou quitar por Pix, com saída no banco | F, N | F13 |
-| 152 | Venda cancelada com saldo | 60, recebidos 50: devolver 50 e abater 10 deixa o título Quitado, caixa 0, resultado 0; estornar volta a Parcial com saldo 10 | F, N | F10B |
-| 153 | Dívida mantida em várias parcelas | 380 + 380 quitadas, devolvidos 100 na segunda: só ela reabre, com saldo 100 | F, N | F10B |
+| 150 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F | F13 |
+| 151 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F13 |
+| 152 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
+| 153 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
 | 154 | Corrigir vencimento | Substituído pelo 212 | F, N | F10A |
 | 155 | Troca da empresa principal | Só com Fundo Fixo sem movimento: aceita, e ele muda junto; com um lançamento: recusada; tenant sem empresa ativa: financeiro orienta a ativar | F | F7 |
 | 156 | Cartão parcialmente compensado | Restam 94 depois de cobrar os 6 previstos: a tela sugere taxa 0 e depósito 94, e a previsão de caixa usa 94 | U, F | F13 |
-| 157 | Devolução a descontar com abatimento, cancelada | 60, recebidos 50 no cartão, abatidos 10: cancelar a devolução volta o título a Parcial com saldo 10 | F | F13 |
+| 157 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F | F13 |
 | 158 | Frete e desconto comercial | 600 e 400, desconto geral 100, frete somado 50: 570 + 380 = 950; cada centavo classificado uma vez | U, F, N | F9 |
 | 159 | Frete de outra empresa | Despesa de 1.000 ao fornecedor e outra de 50 à transportadora, ligadas, na mesma transação; falha em uma desfaz as duas | F, N | F9 |
 | 160 | Incidência única | Frete geral e por item no mesmo envio: recusado | F | F7A |
@@ -1443,26 +1424,26 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 186 | Fornecedor pela ficha | Documento de um cliente existente: reaproveita a pessoa e cria só a relação de fornecedor; sem permissão, 403 | F, N | F9 |
 | 187 | Conta do cartão protegida | Transferência, ajuste e saldo inicial recusados | F | F16A |
 | 188 | Totais da listagem | Geral = pago + em aberto, com juros e desconto; ligar as faturas não altera os totais das despesas | F, N | F16B |
-| 189 | Estorno de devolução com nova baixa | 90 quitados, 30 devolvidos com dívida, 30 recebidos de novo: estornar a devolução é recusado; saldo nunca negativo | F, N | F10B |
-| 190 | Abatido não reabre | Parcela de 50 abatida: devolver com dívida mantida não a reabre; saldo nunca maior que a parcela | F | F10B |
-| 191 | Devolução a descontar paga em parte | 50 a descontar, 20 pagos por Pix: o depósito desconta 30; estornar o depósito devolve 30 | F, N | F13 |
+| 189 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
+| 190 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F | F10B |
+| 191 | Desconto em partes | Estorno a descontar maior que o depósito: desconta o que cabe, e o resto segue a descontar | F, N | F13 |
 | 192 | Caixa somado por operação | 100 em duas linhas de 50, transferidos 40: estornar é recusado | F | F8 |
-| 193 | Devolvido por inteiro continua travado | 90 recebidos e devolvidos com dívida: cancelar e editar recusados até estornar | F, N | F10B |
+| 193 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
 | 194 | Cadastro da época | Trocar operadora, item ou nome da maquineta depois da venda não altera depósito, taxa nem histórico | F | F13 |
 | 195 | Crédito maior que a fatura | Crédito 300, compras 200: fatura zero e Paga, 100 a faturar; total devido igual antes e depois | F, N | F16B |
 | 196 | Reembolso do emissor | Crédito de 300 depositado: banco +300, cartão zera, sem receita; estornar reabre o crédito | F, N | F16B |
-| 197 | Estorno de cancelamento já faturado | Parcela 300 reduzida a 200 e faturada: estornar a devolução é recusado até desfazer a fatura | F | F16B |
+| 197 | Estorno de compra já faturada | Parcela faturada gera crédito para a próxima fatura; a não faturada sai; a fatura não muda | F | F16B |
 | 198 | Dois vencimentos no mesmo mês | Cartão muda de dia: faturas de 05/01 e 20/01 aceitas | F | F16B |
 | 199 | Frete ligado | Cancelar a compra pergunta o que fazer com o frete: manter deixa a despesa a pagar; cancelar também encerra as duas; com frete pago, só manter | F, N | F9 |
 | 200 | Apropriação de acréscimos | 950 com frete em plano próprio, pagos 475: metade de cada linha, soma exata por plano e centro | U, F | F9 |
-| 201 | Cancelar devolução paga em parte | 50 a descontar, 20 pagos por Pix: cancelar é recusado até estornar os 20; o limite de devolução não é liberado antes | F, N | F13 |
+| 201 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F13 |
 | 202 | Crédito limitado ao cartão | 450 pagos, 10 no cartão e 440 em Pix: crédito de 450 no cartão recusado, 10 aceito | F, N | F16B |
 | 203 | Mudança de vencimento do cartão | Vencimento de 5 para 15 com compra já feita: a fatura sugere o vencimento gravado, 05/01 | F, N | F16A |
 | 204 | Cartão inativo | Sem cartão ativo, a baixa é recusada e nada é gravado | F, N | F16A |
 | 205 | Principal indefinida | Duas empresas ativas sem correspondência: o financeiro mostra a pendência, não grava e abre depois da escolha | F, N | F5 |
 | 206 | Autorização de encargos | Sem `adjust-charges`, os campos não aparecem e juros, multa ou desconto enviados são recusados; a baixa simples continua | F, N | F9 |
 | 207 | Uma saída para várias faturas | 300 do cartão A e 200 do cartão B pagos por uma saída de 500: uma linha no banco, expansível em duas; estornar reabre as duas | F, N | F16B |
-| 208 | Integral e parcial | 60, recebidos 50. Integral propõe devolver 50 e abater 10 e recusa outra soma; parcial de 20 mantém o restante como estava | F, N | F10B |
+| 208 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | F10B |
 | 209 | Bloqueio por data | Bloqueado até 31/12: baixa, transferência, ajuste, estorno e lançamento com data até lá são recusados no campo; reabrir com motivo libera | F, N | F11 |
 | 210 | Ajuste exige origem | Diferença no depósito nunca vira taxa, despesa nem receita sem ação do operador | F, N | F13 |
 | 211 | Transporte independente | Compra cancelada com frete mantido: a despesa da transportadora continua em aberto e pode ser paga | F, N | F9 |
@@ -1472,21 +1453,21 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 215 | Classificação preservada | Dois itens, planos e rateios diferentes, com baixa parcial: cada centro leva exatamente o que faltava | F | F10A |
 | 216 | Percentual e valor | Correção de 2,5% e desconto de 1/3 arredondados uma vez; tela e servidor iguais | U, F, N | F10A |
 | 217 | Novos itens e parcelas | Item novo com plano e rateio; três parcelas geradas e editadas; soma diferente do total é recusada na tabela | F, N | F10A |
-| 218 | Recusas | Sem saldo, cancelado, devolução, taxa, sem motivo, sem confirmação, desconto maior que o saldo, data futura, período bloqueado | F, N | F10A |
-| 219 | Original protegido | Na parcela renegociada, baixa, estorno e edição recusados; no título, devolução e cancelamento recusados, com orientação | F, N | F10A |
+| 218 | Recusas | Sem saldo, cancelado, taxa, sem motivo, sem confirmação, desconto maior que o saldo, data futura, período bloqueado | F, N | F10A |
+| 219 | Original protegido | Na parcela renegociada, baixa, estorno e edição recusados; no título, cancelamento recusado, com orientação | F, N | F10A |
 | 220 | Renegociação sucessiva | A, B e C: cada um com um elo; juros do primeiro acordo seguem no plano de juros; só o último tem saldo | F, N | F10A |
 | 221 | Estorno | Volta o saldo exato, cancela o novo, mantém as baixas; pode renegociar de novo | F, N | F10A |
-| 222 | Estorno impedido | Com baixa, devolução, cobrança ou outra renegociação no novo título: recusado, dizendo o que desfazer | F, N | F10A |
+| 222 | Estorno impedido | Com baixa, cobrança ou outra renegociação no novo título: recusado, dizendo o que desfazer | F, N | F10A |
 | 223 | Sem duplicidade | Totais da listagem, relatórios e vencidos iguais antes e depois, salvo ajustes e itens novos | F, N | F10A |
 | 224 | Repetição e concorrência | Mesmo envio duas vezes gera um título; versão antiga é conflito | F | F10A |
 | 225 | Despesa | Igual em contas a pagar, com frete e outros valores no original | F, N | F10A |
 | 226 | Permissões | Sem `reschedule`, sem ação nem rota; sem `adjust-charges`, ajustes recusados; outra conta, 404 | F, N | F10A |
 | 227 | Aba Renegociação | Sempre visível e desabilitada; só ativa pelo fluxo; sair com dados digitados pede confirmação | N | F10A |
 | 228 | Só as parcelas escolhidas | Quatro de 100, renegociar a segunda: ela fica Renegociada, as outras seguem recebendo, mudando de vencimento e sendo renegociadas; cada acordo é estornado por si | F, N | F10A |
-| 229 | Rateio depois do acordo | Em cada linha do original, baixado mais transferido mais em aberto é igual ao valor dela. Estornar uma devolução fora de ordem pode deslocar 1 centavo entre linhas, sem mudar o total do título | F | F10A |
+| 229 | Rateio depois do acordo | Em cada linha do original, baixado mais transferido mais em aberto é igual ao valor dela. | F | F10A |
 | 230 | Avisos do menu Ações | Sem seleção, com títulos diferentes, sem saldo ou já renegociada: a opção fica liberada e um aviso diz o que falta | N | F10A |
 | 231 | Vencimento em período fechado | Emissão em mês fechado: só vencimento e observações mudam, com histórico; valores e emissão ficam | F, N | Lote |
-| 232 | Vencimento com devolução | Título com devolução e saldo: o vencimento muda | F, N | Lote |
+| 232 | Retirado | Dependia da devolução, que deixou de existir (6.10) | F, N | Lote |
 | 233 | Quitação pela aba | Botão da linha e da ficha abrem a aba; fora do fluxo ela fica desabilitada | F, N | Lote |
 | 234 | Quitação rápida | 100 + 250 + 50, de pessoas diferentes: três baixas próprias, soma 400 | F, N | Lote |
 | 235 | Rápida com impedimento | Uma parcela já quitada por outro operador: nada é gravado e a linha explica | F, N | Lote |
@@ -1494,7 +1475,7 @@ Nível: **U** domínio, **F** requisição em SQLite, **PG** PostgreSQL isolado,
 | 237 | Interromper a sequência | Parar no terceiro de quatro: dois ficam quitados, dois sem baixa, filtros mantidos | F, N | Lote |
 | 238 | Estorno em lote | Várias baixas, cada uma na data original, com um motivo | F, N | Lote |
 | 239 | Estorno que cobre outra parcela | Vem desmarcado, com o aviso da parcela não selecionada | F, N | Lote |
-| 240 | Estorno impedido | Repasse compensado, fatura paga, devolução ou período fechado: linha desabilitada com o motivo | F, N | Lote |
+| 240 | Estorno impedido | Renegociação vigente ou período fechado: linha desabilitada com o motivo. Repasse compensado e fatura paga não impedem | F, N | Lote |
 | 241 | Duplicar | Título quitado vira cadastro novo sem baixas, editável e com número próprio | F, N | Lote |
 | 242 | Recibo | Parcial declara só o recebido; estornada fica fora; juros, multa e desconto separados | F, N | Lote |
 | 243 | Recibo de baixa compartilhada | Baixa de duas parcelas, recibo de uma: formas somam o valor da marcada | F, N | Lote |
@@ -1561,7 +1542,7 @@ Substitui a seção 15 do 004.
 | P15 | Débito, crédito à vista e parcelado separados, mais a fixa | 8.2 |
 | P16 | Uma linha no extrato por depósito real, com composição | 8.4 |
 | P21 | Busca limitada de contrapartes | 14 |
-| P23 | Devolução mínima | 6.10 |
+| P23 | Substituída em 01/01/2027: sem devolução, o estorno é o único caminho | 6.10 |
 
 P3 e P15 vieram como recomendação sua e estão tratadas como aprovadas. P19, sobre operador de unidade, perdeu o objeto e volta na F18.
 
@@ -1584,7 +1565,7 @@ O responsável do produto adotou as recomendações como premissas da primeira i
 | P20 | Ajuste exige segunda aprovação? | Não agora | Etapa própria |
 | P22 | Permissão própria para desconto, juros e multa na baixa? | **Sim [D]**, `adjust-charges` | Uma permissão por lado |
 | **P24** | Tenant com várias empresas: o financeiro usa só clientes e fornecedores da principal? | Sim. Os demais precisam de vínculo com ela | Busca de contrapartes |
-| **P25** | Venda cancelada com parte em aberto: abater o saldo na própria devolução? | Sim, sem dinheiro e reduzindo o resultado. Sem isso, o saldo fica cobrado para sempre | F10B |
+| **P25** | Venda cancelada com parte em aberto: abater o saldo na própria devolução? | Perdeu o objeto com a retirada da devolução. Estornar a baixa e cancelar o título na listagem | F10B |
 | P26 | Permissão de saldo vale para todas as contas? | Sim. Por conta específica, depois | Permissões |
 | P27 | Permitir estornar a renegociação? | Sim, sem operação posterior no título gerado | F10A |
 | P28 | Vencimento editado pode ser no passado? | Sim, desde a emissão, para acertar digitação | F10A |
@@ -1625,7 +1606,7 @@ Nenhuma foi validada. Não impedem o desenvolvimento com dados fictícios e **s�
 | C9 | Contrapartida de saldo inicial e de ajuste | Linha "Ajustes" nos relatórios |
 | C10 | Regime de caixa: cartão conta na venda ou no repasse? | DRE de caixa |
 | C11 | Adiantamentos, perdão de dívida e cheques | F17 |
-| C12 | Classificação de devolução a cliente, de fornecedor e de contestação de cartão. Competência no mês da devolução? | Uso real da 6.10 |
+| C12 | Estorno na data original também quando o dinheiro voltou ao cliente em outro mês: o período já apurado muda. O contador aceita, ou o bloqueio de período basta? | Uso real da 6.10 |
 | C13 | Frete, outros custos e outras despesas compõem o custo do item ou têm plano de contas próprio? | Uso real da 6.11. O padrão segue o item |
 | C14 | Classificação de anuidade, juros, multa e IOF do cartão | Uso real da 9.5 |
 | C15 | Correção monetária na renegociação: mesma conta dos juros ou conta própria? | Uso real da 6.8. Adotada a de juros, em linha separada |
@@ -1643,7 +1624,7 @@ Nenhuma foi validada. Não impedem o desenvolvimento com dados fictícios e **s�
 | Saldo visto sem permissão | Omissão no servidor e cenário 112 |
 | Empresa principal marcada errada em tenant com várias empresas | Lista em `organization:check` e troca livre até o primeiro registro |
 | Acesso amplo demais: permissão no tenant inteiro | Cargo só com permissões financeiras |
-| Devolução usada no lugar de estorno, ou o contrário | Pergunta antes do estorno e escolha obrigatória na devolução |
+| Estorno de baixa antiga muda saldo e relatório já conferidos | Aviso na tela, bloqueio financeiro por data e histórico com responsável e motivo |
 | Pendência de cartão esquecida | Indicador, filtro e total próprio |
 | Renegociação esconder inadimplência | Original continua consultável como Renegociado, com vencimentos e motivo; mudanças de data ficam no histórico |
 | Estorno altera extrato já entregue | PDF com data de emissão; aviso na tela; fechamento futuro |
@@ -1698,7 +1679,7 @@ Nenhuma foi validada. Não impedem o desenvolvimento com dados fictícios e **s�
 | 8. Parcial e sucessivas | 6.2, 6.3, 10.2 | F8, F9 | 118, 119 |
 | 9. Histórico | 6.9 | F8, F9 | 120 |
 | 10. Estorno | 4.6, 4.7 | F8 | 87, 121 a 125, 135 |
-| 11. Devolução | 6.10 | F10B, F13 | 104, 126 a 130, 150 a 153 |
+| 11. Devolução, substituída pelo estorno único | 6.10 | F10B, F13 | 126 a 129, 191, 197 |
 | 12. Renegociação | 6.4, 6.8 | F10A | 154, 212 a 230 |
 | 13. Situações | 6.7 | F7, F10 | 138, 139 |
 | 14. Maquinetas e taxas | 8.2, 8.3 | F12 | 61 a 63, 107 |
@@ -1747,6 +1728,8 @@ Respostas ao [checklist de módulos](../convencoes/checklist-modulos.md):
 10. **Proteção:** escopo na consulta, FK composta, 404 e cenários 54, 108 e 112.
 
 ## 22. Validação independente
+
+As rodadas abaixo são registro histórico. O que dizem sobre devolução perdeu o objeto com a determinação da seção 6.10.
 
 As três primeiras rodadas avaliaram a versão anterior. Achados sobre unidades foram superados pela seção 2.2.
 

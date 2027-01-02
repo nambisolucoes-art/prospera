@@ -136,7 +136,6 @@ div.entry-details > * + * { margin-top: 12px; }
 button.entry-event:is(:hover, :focus-visible) { border-color: var(--bold-color-border); background: var(--bold-color-surface-alt); }
 .entry-event[data-event="paid"] { color: var(--bold-color-success); }
 .entry-event:is([data-event="renegotiated"], [data-event="generated"]) { color: var(--bold-color-warning); }
-.entry-event[data-event="refunded"] { color: var(--bold-color-info); }
 .entry-event[data-event="reversed"] { color: var(--bold-color-danger); }
 .entry-event__block + .entry-event__block { margin-top: 18px; }
 .form-table + .formField__hint { margin: 8px 0 0; }

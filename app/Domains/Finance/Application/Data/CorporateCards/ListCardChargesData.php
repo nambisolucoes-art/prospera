@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Validator;
 
 final readonly class ListCardChargesData
 {
-    public const STATUSES = ['', 'planned', 'unbilled', 'billed', 'paid', 'cancelled', 'credit', 'all'];
+    public const STATUSES = ['', 'pending', 'planned', 'unbilled', 'billed', 'paid', 'cancelled', 'credit', 'all'];
 
     private function __construct(
         public string $search,
@@ -42,7 +42,7 @@ final readonly class ListCardChargesData
 
         return new self(
             trim((string) ($values['search'] ?? '')),
-            $values['status'] ?? '',
+            ($values['status'] ?? '') === 'all' ? '' : $values['status'] ?? '',
             $values['date_type'] ?? 'due',
             $date('from'),
             $date('to'),

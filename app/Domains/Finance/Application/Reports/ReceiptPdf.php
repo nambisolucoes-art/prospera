@@ -61,13 +61,6 @@ final readonly class ReceiptPdf
                 self::date($row['on']), $row['method'], $row['account'], $row['amount']->formatted(),
                 // A assinatura acompanha pelo menos a última forma usada.
             ], $receipt['payments']), 135);
-            if ($receipt['refunded']->isPositive()) {
-                $canvas->top += 4;
-                $canvas->paragraph('Este título teve devolução de '.$receipt['refunded']->formatted().'.');
-            }
-            if ($receipt['refund_due']->isPositive()) {
-                $canvas->paragraph('Há devolução registrada de '.$receipt['refund_due']->formatted().', ainda não paga.');
-            }
             $canvas->ensure(90);
             $canvas->top += 70;
             $canvas->text(DocumentCanvas::LEFT, ($identity->city === null ? '' : $identity->city.', ').self::written($today).'.');

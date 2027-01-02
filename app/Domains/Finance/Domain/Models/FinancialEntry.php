@@ -39,9 +39,6 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * @property ?string $freight_included
  * @property ?string $notes
  * @property ?int $related_entry_id
- * @property ?int $refund_of_entry_id
- * @property ?string $refund_scope
- * @property ?int $card_transaction_id
  * @property ?CarbonImmutable $sequence_locked_at
  * @property int $last_sequence
  * @property ?CarbonImmutable $canceled_at
@@ -53,7 +50,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
     'account_id', 'company_id', 'direction', 'origin', 'number', 'submission_id', 'customer_id', 'supplier_id',
     'description', 'document_number', 'issued_on', 'competence', 'gross_amount', 'discount_amount', 'charges_amount', 'net_amount',
     'charge_modes', 'freight_mode', 'freight_treatment', 'freight_included', 'notes', 'related_entry_id',
-    'refund_of_entry_id', 'refund_scope', 'card_transaction_id', 'sequence_locked_at', 'canceled_at', 'cancel_reason', 'canceled_by',
+    'sequence_locked_at', 'canceled_at', 'cancel_reason', 'canceled_by',
     'version', 'created_by',
 ])]
 class FinancialEntry extends Model implements Auditable
@@ -87,9 +84,8 @@ class FinancialEntry extends Model implements Auditable
             'gross_amount' => 'Valor bruto', 'discount_amount' => 'Desconto', 'charges_amount' => 'Outros valores',
             'net_amount' => 'Valor líquido', 'freight_mode' => 'Modalidade do frete',
             'freight_treatment' => 'Tratamento do frete', 'notes' => 'Observações',
-            'related_entry_id' => 'Lançamento ligado', 'refund_of_entry_id' => 'Devolução de',
-            'refund_scope' => 'Alcance da devolução', 'cancel_reason' => 'Motivo do cancelamento',
-            'card_transaction_id' => 'Venda no cartão a descontar',
+            'related_entry_id' => 'Lançamento ligado',
+            'cancel_reason' => 'Motivo do cancelamento',
         ];
     }
 
@@ -146,7 +142,7 @@ class FinancialEntry extends Model implements Auditable
         return $number === null ? null : (int) $number;
     }
 
-    /** Cancelar e devolver valem para o título inteiro: nenhuma parcela pode estar em uma renegociação vigente. */
+    /** Cancelar vale para o título inteiro: nenhuma parcela pode estar em uma renegociação vigente. */
     public function ensureNotRenegotiated(string $field = '_form'): void
     {
         $number = $this->renegotiatedInto();
@@ -197,16 +193,6 @@ class FinancialEntry extends Model implements Auditable
     public function hasSettlementHistory(): bool
     {
         return DB::table('financial_settlements')->where('entry_id', $this->id)->exists();
-    }
-
-    /** Devolução registrada e não desfeita prende o título (plano 005, seção 6.10). */
-    public function hasStandingRefund(): bool
-    {
-        return self::query()->where('refund_of_entry_id', $this->id)->whereNull('canceled_at')->exists()
-            || DB::table('financial_settlements as settlement')->where('settlement.entry_id', $this->id)
-                ->whereIn('settlement.purpose', ['refund', 'abatement'])
-                ->whereNotExists(fn ($query) => $query->from('financial_settlements as reversal')
-                    ->whereColumn('reversal.reverses_settlement_id', 'settlement.id'))->exists();
     }
 
     public function cancel(string $reason, int $userId): void

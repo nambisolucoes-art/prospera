@@ -39,16 +39,17 @@ final readonly class FinancialStatementController
 
         $filters = StatementFilterData::fromInput($request->query(), $finance->today);
         $options = $accounts->execute($finance, withInactive: true, withSystem: true);
-        $selected = $filters->financialAccountId ?? (int) ($options[0]['value'] ?? 0);
-        abort_unless(in_array((string) $selected, array_column($options, 'value'), true), 404);
+        // Sem conta escolhida, a tela abre vazia.
+        $selected = (int) $filters->financialAccountId;
+        abort_unless($selected === 0 || in_array((string) $selected, array_column($options, 'value'), true), 404);
         $summary = $statement->summary($selected, $filters);
 
         return ApiPage::respond([
             'pending' => false,
-            ...$statement->page($selected, $filters, (int) $summary['visible']),
+            ...$statement->page($finance, $selected, $filters, (int) $summary['visible']),
             'summary' => $summary,
             'accounts' => $options,
-            'filters' => [...$filters->filters(), 'account' => (string) $selected],
+            'filters' => [...$filters->filters(), 'account' => $selected === 0 ? '' : (string) $selected],
             'today' => $finance->today->toDateString(),
             'export_limit' => ExportFinancialStatementAction::LIMIT,
             'can_export' => Gate::allows('account.financial-statements.export', $node),

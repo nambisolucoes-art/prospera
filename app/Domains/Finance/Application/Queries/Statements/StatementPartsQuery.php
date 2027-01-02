@@ -62,15 +62,29 @@ final readonly class StatementPartsQuery
             // Um depósito pode juntar maquinetas, e cada conta de cartão responde só pelas vendas dela.
             ->when($gross, static fn ($query) => $query->where('sale.financial_account_id', $account->id))
             ->orderBy('receivable.due_on')->orderBy('receivable.id')
-            ->get(['clearing.operation_id', 'item.gross', 'item.fee', 'item.refund', 'item.net', 'receivable.sequence',
+            ->get(['clearing.operation_id', 'item.gross', 'item.fee', 'item.net', 'receivable.sequence',
                 'sale.installments', 'sale.receipt', DB::raw(CardReceivableSourceQuery::COUNTERPARTY.' as counterparty')]);
         foreach ($items as $item) {
             $name = $item->counterparty ?? (filled($item->receipt) ? 'Recibo '.$item->receipt : 'Sem identificação');
             $found[(int) $item->operation_id][] = [
                 'name' => $name.', '.$item->sequence.'/'.$item->installments,
-                'note' => ($gross ? 'Líquido '.$money($item->net) : 'Bruto '.$money($item->gross)).'; taxa '.$money($item->fee)
-                    .(Money::of($item->refund)->isZero() ? '' : '; devolução '.$money($item->refund)),
+                'note' => ($gross ? 'Líquido '.$money($item->net) : 'Bruto '.$money($item->gross)).'; taxa '.$money($item->fee),
                 'amount' => Money::of($gross ? $item->gross : $item->net)->decimal(),
+            ];
+        }
+
+        $adjustments = DB::table('card_clearing_adjustments as item')
+            ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
+            ->join('card_receivables as receivable', 'receivable.id', '=', 'item.receivable_id')
+            ->join('card_transactions as sale', 'sale.id', '=', 'receivable.transaction_id')
+            ->where('clearing.company_id', $account->company_id)->whereIn('clearing.operation_id', $operations)
+            ->when($gross, static fn ($query) => $query->where('sale.financial_account_id', $account->id))
+            ->orderBy('item.id')->get(['clearing.operation_id', 'item.amount', 'receivable.sequence', 'sale.installments', 'sale.sold_on']);
+        foreach ($adjustments as $item) {
+            $found[(int) $item->operation_id][] = [
+                'name' => 'Estorno descontado, '.$item->sequence.'/'.$item->installments,
+                'note' => 'Venda de '.CarbonImmutable::parse($item->sold_on)->format('d/m/Y'),
+                'amount' => Money::of($item->amount)->negated()->decimal(),
             ];
         }
 

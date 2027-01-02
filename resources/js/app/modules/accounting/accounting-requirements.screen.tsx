@@ -9,7 +9,7 @@ import { useApiPage } from '@/hooks/useApiPage';
 type Requirement = {
   module: string;
   label: string;
-  // Maquineta e cartão da empresa classificam um saldo, que não tem centro de custos.
+  // Conta financeira, maquineta e cartão da empresa classificam um saldo, que não tem centro de custos.
   has_cost_center: boolean;
   plan_required: boolean;
   cost_center_required: boolean;

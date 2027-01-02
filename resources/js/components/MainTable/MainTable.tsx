@@ -1,5 +1,4 @@
 import { isRowDoubleClick } from '@/utils/editRowOnDoubleClick';
-import { RecordListContext } from '@/components/PageTabs/RecordTabsContext';
 import Button from '@/components/Button/Button';
 import { useApiPage as usePage } from '@/hooks/useApiPage';
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
@@ -7,6 +6,7 @@ import CardBox from '@/components/CardBox/CardBox';
 import SelectChecklist from '@/components/SelectControl/SelectChecklist';
 import Table from '@/components/Table/Table';
 import type { SessionProps } from '@/types/Session.types';
+import CreateButton from './CreateButton';
 import MainTableBranch, { type ExpandedRows } from './MainTableBranch';
 import MainTableHeader from './MainTableHeader';
 import MainTablePagination from './MainTablePagination';
@@ -93,7 +93,6 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
   // Totais do filtro inteiro, acima da tabela. Use `Overview`.
   overview?: ReactNode;
 }) {
-  const create = useContext(RecordListContext);
   const { props, url, navigate } = usePage<SessionProps>();
   const key = `prospera.table.${props.auth.user?.id ?? 'local'}.${preferenceKey}`;
   const [preferences, setPreferences] = useState(() => readPreferences(key));
@@ -279,10 +278,7 @@ export default function MainTable<Row>({ label, preferenceKey, filters, page, ro
             </div>
             {rowActions && <div className="business-list__columns">{rowActions}</div>}
             {mainAction}
-            {create && <div data-tour="business-create">
-              <Button className="business-list__create" tone={createButton?.tone ?? 'primary'} labelIconClass={createButton?.iconClass ?? 'fa fa-plus'}
-                disabled={create.disabled} onClick={(event) => create.open(event.currentTarget)}>{createButton?.label ?? 'Cadastrar'}</Button>
-            </div>}
+            <CreateButton {...createButton} />
         </>} />
         <div ref={tableViewport} className="business-list__table" data-tour="business-table" role="region" aria-label={label}>
           <Table hover condensed headerTone="primary" style={minimumWidth ? { minWidth: minimumWidth } : undefined}>

@@ -44,12 +44,10 @@ final readonly class ListEntriesQuery
                 'installment.original_due_on', 'installment.amount', 'installment.settled_amount', 'installment.renegotiated_amount',
                 'installment.description', 'installment.document_number as installment_document', 'entry.number',
                 'installment.changed_at', 'entry.description as title', 'entry.document_number', 'entry.issued_on', 'entry.competence', 'entry.canceled_at', 'entry.origin',
-                'entry.version', 'entry.card_transaction_id', 'entry.last_sequence as installment_count', 'person.name as counterparty', 'method.name as method',
+                'entry.version', 'entry.last_sequence as installment_count', 'person.name as counterparty', 'method.name as method',
             ])
             ->selectRaw('CASE WHEN '.EntryInstallmentSource::RENEGOTIABLE.' THEN 1 ELSE 0 END as renegotiable, '
-                .EntryInstallmentSource::DEAL.' as deal_id')
-            ->selectRaw('CASE WHEN '.EntryInstallmentSource::REFUNDED.' THEN 1 ELSE 0 END as refunded')
-            ->selectRaw('CASE WHEN '.EntryInstallmentSource::UNDONE.' THEN 1 ELSE 0 END as undone')->get());
+                .EntryInstallmentSource::DEAL.' as deal_id')->get());
 
         $titles = EntryInstallmentSource::itemTitles($page->getCollection()->whereNull('title')->pluck('entry_id'));
         $sums = $this->source->settled($context, $direction)->whereIn('part.installment_id', $ids)->groupBy('part.installment_id')
@@ -58,7 +56,7 @@ final readonly class ListEntriesQuery
         $accounts = DB::table('financial_settlement_installments as part')
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
             ->join('financial_settlement_payments as payment', 'payment.settlement_id', '=', 'settlement.id')
-            ->whereIn('part.installment_id', $ids)->whereRaw(EntryInstallmentSource::CASH)
+            ->whereIn('part.installment_id', $ids)->where('settlement.purpose', 'settlement')
             ->whereNotExists(fn (Builder $reversal) => $reversal->from('financial_settlements as reversal')
                 ->whereColumn('reversal.reverses_settlement_id', 'settlement.id'))
             ->distinct()->orderBy('payment.account_name')->get(['part.installment_id', 'settlement.id', 'payment.account_name'])
@@ -90,9 +88,7 @@ final readonly class ListEntriesQuery
                 'status' => self::status($row->canceled_at !== null, $amount, $settled, $renegotiated),
                 'overdue' => $row->canceled_at === null && $balance->isPositive()
                     && substr((string) $row->due_on, 0, 10) < $today,
-                'renegotiated' => $renegotiated->decimal(), 'renegotiable' => (bool) $row->renegotiable, 'deal_id' => $row->deal_id === null ? null : (int) $row->deal_id, 'refunded' => (bool) $row->refunded,
-                'undone' => (bool) $row->undone,
-                'withheld' => $row->canceled_at === null && $row->card_transaction_id !== null && $balance->isPositive(),
+                'renegotiated' => $renegotiated->decimal(), 'renegotiable' => (bool) $row->renegotiable, 'deal_id' => $row->deal_id === null ? null : (int) $row->deal_id,
                 'reversed' => (int) $sum?->reversals > 0,
                 'last_on' => $sum?->last_on === null ? null : substr((string) $sum->last_on, 0, 10),
                 'settlements' => $used->unique('id')->count(),

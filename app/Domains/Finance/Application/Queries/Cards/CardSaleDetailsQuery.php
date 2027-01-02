@@ -61,11 +61,9 @@ final readonly class CardSaleDetailsQuery
                     'id' => $row->id, 'sequence' => $row->sequence, 'due_on' => substr((string) $row->due_on, 0, 10),
                     'gross' => $row->gross, 'fee' => $row->fee, 'net' => $gross->minus(Money::of($row->fee))->decimal(),
                     'open' => $sale->reversal_operation_id === null ? $balance->open->decimal() : '0.00',
-                    'cancelled' => $row->cancelled_amount,
                     'status' => CardReceivableStatus::of(
                         $gross,
                         Money::of($row->cleared_amount),
-                        Money::of($row->cancelled_amount),
                         $sale->reversal_operation_id !== null,
                     )->value,
                 ];

@@ -6,7 +6,7 @@ import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
 import { useSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
 import type { AccountOption } from '@/app/modules/finance/shared/Finance.types';
 import { formatMoney } from '@/utils/money';
-import { billsPath, type ChargeRow } from './CorporateCard.types';
+import { billsPath, creditValue, type ChargeRow } from './CorporateCard.types';
 
 // O emissor devolveu em dinheiro um crédito que ainda não entrou em fatura.
 export default function CreditRefundDialog({ row, accounts, today, onClose, onSaved }: {
@@ -14,11 +14,11 @@ export default function CreditRefundDialog({ row, accounts, today, onClose, onSa
 }) {
   const submission = useSubmissionKey();
   const [on, setOn] = useState(today);
-  const [amount, setAmount] = useState(row.original);
+  const [amount, setAmount] = useState(creditValue(row));
   return <Modal open bootstrap manageFocus form title="Receber reembolso do cartão" onClose={onClose}>
     <MainForm action={`${billsPath}/creditos/${row.id}/reembolso`} options={{ preserveScroll: true, afterSave: onSaved }}>
       {({ errors, processing }) => <>
-        <p className="entry-dialog__subject">{row.card}, crédito de {formatMoney(row.original)}{row.supplier && `, ${row.supplier}`}</p>
+        <p className="entry-dialog__subject">{row.card}, crédito de {formatMoney(creditValue(row))}{row.supplier && `, ${row.supplier}`}</p>
         <input type="hidden" name="submission_key" value={submission} />
         <DateField label="Data do recebimento" name="effective_on" required min={row.purchased_on} max={today} value={on} onChange={setOn} error={errors.effective_on} />
         <Select label="Caixa ou banco" name="financial_account_id" required searchable defaultValue={accounts.length === 1 ? accounts[0].value : ''}

@@ -1,19 +1,20 @@
 import type { ReactNode } from 'react';
-import CardBox from '@/components/CardBox/CardBox';
 import MaskedAmount from '@/components/MaskedAmount/MaskedAmount';
 import StatusLabel from '@/components/StatusLabel/StatusLabel';
 import TableLabel from '@/components/TableLabel/TableLabel';
 import { formatDate } from '@/utils/businessDates';
 import type { FinancialAccount } from './FinancialAccount.types';
+import { natureStyle } from './natureStyle';
 
 const wording: Record<string, { balance: string; credits: string; debits: string }> = {
   card_receivable: { balance: 'A receber', credits: 'Vendido', debits: 'Compensado' },
-  card_payable: { balance: 'A pagar', credits: 'Pagamentos e créditos', debits: 'Compras e reembolsos' },
+  card_payable: { balance: 'A pagar', credits: 'Pagamentos', debits: 'Compras' },
 };
 const standard = { balance: 'Saldo atual', credits: 'Entradas', debits: 'Saídas' };
 
-export default function FinancialAccountCard({ account, to, actions, onOpen }: {
-  account: FinancialAccount; to: string; actions: ReactNode; onOpen?: () => void;
+// Cartão no formato dos produtos do tema: o saldo no lugar da foto e os dados no rodapé claro.
+export default function FinancialAccountCard({ account, to, actions, hidden, onOpen }: {
+  account: FinancialAccount; to: string; actions: ReactNode; hidden: boolean; onOpen?: () => void;
 }) {
   const words = wording[account.nature] ?? standard;
   const payable = account.nature === 'card_payable';
@@ -23,30 +24,29 @@ export default function FinancialAccountCard({ account, to, actions, onOpen }: {
     account.bank,
     account.branch && `Ag. ${account.branch}${account.branch_digit ? '-' + account.branch_digit : ''}`,
     account.number && `Conta ${account.number}${account.number_digit ? '-' + account.number_digit : ''}`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' · ') || account.purpose || (account.default ? 'Caixa padrão da conta' : '');
+  const { iconClass, tone } = natureStyle(account.nature);
 
-  return <CardBox as="article" className={`financial-account${account.active ? '' : ' financial-account--inactive'}`}>
-    <div onDoubleClick={onOpen}>
-      <header className="financial-account__header">
-        <div>
-          <h2 title={account.name}>{account.name}</h2>
-          <p>{account.type}</p>
-        </div>
-        {account.system_managed ? <TableLabel tone="inverse"><i className="fa fa-lock" aria-hidden="true" /> Do sistema</TableLabel>
+  return <article className="financial-account" data-inactive={!account.active} hidden={hidden}>
+    <div className="financial-account__main" onDoubleClick={onOpen}>
+      <div className="financial-account__balance">
+        {account.system_managed ? <TableLabel tone="inverse"><i className="fa fa-lock m-r-5" aria-hidden="true" />Do sistema</TableLabel>
           : !account.active && <StatusLabel active={false} />}
-      </header>
-      <p className="financial-account__details" title={details}>{details || account.purpose || (account.default ? 'Caixa padrão da conta' : ' ')}</p>
-      <p className="financial-account__details" title={account.plan ?? undefined}>{account.plan ?? 'Sem plano de contas'}</p>
-      <dl className="financial-account__balance">
-        <dt>{words.balance}</dt>
-        <dd><MaskedAmount value={shown(account.balance)} /></dd>
-      </dl>
-      <dl className="financial-account__period">
-        <div><dt>{words.credits}</dt><dd><MaskedAmount value={account.credits} /></dd></div>
-        <div><dt>{words.debits}</dt><dd><MaskedAmount value={account.debits?.replace('-', '') ?? null} /></dd></div>
-        <div><dt>Em {formatDate(to)}</dt><dd><MaskedAmount value={shown(account.closing)} /></dd></div>
-      </dl>
+        <i className={iconClass} data-tone={tone} aria-hidden="true" />
+        <span>{words.balance}</span>
+        <strong><MaskedAmount counted value={shown(account.balance)} /></strong>
+      </div>
+      <div className="financial-account__detail">
+        <h2>{account.name}</h2>
+        <p>{account.type}{details && ` · ${details}`}</p>
+        <p>{account.plan ?? 'Sem plano de contas'}</p>
+        <dl>
+          <div><dt>{words.credits}</dt><dd data-tone="in"><MaskedAmount value={account.credits} /></dd></div>
+          <div><dt>{words.debits}</dt><dd data-tone="out"><MaskedAmount value={account.debits?.replace('-', '') ?? null} /></dd></div>
+          <div><dt>Em {formatDate(to)}</dt><dd><MaskedAmount value={shown(account.closing)} /></dd></div>
+        </dl>
+      </div>
     </div>
-    <footer className="financial-account__actions business-list__actions">{actions}</footer>
-  </CardBox>;
+    <div className="financial-account__actions business-list__actions" role="group" aria-label={`Ações de ${account.name}`}>{actions}</div>
+  </article>;
 }

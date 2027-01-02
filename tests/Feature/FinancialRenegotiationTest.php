@@ -80,15 +80,17 @@ final class FinancialRenegotiationTest extends TestCase
         }
         $this->postJson($this->url.'/financeiro/formas-de-pagamento/sugestoes', ['names' => ['Pix']])->assertOk();
         $this->method = (int) DB::table('payment_methods')->where('name', 'Pix')->value('id');
+        $this->postJson($this->url.'/plano-de-contas', ['name' => 'Disponibilidades', 'analytical' => true, 'nature' => 'asset'])->assertOk();
+        $plan = DB::table('item_financial_references')->where('name', 'Disponibilidades')->value('id');
         $this->postJson($this->url.'/financeiro/contas', [
-            'name' => 'Caixa', 'allows_negative' => true,
+            'name' => 'Caixa', 'allows_negative' => true, 'plan_id' => $plan,
             'type_id' => DB::table('financial_account_types')->where('technical_key', 'cash')->value('id'),
         ])->assertOk();
         $this->cash = (int) DB::table('financial_accounts')->where('name', 'Caixa')->value('id');
         $this->patchJson($this->url.'/configuracoes/financeiro', ['parameters' => [
             'interest-received' => ['plan_id' => $this->plans['Juros']], 'fine-received' => ['plan_id' => $this->plans['Multas']],
             'financial-discount-granted' => ['plan_id' => $this->plans['Descontos']],
-            'financial-discount-obtained' => ['plan_id' => $this->plans['Juros']], 'customer-refund' => ['plan_id' => $this->plans['Descontos']],
+            'financial-discount-obtained' => ['plan_id' => $this->plans['Juros']],
             'interest-paid' => ['plan_id' => $this->plans['Juros pagos']],
         ]])->assertOk();
     }
@@ -161,8 +163,6 @@ final class FinancialRenegotiationTest extends TestCase
         $blocked($this->settle($entry, ['0.00', '10.00']));
         $blocked($this->send($entry, "baixas/{$operation}/estornar", ['reason' => 'Erro de registro']));
         $blocked($this->send($entry, 'cancelar', ['reason' => 'Lançada errada']));
-        $blocked($this->send($entry, 'devolucoes', ['outcome' => 'owed', 'effective_on' => '2027-01-10', 'reason' => 'Cliente desistiu', 'total' => '10.00',
-            'installments' => [['id' => $this->installments($entry)[0], 'amount' => '10.00']], 'payments' => [$this->payment('10.00')]]));
         $blocked($this->send($entry, 'renegociacao', $this->deal('350.00')));
         $this->getJson($this->path($entry).'/renegociacao?parcelas='.$this->installments($entry)[1])->assertJsonValidationErrors('_form');
         $this->getJson($this->path($entry).'/renegociacao')->assertNotFound();
@@ -347,11 +347,10 @@ final class FinancialRenegotiationTest extends TestCase
     {
         $entry = $this->entry([['Mensalidade', '100.00', []], ['Curso', '100.00', []], ['Mensalidade', '100.00', []]], ['300.00']);
         $this->settle($entry, ['0.01'])->assertOk();
-        $this->send($entry, 'devolucoes', ['outcome' => 'owed', 'effective_on' => '2027-01-10', 'reason' => 'Cliente desistiu', 'total' => '0.01',
-            'installments' => [['id' => $this->installments($entry)[0], 'amount' => '0.01']], 'payments' => [$this->payment('0.01')]])->assertOk();
-        $refund = (int) DB::table('financial_operations')->where('kind', 'refund')->value('id');
+        $operation = (int) DB::table('financial_operations')->where('kind', 'settlement')->value('id');
         $this->settle($entry, ['299.98'])->assertOk();
-        $this->send($entry, "devolucoes/{$refund}/estornar", ['reason' => 'Erro de registro'])->assertOk();
+        $this->send($entry, "baixas/{$operation}/estornar", ['reason' => 'Erro de registro'])->assertOk();
+        $this->settle($entry, ['0.01'])->assertOk();
         $new = $this->renegotiate($entry, '0.01');
         $this->assertSame(1, $this->cents("SELECT SUM(gross_amount) AS total FROM financial_entry_items WHERE entry_id = {$new}"));
 
@@ -401,7 +400,7 @@ final class FinancialRenegotiationTest extends TestCase
         $this->getJson($foreign.'/renegociacao')->assertStatus(404);
     }
 
-    public function test_payables_and_refund_guards_use_the_same_rules(): void
+    public function test_payables_and_reversed_balances_use_the_same_rules(): void
     {
         $base = $this->url.'/financeiro/contas-a-pagar';
         $supplier = (int) DB::table('suppliers')->value('id');
@@ -416,14 +415,14 @@ final class FinancialRenegotiationTest extends TestCase
         $this->assertSame(['Saldo: Curso', 'Saldo de outros custos: Curso'], DB::table('financial_entry_items')->where('entry_id', $new)->orderBy('position')->pluck('description')->all());
         $this->getJson($base)->assertOk()->assertJsonPath('totals.open', '105.00');
 
-        // Devolução com a dívida mantida: o saldo que voltou também é renegociado, e ela fica presa ao acordo.
+        // O saldo que voltou no estorno também é renegociado, e a baixa que ficou passa a depender do acordo.
         $sale = $this->entry();
-        $this->settle($sale, ['200.00'])->assertOk();
-        $this->send($sale, 'devolucoes', ['outcome' => 'owed', 'effective_on' => '2027-01-10', 'reason' => 'Cliente desistiu', 'total' => '50.00',
-            'installments' => [['id' => $this->installments($sale)[0], 'amount' => '50.00']], 'payments' => [$this->payment('50.00')]])->assertOk();
-        $refund = (int) DB::table('financial_operations')->where('kind', 'refund')->value('id');
+        $this->settle($sale, ['150.00'])->assertOk();
+        $kept = (int) DB::table('financial_operations')->where('kind', 'settlement')->max('id');
+        $this->settle($sale, ['50.00'])->assertOk();
+        $this->send($sale, 'baixas/'.DB::table('financial_operations')->where('kind', 'settlement')->max('id').'/estornar', ['reason' => 'Cliente desistiu'])->assertOk();
         $this->renegotiate($sale, '450.00');
-        $this->send($sale, "devolucoes/{$refund}/estornar", ['reason' => 'Erro de registro'])->assertJsonValidationErrors('_form');
+        $this->send($sale, "baixas/{$kept}/estornar", ['reason' => 'Erro de registro'])->assertJsonValidationErrors('_form');
         $this->artisan('finance:check')->assertSuccessful();
     }
 

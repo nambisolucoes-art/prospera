@@ -24,7 +24,6 @@ final readonly class AuthorizeEntryAction
             [EntryDirection::Receivable, 'settle'] => Gate::authorize('account.receivables.settle', $node),
             [EntryDirection::Receivable, 'adjust-charges'] => Gate::authorize('account.receivables.adjust-charges', $node),
             [EntryDirection::Receivable, 'reverse'] => Gate::authorize('account.receivables.reverse', $node),
-            [EntryDirection::Receivable, 'refund'] => Gate::authorize('account.receivables.refund', $node),
             [EntryDirection::Receivable, 'reschedule'] => Gate::authorize('account.receivables.reschedule', $node),
             [EntryDirection::Payable, 'list'] => Gate::authorize('account.payables.list', $node),
             [EntryDirection::Payable, 'export'] => Gate::authorize('account.payables.export', $node),
@@ -36,7 +35,6 @@ final readonly class AuthorizeEntryAction
             [EntryDirection::Payable, 'settle'] => Gate::authorize('account.payables.settle', $node),
             [EntryDirection::Payable, 'adjust-charges'] => Gate::authorize('account.payables.adjust-charges', $node),
             [EntryDirection::Payable, 'reverse'] => Gate::authorize('account.payables.reverse', $node),
-            [EntryDirection::Payable, 'refund'] => Gate::authorize('account.payables.refund', $node),
             [EntryDirection::Payable, 'reschedule'] => Gate::authorize('account.payables.reschedule', $node),
             default => throw new \LogicException('Permissão desconhecida: '.$ability),
         };
@@ -56,7 +54,6 @@ final readonly class AuthorizeEntryAction
             'settle' => Gate::allows('account.receivables.settle', $node),
             'adjust_charges' => Gate::allows('account.receivables.adjust-charges', $node),
             'reverse' => Gate::allows('account.receivables.reverse', $node),
-            'refund' => Gate::allows('account.receivables.refund', $node),
             'reschedule' => Gate::allows('account.receivables.reschedule', $node),
         ] : [
             'list' => Gate::allows('account.payables.list', $node),
@@ -69,7 +66,6 @@ final readonly class AuthorizeEntryAction
             'settle' => Gate::allows('account.payables.settle', $node),
             'adjust_charges' => Gate::allows('account.payables.adjust-charges', $node),
             'reverse' => Gate::allows('account.payables.reverse', $node),
-            'refund' => Gate::allows('account.payables.refund', $node),
             'reschedule' => Gate::allows('account.payables.reschedule', $node),
         ];
     }
