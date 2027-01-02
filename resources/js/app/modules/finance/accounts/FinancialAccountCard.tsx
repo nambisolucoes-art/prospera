@@ -41,9 +41,9 @@ export default function FinancialAccountCard({ account, to, actions, hidden, onO
         <p>{account.type}{details && ` · ${details}`}</p>
         <p>{account.plan ?? 'Sem plano de contas'}</p>
         <dl>
-          <div><dt>{words.credits}</dt><dd data-tone="in"><MaskedAmount value={account.credits} /></dd></div>
-          <div><dt>{words.debits}</dt><dd data-tone="out"><MaskedAmount value={account.debits?.replace('-', '') ?? null} /></dd></div>
-          <div><dt>Em {formatDate(to)}</dt><dd><MaskedAmount value={shown(account.closing)} /></dd></div>
+          <div><dt>{words.credits}</dt><dd data-tone="in"><MaskedAmount counted value={account.credits} /></dd></div>
+          <div><dt>{words.debits}</dt><dd data-tone="out"><MaskedAmount counted value={account.debits?.replace('-', '') ?? null} /></dd></div>
+          <div><dt>Em {formatDate(to)}</dt><dd><MaskedAmount counted value={shown(account.closing)} /></dd></div>
         </dl>
       </div>
     </div>

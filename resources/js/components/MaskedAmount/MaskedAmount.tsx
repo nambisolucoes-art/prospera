@@ -5,7 +5,7 @@ import './MaskedAmount.css';
 // Valor em reais. Nulo significa que o servidor não enviou o valor, por falta de permissão.
 export default function MaskedAmount({ value, signed = false, counted = false }: {
   value: string | null; signed?: boolean;
-  // Sobe de zero ao abrir a tela, como nos indicadores.
+  // Conta até o valor ao abrir a tela e a cada filtro, como nos indicadores.
   counted?: boolean;
 }) {
   if (value === null) return <span className="masked-amount" aria-label="Valor oculto">R$ ••••••</span>;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Button from '@/components/Button/Button';
 import ActionMenu from '@/components/ActionMenu/ActionMenu';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
+import MaskedAmount from '@/components/MaskedAmount/MaskedAmount';
 import MainTable from '@/components/MainTable/MainTable';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
 import Overview, { percentOf } from '@/components/Overview/Overview';
@@ -239,7 +240,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
               { percent: share(settled), tone: 'success' }, { percent: share(upcoming), tone: 'warning' }, { percent: share(overdue), tone: 'danger' },
             ] } },
         ]} details={[
-          ...(bills?.total && bills.pending > 0 ? [{ label: `Faturas a pagar (${bills.pending}), à parte`, value: formatMoney(bills.total) }] : []),
+          ...(bills?.total && bills.pending > 0 ? [{ label: `Faturas a pagar (${bills.pending}), à parte`, value: <MaskedAmount counted value={bills.total} /> }] : []),
         ]} />}
         toolbarActions={abilities.export && rows.total > 0 && <EntryExport page={page} />}
         rowActions={canOpen && <ActionMenu tourTarget="entry-title-actions" actions={[
