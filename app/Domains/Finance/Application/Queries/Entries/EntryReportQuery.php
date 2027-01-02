@@ -40,7 +40,7 @@ final readonly class EntryReportQuery
                 'entry.number', 'entry.description as title', 'entry.document_number', 'entry.issued_on', 'entry.competence', 'entry.canceled_at',
                 'entry.last_sequence', 'person.id as person_id', 'person.name as counterparty', 'person.document',
                 'method.name as method',
-            ]);
+            ])->selectRaw('CASE WHEN '.EntryInstallmentSource::BILLED.' THEN 1 ELSE 0 END as billed');
 
         foreach ($query->cursor()->chunk(self::CHUNK) as $chunk) {
             $rows = $chunk->collect();
@@ -83,6 +83,7 @@ final readonly class EntryReportQuery
                     renegotiated: $canceled ? Money::zero() : $renegotiated,
                     balance: $balance,
                     canceled: $canceled,
+                    billed: (bool) $row->billed,
                     status: ListEntriesQuery::status($canceled, $amount, $settled, $renegotiated),
                 );
             }

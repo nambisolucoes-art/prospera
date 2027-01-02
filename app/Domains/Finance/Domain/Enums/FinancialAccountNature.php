@@ -36,7 +36,7 @@ enum FinancialAccountNature: string
         };
     }
 
-    /** @return array{string,string} O que uma baixa representa na conta: entrada e saída. No cartão da empresa, a saída é a compra */
+    /** @return array{string,string} O que uma baixa representa na conta: entrada e saída. No cartão de crédito, a saída é a compra */
     public function settlementWords(): array
     {
         return match ($this) {

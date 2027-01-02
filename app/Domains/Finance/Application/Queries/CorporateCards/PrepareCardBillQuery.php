@@ -4,40 +4,58 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\CorporateCards;
 
+use App\Domains\Finance\Application\Data\CorporateCards\ListCardChargesData;
+use App\Domains\Finance\Application\Queries\Entries\SearchEntryItemsQuery;
+use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
+use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Models\CorporateCard;
-use App\Domains\Finance\Domain\ValueObjects\CorporateCardCycle;
+use App\Domains\Finance\Domain\ValueObjects\CardBillPlan;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
-use Carbon\CarbonImmutable;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
-/** O que pode entrar na próxima fatura de um cartão e as datas sugeridas para fechá-la. */
+/** A ficha de Contas a pagar já preenchida com as parcelas marcadas. Nada é gravado aqui. */
 final readonly class PrepareCardBillQuery
 {
-    /** @return array<string,mixed> */
-    public function execute(FinanceContext $context, int $cardId, ?string $cycle): array
+    public const LIMIT = 1000;
+
+    public function __construct(
+        private ListCardChargesQuery $list,
+        private CardBillSelectionQuery $selection,
+        private SearchEntryItemsQuery $items,
+        private FinancialPeriodQuery $period,
+    ) {}
+
+    /**
+     * @param  ?list<int>  $chargeIds  Nulo usa tudo que está em aberto no filtro
+     * @return array<string,mixed>
+     */
+    public function execute(FinanceContext $context, ListCardChargesData $filters, ?array $chargeIds): array
     {
-        $today = $context->today->toDateString();
-        $card = DB::table('corporate_cards')->where('company_id', $context->companyId)->where('id', $cardId)->first();
+        $card = DB::table('corporate_cards')->where('company_id', $context->companyId)->where('id', $filters->cardId)->first();
         abort_if($card === null, 404);
-        $rows = CorporateChargeQuery::withStatus(ListCardChargesQuery::withOrigin(CorporateChargeQuery::open())
-            ->where('charge.card_id', $cardId)->select(ListCardChargesQuery::columns()))
-            ->orderBy('charge.closing_on')->orderBy('purchase.purchased_on')->orderBy('charge.id')->get();
-        $cycles = $rows->map(static fn (\stdClass $row): string => substr((string) $row->closing_on, 0, 10))->unique()->values();
-        // Sem escolha, o último ciclo que já fechou, ou o primeiro que vem.
-        $cycle ??= $cycles->last(static fn (string $date): bool => $date <= $today) ?? $cycles->first() ?? $today;
-        $closed = min($cycle, $today);
-        $due = $rows->first(static fn (\stdClass $row): bool => substr((string) $row->closing_on, 0, 10) === $cycle)?->due_on;
-        $due = $due !== null ? substr((string) $due, 0, 10)
-            : (new CorporateCardCycle((int) $card->closing_day, (int) $card->due_day))->dueFor(CarbonImmutable::parse($cycle))->toDateString();
+        $ids = $chargeIds ?? $this->list->openIds($context, $filters, self::LIMIT + 1);
+        if (count($ids) > self::LIMIT) {
+            throw ValidationException::withMessages(['charges' => 'Selecione até '.self::LIMIT.' registros por vez.']);
+        }
+        $charges = $this->selection->execute($card, $ids);
+        $plan = CardBillPlan::for($charges, $context->today);
+        $month = CorporateChargeQuery::month($plan->reference);
+        $title = CorporateCard::title($card->name, $card->last_digits);
+        // A emissão é a do fechamento. Com o período bloqueado, o título entra hoje.
+        $issued = $this->period->lockOver($context, $plan->closedOn) === null ? $plan->closedOn : $context->today;
 
         return [
-            'card_id' => (string) $card->id, 'card' => CorporateCard::title($card->name, $card->last_digits), 'cycle_on' => $cycle,
-            'cycles' => $cycles->all(), 'closed_on' => $closed, 'due_on' => max($due, $closed), 'reference_month' => substr($due, 0, 7),
-            'description' => $card->bill_description,
-            'charges' => $rows->map(static fn (\stdClass $row): array => [
-                ...ListCardChargesQuery::present($row, $today),
-                'selected' => substr((string) $row->closing_on, 0, 10) <= $cycle && substr((string) $row->posted_on, 0, 10) <= $closed,
-            ])->all(),
+            'card_id' => (string) $card->id, 'card' => $title, 'charges' => $charges->pluck('id')->map(intval(...))->all(),
+            'total' => CardBillPlan::total($charges)->decimal(),
+            'credits' => Money::sum($charges->where('direction', 'credit')->map(static fn (\stdClass $row): Money => Money::of($row->amount))->all())->decimal(),
+            'reference' => $month, 'due_on' => $plan->dueOn->toDateString(), 'issued_on' => $issued->toDateString(),
+            'description' => $card->bill_description ?? 'Fatura '.$month.' do '.$title,
+            'payment_account_id' => $card->payment_account_id === null ? null : (string) $card->payment_account_id,
+            'supplier' => ['value' => (string) $card->supplier_id, 'label' => DB::table('suppliers')
+                ->join('people', 'people.id', '=', 'suppliers.person_id')->where('suppliers.id', $card->supplier_id)->value('people.name')],
+            'item' => $this->items->execute($context->accountId, EntryDirection::Payable, '', 1, only: (int) $card->item_id)['options'][0],
         ];
     }
 }

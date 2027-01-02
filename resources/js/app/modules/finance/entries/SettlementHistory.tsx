@@ -52,6 +52,8 @@ export default function SettlementHistory({ entry, touched, onSaved }: {
         const active = !row.reversal;
         // A taxa cobrada pela operadora pertence ao depósito.
         const deposit = row.kind === 'card_clearing';
+        // O pagamento do faturamento só é desfeito com o faturamento inteiro.
+        const fixed = deposit || row.kind === 'card_bill_payment';
         return <Fragment key={row.id}>
           <tr className={`${active ? '' : 'entry-row--reversed'} ${open ? 'entry-row--open' : ''}`.trim() || undefined}>
             <td><div className="row-toggle__cell"><RowToggle expanded={open} label={`detalhes da operação ${row.number}`} onToggle={() => toggle(row.id)} />
@@ -60,10 +62,10 @@ export default function SettlementHistory({ entry, touched, onSaved }: {
             <td className="entry-cell--end">{formatMoney(row.total)}</td>
             <td className="entry-cell--wide">{active ? <TableLabel tone="success">Registrado</TableLabel> : <TableLabel tone="danger">Estornado</TableLabel>}</td>
             <td className="entry-cell--actions"><div className="business-list__actions">
-              {canReverse && free(row) && active && !deposit && abilities.settle && <Button tone="primary" iconOnly
+              {canReverse && free(row) && active && !fixed && abilities.settle && <Button tone="primary" iconOnly
                 leftIconClass="fa fa-pencil" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Corrigir'} aria-haspopup="dialog" aria-label={`Corrigir operação ${row.number}`}
                 onClick={() => setDialog({ mode: 'correct', row })} />}
-              {canReverse && free(row) && active && !deposit && <Button tone="danger" iconOnly leftIconClass="fa fa-undo" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Estornar'}
+              {canReverse && free(row) && active && !fixed && <Button tone="danger" iconOnly leftIconClass="fa fa-undo" disabled={touched} title={touched ? 'Salve as alterações antes.' : 'Estornar'}
                 aria-haspopup="dialog" aria-label={`Estornar operação ${row.number}`} onClick={() => setDialog({ mode: 'reverse', row })} />}
             </div></td>
           </tr>
@@ -100,7 +102,8 @@ export default function SettlementHistory({ entry, touched, onSaved }: {
         </Fragment>;
       })}
     </FormTable>
-    {touched && canReverse && entry.settlements.length > 0 && <p className="formField__hint">Salve as alterações para corrigir ou estornar.</p>}
+    {entry.billing && entry.status !== 'canceled' && <p className="formField__hint">O pagamento do faturamento é desfeito em Cartões a pagar, em Ações, Desfazer faturamento.</p>}
+    {touched && canReverse && entry.settlements.some(({ kind }) => kind !== 'card_bill_payment') && <p className="formField__hint">Salve as alterações para corrigir ou estornar.</p>}
     {depositOpened && <DepositDialog operation={depositOpened} onClose={() => setDepositOpened(undefined)} />}
     {dialog?.mode === 'correct' && <SettlementDialog details={entry} replaces={dialog.row}
       onClose={() => setDialog(undefined)} onSaved={onSaved} />}

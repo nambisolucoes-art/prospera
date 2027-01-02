@@ -174,7 +174,7 @@ final readonly class SettlementInput
         ];
     }
 
-    /** @return array<string,list<mixed>> Venda na maquineta ou compra no cartão da empresa, igual na baixa e na simulação */
+    /** @return array<string,list<mixed>> Venda na maquineta ou compra no cartão de crédito, igual na baixa e na simulação */
     public static function cardRules(string $field): array
     {
         return [
@@ -196,7 +196,7 @@ final readonly class SettlementInput
     {
         return [
             $field.'.terminal_id' => 'Selecione a maquineta.', $field.'.modality' => 'Selecione a modalidade.',
-            $field.'.corporate_card_id' => 'Selecione o cartão da empresa.',
+            $field.'.corporate_card_id' => 'Selecione o cartão de crédito.',
             $field.'.schedule.*.closing_on' => 'Informe uma data até 31/12/2099.',
             $field.'.installments' => 'Informe até '.CardModality::MAX_INSTALLMENTS.' parcelas.',
             $field.'.first_on' => 'Informe uma data até 31/12/2099.', $field.'.schedule.*.due_on' => 'Informe uma data até 31/12/2099.',

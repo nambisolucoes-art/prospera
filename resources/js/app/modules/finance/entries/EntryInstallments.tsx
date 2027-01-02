@@ -57,8 +57,8 @@ function GenerateDialog({ due, next, net, rest, several, replaceable, method, on
   </RowDialog>;
 }
 
-function InstallmentDialog({ initial, position, readOnly, datesOnly, locked, settled, issued, suggest, errors, onSave, onClose }: {
-  initial: InstallmentState; position: number; readOnly: boolean; datesOnly: boolean; locked: boolean; settled: boolean; issued: string;
+function InstallmentDialog({ initial, position, readOnly, datesOnly, locked, settled, billed, issued, suggest, errors, onSave, onClose }: {
+  initial: InstallmentState; position: number; readOnly: boolean; datesOnly: boolean; locked: boolean; settled: boolean; billed: boolean; issued: string;
   // Próxima parcela em branco, depois de guardar a atual.
   suggest: (after: InstallmentState) => InstallmentState;
   errors: ApiErrors; onSave: (row: InstallmentState) => void; onClose: () => void;
@@ -69,7 +69,8 @@ function InstallmentDialog({ initial, position, readOnly, datesOnly, locked, set
   const [attempted, setAttempted] = useState(false);
   const change = (next: Partial<InstallmentState>) => setDraft({ ...draft, ...next });
   const missing = (): ApiErrors => ({
-    ...(!draft.due_on ? { due_on: 'Informe o vencimento.' } : issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
+    // A parcela do faturamento vence no dia da fatura, mesmo com a emissão depois dele.
+    ...(billed ? {} : !draft.due_on ? { due_on: 'Informe o vencimento.' } : issued && draft.due_on < issued ? { due_on: 'O vencimento não pode ser anterior à emissão.' } : {}),
     ...(toCents(draft.amount) > 0 ? {} : { amount: 'Informe um valor maior que zero.' }),
   });
   // Corrigido o campo, o erro dele sai na hora.
@@ -88,9 +89,9 @@ function InstallmentDialog({ initial, position, readOnly, datesOnly, locked, set
 
   return <RowDialog title={adding ? 'Adicionar parcela' : 'Editar parcela'} again={adding} disabled={readOnly} onSave={save} onClose={onClose}>
     <div key={draft.key} className="form-grid">
-      <div data-span="6" data-initial-focus><DateField label="Vencimento" layout="stacked" required value={draft.due_on} disabled={readOnly || settled} min={issued || undefined}
+      <div data-span="6" data-initial-focus><DateField label="Vencimento" layout="stacked" required value={draft.due_on} disabled={readOnly || settled || billed} min={issued || undefined}
         onChange={(due_on) => change({ due_on })} error={failed.due_on} /></div>
-      <div data-span="6"><MoneyField label="Valor" layout="stacked" required value={draft.amount} disabled={locked} onValueChange={(amount) => change({ amount })} error={failed.amount} /></div>
+      <div data-span="6"><MoneyField label="Valor" layout="stacked" required value={draft.amount} disabled={locked || billed} onValueChange={(amount) => change({ amount })} error={failed.amount} /></div>
       <div data-span="6"><Field label="Descrição" layout="stacked" maxLength={255} value={draft.description} readOnly={readOnly || datesOnly}
         onChange={(event) => change({ description: event.target.value })} error={failed.description} /></div>
       <div data-span="6"><Field label="Documento" layout="stacked" maxLength={60} value={draft.document_number} readOnly={locked}
@@ -102,13 +103,15 @@ function InstallmentDialog({ initial, position, readOnly, datesOnly, locked, set
 }
 
 // Parcelas do lançamento. A soma precisa fechar com os itens, e a diferença fica sempre à vista no rodapé.
-export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, datesOnly = false, label = 'Parcelas', onChange }: {
+export default function EntryInstallments({ installments, net, issued, details, lastSequence, focus, errors, canceled, datesOnly = false, fixed = false, label = 'Parcelas', onChange }: {
   installments: InstallmentState[]; net: number; issued: string;
   // Maior número já usado, quando a numeração está congelada.
   lastSequence?: number; details: InstallmentDetails[]; focus?: number; errors: ApiErrors;
   canceled: boolean;
   // Só o vencimento muda: nem incluir, nem excluir, nem outros campos.
-  datesOnly?: boolean; label?: string; onChange: (installments: InstallmentState[]) => void;
+  datesOnly?: boolean;
+  // Sem incluir, gerar nem excluir: a parcela única do faturamento de um cartão.
+  fixed?: boolean; label?: string; onChange: (installments: InstallmentState[]) => void;
 }) {
   const { options } = useEntryScope();
   const [generating, setGenerating] = useState(false);
@@ -128,7 +131,7 @@ export default function EntryInstallments({ installments, net, issued, details, 
 
   function save(row: InstallmentState) {
     const others = installments.filter(({ key }) => key !== row.key);
-    const next = { ...row, follows: !others.length && toCents(row.amount) === net };
+    const next = { ...row, follows: !row.billed && !others.length && toCents(row.amount) === net };
     onChange(installments.length === others.length ? [...installments, next] : installments.map((current) => current.key === row.key ? next : current));
   }
 
@@ -136,10 +139,10 @@ export default function EntryInstallments({ installments, net, issued, details, 
     <EditableTable label={label} required={!canceled && !datesOnly} error={errors.installments} rowInvalid={(index) => failure(index) !== undefined}
       rows={installments} rowKey={({ key }) => key} rowName={(row, index) => `parcela ${number(row, index)}`} readOnly={canceled || datesOnly}
       empty="Nenhuma parcela adicionada." addLabel="Adicionar parcela" editLabel="Editar"
-      actions={(replaceable || rest > 0) && <Button tone="primary" iconOnly leftIconClass="fa fa-bolt" title="Gerar parcelas" aria-label="Gerar parcelas" aria-haspopup="dialog"
+      actions={!fixed && (replaceable || rest > 0) && <Button tone="primary" iconOnly leftIconClass="fa fa-bolt" title="Gerar parcelas" aria-label="Gerar parcelas" aria-haspopup="dialog"
         onClick={() => setGenerating(true)} />}
-      onAdd={() => setEditing(emptyInstallment(nextDue(latest), fromCents(Math.max(0, rest))))} onEdit={canceled ? undefined : setEditing}
-      onRemove={(keys) => onChange(installments.filter(({ key }) => !keys.includes(key)))}
+      onAdd={fixed ? undefined : () => setEditing(emptyInstallment(nextDue(latest), fromCents(Math.max(0, rest))))} onEdit={canceled ? undefined : setEditing}
+      onRemove={fixed ? undefined : (keys) => onChange(installments.filter(({ key }) => !keys.includes(key)))}
       removable={(row) => !detail(row)?.has_history && !detail(row)?.changes.length}
       highlighted={(row) => installments.length > 1 && focus !== undefined && focus === row.id}
       totals={[
@@ -164,7 +167,7 @@ export default function EntryInstallments({ installments, net, issued, details, 
           {toCents(detail(row)?.renegotiated) > 0 && <small className="entry-marks">Renegociado {formatMoney(detail(row)?.renegotiated)}</small>}
           {detail(row)?.status === 'partial' && <small className="entry-marks">Saldo {formatMoney(detail(row)?.balance ?? '0')}</small>}</> },
       ]} />
-    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} readOnly={canceled} datesOnly={datesOnly} settled={saved?.status === 'settled' || saved?.status === 'renegotiated'}
+    {editing && <InstallmentDialog initial={editing} position={installments.findIndex(({ key }) => key === editing.key)} readOnly={canceled} datesOnly={datesOnly} billed={Boolean(editing.billed)} settled={saved?.status === 'settled' || saved?.status === 'renegotiated'}
       locked={canceled || datesOnly || (saved !== undefined && (saved.settled !== '0.00' || saved.renegotiated !== '0.00'))} issued={issued} errors={errors} onSave={save} onClose={() => setEditing(undefined)}
       suggest={(after) => emptyInstallment(nextDue(after.due_on > latest ? after.due_on : latest), fromCents(Math.max(0, rest - toCents(after.amount))))} />}
     {generating && <GenerateDialog due={installments[0]?.due_on ?? ''} next={nextDue(latest)} net={net} rest={rest} several={installments.length > 0} replaceable={replaceable}

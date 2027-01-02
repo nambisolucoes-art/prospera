@@ -177,7 +177,7 @@ export function accountNavigation(
       key: 'card-terminals', label: 'Maquinetas', href: '@/financeiro/maquinetas', iconClass: 'ti-credit-card',
     }),
     ...navigationEntryForPermissions(permissions, 'corporate-cards', {
-      key: 'corporate-cards', label: 'Cartões da empresa', href: '@/financeiro/cartoes-da-empresa', iconClass: 'ti-credit-card',
+      key: 'corporate-cards', label: 'Cartões de crédito', href: '@/financeiro/cartoes-de-credito', iconClass: 'ti-credit-card',
     }),
     ...navigationEntryForPermissions(permissions, 'card-brands', {
       key: 'card-brands', label: 'Bandeiras', href: '@/financeiro/bandeiras', iconClass: 'ti-flag-alt',

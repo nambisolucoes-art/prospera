@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Domain\Enums;
 
-/** Situação da parcela do cartão da empresa. Sempre calculada, nunca gravada. */
+/** Situação da parcela do cartão de crédito. Sempre calculada, nunca gravada. */
 enum CorporateChargeStatus: string
 {
     case Planned = 'planned';
@@ -17,12 +17,12 @@ enum CorporateChargeStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Planned => 'Prevista',
-            self::Unbilled => 'A faturar',
-            self::Billed => 'Faturada',
-            self::Paid => 'Paga',
-            self::Cancelled => 'Estornada',
-            self::Refunded => 'Reembolsada',
+            self::Planned => 'Em aberto',
+            self::Unbilled => 'Em aberto',
+            self::Billed => 'Faturado',
+            self::Paid => 'Faturado',
+            self::Cancelled => 'Estornado',
+            self::Refunded => 'Reembolsado',
         };
     }
 

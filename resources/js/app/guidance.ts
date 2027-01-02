@@ -115,8 +115,8 @@ export function tourFor(
     title = 'Cartões a pagar';
     help = 'cartoes-a-pagar';
     steps = [
-      at('card-bills-tabs', 'Faturas e parcelas', 'Faturas reúne o que fechar e pagar em cada cartão. Parcelas mostra cada compra e crédito.'),
-      ...businessListTourSteps({ filters: 'Filtre por situação, prazo, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco.' }),
+      ...businessListTourSteps({ filters: 'Escolha o cartão para ver as compras dele. Marque as que vieram na fatura e use Faturar, à direita, para abrir o título em Contas a pagar.', moreFilters: 'Abra a faixa para filtrar por prazo, mês da fatura e período.' }),
+      at('card-bills-months', 'Faturas', 'Veja cada mês, com o que falta faturar e o que já foi faturado. Clique em uma fatura para mostrar só as compras dela.'),
     ];
   } else if (path === '/conta/financeiro/contas') {
     title = 'Contas financeiras';
@@ -153,10 +153,10 @@ export function tourFor(
     title = 'Maquinetas';
     help = 'cadastros-financeiros';
     steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo código ou pela operadora.' });
-  } else if (path === '/conta/financeiro/cartoes-da-empresa') {
-    title = 'Cartões da empresa';
+  } else if (path === '/conta/financeiro/cartoes-de-credito') {
+    title = 'Cartões de crédito';
     help = 'cadastros-financeiros';
-    steps = businessListTourSteps({ filters: 'Busque pelo nome, pelo final, pela bandeira ou pelo emissor.' });
+    steps = businessListTourSteps({ filters: 'Busque pela descrição, pelo final, pela bandeira ou pelo fornecedor.' });
   } else if (path === '/conta/financeiro/bandeiras') {
     title = 'Bandeiras de cartão';
     help = 'cadastros-financeiros';

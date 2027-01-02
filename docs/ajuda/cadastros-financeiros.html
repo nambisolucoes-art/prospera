@@ -2,19 +2,20 @@
 titulo: Formas de pagamento e recebimento, maquinetas, cartões, bancos e tipos de conta
 resumo: Prepare os cadastros usados pelas contas financeiras, pelos recebimentos e pelos pagamentos.
 categoria: Cadastros financeiros
-palavras-chave: forma de pagamento, forma de recebimento, Pix, dinheiro, boleto, cartão, maquineta, taxa, operadora, cartão da empresa, bandeira, emissor, banco, tipo de conta
+palavras-chave: forma de pagamento, forma de recebimento, Pix, dinheiro, boleto, cartão, maquineta, taxa, operadora, cartão de crédito, bandeira, emissor, banco, tipo de conta
 -->
 <p><span class="dropcap text-primary">A</span>bra <strong>Cadastros financeiros</strong>. Os cadastros pertencem à conta e valem para todas as empresas dela.</p>
 <h2 id="formas">Formas de pagamento e recebimento</h2>
-<p>Comece por <strong>Adicionar sugestões</strong> ou use <strong>Cadastro</strong>. O nome é livre. O comportamento diz ao sistema o que fazer em cada lado: ao receber, o valor pode entrar direto na conta ou passar pela maquineta. Ao pagar, pode sair direto da conta ou entrar na fatura do cartão da empresa.</p>
+<p>Comece por <strong>Adicionar sugestões</strong> ou use <strong>Cadastro</strong>. O nome é livre. O comportamento diz ao sistema o que fazer em cada lado: ao receber, o valor pode entrar direto na conta ou passar pela maquineta. Ao pagar, pode sair direto da conta ou entrar na fatura do cartão de crédito.</p>
 <p>Na forma que passa pela maquineta, <strong>Cartão aceito</strong> diz se ela é só débito, só crédito ou se o sistema pergunta na venda.</p>
 <p>Deixe um lado vazio quando a forma não for usada nele. <mark>Depois do primeiro uso, o comportamento daquele lado não muda.</mark> O nome e a situação continuam livres.</p>
 <h2 id="maquinetas">Maquinetas</h2>
 <p>Informe o nome, o código de identificação, a conta em que a operadora deposita, o plano de contas dos recebíveis e os prazos. Em link de pagamento, o código é o que a operadora informa. Com <strong>Controlar taxas da operadora</strong> ligado, preencha todas as taxas, a operadora e a classificação da despesa. Use 0 na taxa que não é cobrada. A taxa fixa entra uma vez por venda.</p>
 <p>O sistema cria a conta <strong>Cartões a receber</strong> de cada maquineta. Ela mostra o que a operadora ainda deve e não aceita transferência nem ajuste. <mark>Mudar prazos, taxas e classificação vale só para as próximas vendas.</mark> Maquineta inativa não recebe vendas novas.</p>
 <p>Para trocar de banco, use <strong>Alterar conta</strong> na ficha e informe o motivo. Os recebíveis pendentes passam a cair na conta nova, e o que já foi compensado continua na antiga. Maquineta com <strong>Cadastro incompleto</strong> continua funcionando, e a próxima edição pede o que falta.</p>
-<h2 id="cartoes">Cartões da empresa e bandeiras</h2>
-<p>Cadastre cada cartão com nome, os quatro últimos números, o emissor, que é um fornecedor, e os dias de fechamento e de vencimento. <mark>O número completo do cartão não é guardado.</mark> A conta de pagamento é só uma sugestão para pagar a fatura.</p>
+<h2 id="cartoes">Cartões de crédito e bandeiras</h2>
+<p>Cadastre cada cartão com nome, os quatro últimos números, o emissor, que é um fornecedor, e os dias de fechamento e de vencimento. <mark>O número completo do cartão não é guardado.</mark> </p>
+<p>Em <strong>Configurações de faturamento</strong>, escolha o <strong>item</strong> que o título da fatura vai usar. Cadastre antes esse item em <strong>Itens</strong>, com o plano de contas e o centro de custos. O mesmo item serve para vários cartões. <mark>Sem item, o cartão não fatura.</mark> A conta de pagamento é só uma sugestão.</p>
 <p>O sistema cria uma conta financeira para cada cartão, com o que a empresa deve a ele. Mudar os dias vale para as próximas compras. Cartão inativo não recebe compras novas, mas suas faturas continuam podendo ser pagas.</p>
 <p><strong>Bandeiras</strong> é opcional e serve para identificar o cartão.</p>
 <h2 id="bancos">Bancos</h2>

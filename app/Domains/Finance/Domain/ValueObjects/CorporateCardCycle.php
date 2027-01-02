@@ -8,7 +8,7 @@ use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
-/** Fechamentos e vencimentos de um cartão da empresa (plano 005, seção 9.3). */
+/** Fechamentos e vencimentos de um cartão de crédito (plano 005, seção 9.3). */
 final readonly class CorporateCardCycle
 {
     public function __construct(public int $closingDay, public int $dueDay) {}

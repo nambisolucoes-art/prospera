@@ -55,14 +55,14 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
     ...(card && sale.modality === 'installments' && !validCount(sale.installments, 2, Math.max(2, options.terminals.find(({ value: id }) => id === sale.terminal_id)?.limit ?? 12))
       || purchase && !validCount(purchase.installments ?? 1, 1, PURCHASE_LIMIT) ? { 'card.installments': 'Confira a quantidade de parcelas.' } : {}),
     ...(unbalanced ? { 'card.schedule': 'A soma das parcelas precisa fechar com o valor.' } : {}),
-    ...(purchase && !corporateId ? { 'card.corporate_card_id': 'Selecione o cartão da empresa.' } : {}),
+    ...(purchase && !corporateId ? { 'card.corporate_card_id': 'Selecione o cartão de crédito.' } : {}),
   });
   // Corrigido o campo, o erro dele sai na hora. O que o servidor recusou vale até a linha mudar.
   const failed = { ...(payment === initial && amount === cents ? errors : {}), ...(attempted ? missing() : {}) };
   const terminalError = !options.terminals.length ? 'Nenhuma maquineta ativa. Cadastre em Cadastros financeiros, Maquinetas.'
     : inactive ? `${card?.terminal_name ?? 'A maquineta'} está inativa. Reative-a ou escolha outra.`
       : simulation.current ? simulation.current.errors['card.terminal_id'] : failed['card.terminal_id'];
-  const corporateError = !options.corporate_cards.length ? 'Nenhum cartão ativo. Cadastre em Cadastros financeiros, Cartões da empresa.'
+  const corporateError = !options.corporate_cards.length ? 'Nenhum cartão ativo. Cadastre em Cadastros financeiros, Cartões de crédito.'
     : stopped ? `${purchase?.card_name ?? 'O cartão'} está inativo. Reative-o ou escolha outro.` : failed['card.corporate_card_id'];
 
   function save(again: boolean) {
@@ -90,7 +90,7 @@ function PaymentDialog({ title, initial, cents, on, dateLabel, methods, outgoing
         <div data-span="6">{card ? <Select label="Maquineta" layout="stacked" required searchable value={inactive ? '' : sale.terminal_id ?? ''} error={terminalError}
           options={[{ value: '', label: 'Selecione' }, ...options.terminals]}
           onChange={(terminal_id) => change({ card: { ...card, terminal_id, first_on: undefined, schedule: undefined } })} />
-          : purchase ? <Select label="Cartão da empresa" layout="stacked" required searchable value={stopped ? '' : corporateId ?? ''} error={corporateError}
+          : purchase ? <Select label="Cartão de crédito" layout="stacked" required searchable value={stopped ? '' : corporateId ?? ''} error={corporateError}
             options={[{ value: '', label: 'Selecione' }, ...options.corporate_cards]}
             onChange={(corporate_card_id) => change({ purchase: { installments: purchase.installments, corporate_card_id } })} />
             : <>

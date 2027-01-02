@@ -6,6 +6,7 @@ namespace App\Domains\Finance\Application\Queries\Entries;
 
 use App\Domains\Finance\Application\Queries\Attachments\ListAttachmentsQuery;
 use App\Domains\Finance\Application\Queries\Cards\CardSaleDetailsQuery;
+use App\Domains\Finance\Application\Queries\CorporateCards\CorporateChargeQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporatePurchaseDetailsQuery;
 use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
@@ -62,15 +63,27 @@ final readonly class EntryDetailsQuery
                 'by' => DB::table('users')->where('id', $entry->canceled_by)->value('name'),
             ],
             // Com baixa, itens e valores só se consultam.
-            'locked' => $entry->canceled_at !== null || $settledAny || $renegotiated
+            'locked' => $entry->canceled_at !== null || $renegotiated
+                || ($entry->origin === FinancialEntry::CARD_BILL ? $entry->hasMovedExtras() : $settledAny)
                 || in_array($entry->origin, ['card_fee', FinancialEntry::RENEGOTIATED], true),
-            'renegotiated' => $renegotiated,
+            'renegotiated' => $renegotiated, 'billing' => $this->billing($entry),
             // Emissão em período fechado: só vencimento e observações mudam.
             'closed_through' => $this->period->lockOver($context, $entry->issued_on)?->toDateString(),
             'counterparty_locked' => $entry->hasSettlementHistory() || $entry->hasRenegotiationHistory(),
             'last_sequence' => $entry->last_sequence, 'numbering_locked' => $entry->sequence_locked_at !== null,
             'items' => $this->items($entry), 'installments' => $installments, 'settlements' => $this->settlements($context, $entry),
             'renegotiations' => $this->renegotiation->chain($entry), 'related' => $this->related($entry), 'attachments' => $this->attachments->execute($entry->id),
+        ];
+    }
+
+    /** @return ?array{bill_id:int,card_id:string,card:string,reference:string} Fatura que gerou o título */
+    private function billing(FinancialEntry $entry): ?array
+    {
+        $bill = $entry->origin !== FinancialEntry::CARD_BILL ? null : DB::table('corporate_card_bills')->where('entry_id', $entry->id)->first();
+
+        return $bill === null ? null : [
+            'bill_id' => (int) $bill->id, 'card_id' => (string) $bill->card_id, 'card' => $bill->card_name,
+            'reference' => CorporateChargeQuery::month($bill->reference_month),
         ];
     }
 
@@ -121,12 +134,13 @@ final readonly class EntryDetailsQuery
         $history = DB::table('financial_settlement_installments')->whereIn('installment_id', $rows->pluck('id'))->distinct()->pluck('installment_id')
             ->merge(DB::table('financial_renegotiation_installments')->whereIn('installment_id', $rows->pluck('id'))->distinct()->pluck('installment_id'))->flip();
 
+        $billed = $entry->billedInstallmentId();
         $changes = DB::table('financial_installment_reschedules as change')->join('users', 'users.id', '=', 'change.user_id')
             ->whereIn('change.installment_id', $rows->pluck('id'))->orderBy('change.sequence')
             ->get(['change.*', 'users.name as user'])->groupBy('installment_id');
         $reductions = $this->reductions->execute($rows->pluck('id'));
 
-        return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $reductions): array {
+        return array_values($rows->map(static function (\stdClass $row) use ($entry, $today, $history, $changes, $reductions, $billed): array {
             $amount = Money::of($row->amount);
             $settled = Money::of($row->settled_amount);
             $renegotiated = Money::of($row->renegotiated_amount);
@@ -141,7 +155,7 @@ final readonly class EntryDetailsQuery
                 'balance' => $amount->minus($settled)->minus($renegotiated)->decimal(),
                 'description' => $row->description, 'document_number' => $row->document_number,
                 'payment_method_id' => $row->payment_method_id === null ? null : (string) $row->payment_method_id,
-                'method' => $row->method, 'status' => $status, 'has_history' => $history->has($row->id),
+                'billed' => (int) $row->id === $billed, 'method' => $row->method, 'status' => $status, 'has_history' => $history->has($row->id),
                 'changes' => self::changes($changes->get($row->id, collect())),
                 'overdue' => in_array($status, ['open', 'partial'], true) && $due < $today,
             ];

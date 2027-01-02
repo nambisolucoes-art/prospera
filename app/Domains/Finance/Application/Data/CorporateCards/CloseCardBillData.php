@@ -4,59 +4,40 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Data\CorporateCards;
 
-use App\Domains\Finance\Application\Data\Entries\EntryInput;
-use App\Support\Money;
-use Carbon\CarbonImmutable;
+use App\Domains\Finance\Application\Data\Entries\CreateEntryData;
+use App\Domains\Finance\Application\Data\Settlements\SettlementInput;
+use App\Domains\Finance\Application\Queries\CorporateCards\PrepareCardBillQuery;
 use Illuminate\Support\Facades\Validator;
 
+/** Faturar: as parcelas marcadas de um cartão e a ficha de Contas a pagar, com a quitação obrigatória. */
 final readonly class CloseCardBillData
 {
     /** @param list<int> $chargeIds */
     private function __construct(
         public int $cardId,
-        public string $cycleOn,
-        public CarbonImmutable $closedOn,
-        public CarbonImmutable $dueOn,
-        public string $referenceMonth,
-        public ?string $description,
-        public ?Money $printedTotal,
         public array $chargeIds,
-        public string $submissionKey,
+        public CreateEntryData $form,
+        public SettlementInput $settlement,
     ) {}
 
     /** @param array<string,mixed> $input */
     public static function fromInput(array $input): self
     {
-        $date = ['required', 'date_format:Y-m-d', 'before:2100-01-01'];
         $values = Validator::make($input, [
             'card_id' => ['required', 'integer', 'min:1'],
-            'cycle_on' => $date,
-            'closed_on' => $date,
-            'due_on' => $date,
-            'reference_month' => ['required', 'date_format:Y-m', 'before:2100-01'],
-            'description' => ['nullable', 'string', 'max:120'],
-            'printed_total' => ['nullable', 'string', EntryInput::MONEY],
-            'charges' => ['required', 'array', 'min:1', 'max:1000'],
+            'charges' => ['required', 'array', 'max:'.PrepareCardBillQuery::LIMIT],
             'charges.*' => ['integer', 'min:1', 'distinct'],
-            'submission_key' => ['required', 'string', 'max:64'],
+            'settlement' => ['required', 'array'],
         ], [
-            'card_id' => 'Selecione o cartão.', 'cycle_on' => 'Recarregue a página e tente de novo.',
-            'closed_on' => 'Informe a data de fechamento.', 'due_on' => 'Informe a data de vencimento.',
-            'reference_month' => 'Informe mês e ano.', 'description' => 'Use até 120 caracteres.',
-            'printed_total' => 'Informe um valor válido.', 'charges' => 'Marque ao menos uma parcela.',
-            'submission_key' => 'Recarregue a página e tente de novo.',
+            'card_id' => 'Selecione o cartão.', 'charges' => 'Selecione ao menos uma parcela.',
+            'settlement' => 'Informe o pagamento. O faturamento só é salvo quitado.',
         ])->validate();
 
         return new self(
             (int) $values['card_id'],
-            $values['cycle_on'],
-            CarbonImmutable::parse($values['closed_on']),
-            CarbonImmutable::parse($values['due_on']),
-            $values['reference_month'],
-            $values['description'] ?? null,
-            isset($values['printed_total']) ? Money::of($values['printed_total']) : null,
             array_values(array_map(intval(...), $values['charges'])),
-            $values['submission_key'],
+            $form = CreateEntryData::fromInput($input),
+            $form->settlement ?? throw new \LogicException('Faturamento sem quitação.'),
         );
     }
 }

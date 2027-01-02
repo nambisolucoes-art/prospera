@@ -14,7 +14,7 @@ final readonly class SearchEntryItemsQuery
     public const LIMIT = 30;
 
     /** @return array{options:list<array<string,mixed>>,more:bool} Uma página. `more` avisa que há outra */
-    public function execute(int $accountId, EntryDirection $direction, string $search, int $page, bool $withInactive = false): array
+    public function execute(int $accountId, EntryDirection $direction, string $search, int $page, bool $withInactive = false, ?int $only = null): array
     {
         $side = $direction->itemSide();
         $needle = '%'.addcslashes(trim($search), '%_\\').'%';
@@ -22,7 +22,7 @@ final readonly class SearchEntryItemsQuery
             ->on('item_units.account_id', '=', 'items.account_id'))
             ->leftJoin('item_financial_references as plan', fn ($join) => $join->on('plan.id', '=', 'items.'.$side.'_plan_id')
                 ->where('plan.active', true))
-            ->where('items.account_id', $accountId)
+            ->where('items.account_id', $accountId)->when($only !== null, fn ($query) => $query->where('items.id', $only))
             ->when(! $withInactive, fn ($query) => $query->where('items.active', true)->where('items.'.$side, true))
             ->when(trim($search) !== '', fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('items.description', $needle)->orWhereLike('items.code', $needle)))

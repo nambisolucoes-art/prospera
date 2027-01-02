@@ -9,7 +9,7 @@ use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Compras no cartão da empresa com parcelas, créditos e ajustes de agenda, para o histórico. */
+/** Compras no cartão de crédito com parcelas, créditos e ajustes de agenda, para o histórico. */
 final readonly class CorporatePurchaseDetailsQuery
 {
     /**

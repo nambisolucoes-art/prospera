@@ -12,6 +12,8 @@ export type StatementPage = { pending: true } | {
   pending: false;
   rows: PageSummary & { data: StatementLine[] };
   days: Record<string, StatementDay>;
+  // Pelo número da linha.
+  parts: Record<number, StatementPart[]>;
   summary: Record<'opening' | 'credits' | 'debits' | 'closing' | 'visible_total', string> & { hidden: number; visible: number };
   accounts: AccountOption[];
   filters: Record<'account' | 'from' | 'to' | 'reversals' | 'transfers', string>;
@@ -20,5 +22,5 @@ export type StatementPage = { pending: true } | {
   today: string;
 };
 
-// O que compõe um depósito da operadora ou um pagamento de faturas. Não é outra movimentação.
-export type StatementPart = { id: number; name: string; note: string; amount: string; bill?: number };
+// O que compõe uma linha: as vendas do depósito, as compras da fatura ou as parcelas da baixa. Não é outra movimentação.
+export type StatementPart = { name: string; note: string; amount: string; entry?: { direction: 'receivable' | 'payable'; installment_id: number } };

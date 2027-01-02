@@ -25,10 +25,11 @@ export default function BillDialog({ id, onClose }: { id: number; onClose: () =>
     {bill && <>
       <FactList facts={[
         ['Situação', <TableLabel tone={billStatuses[bill.status][1]}>{billStatuses[bill.status][0]}</TableLabel>],
-        ['Descrição', bill.description], ['Fechamento', formatDate(bill.closed_on)], ['Vencimento', <DueDate on={bill.due_on} late={bill.overdue} />],
+        ['Descrição', bill.description], ['Lançamento', bill.entry && (auth.permissions.includes('account.payables.view')
+          ? <Link href={resolve(`@/financeiro/contas-a-pagar?parcela=${bill.entry.installment_id}`)}>{bill.entry.number}</Link> : bill.entry.number)], ['Fechamento', formatDate(bill.closed_on)], ['Vencimento', <DueDate on={bill.due_on} late={bill.overdue} />],
         ['Total', formatMoney(bill.total)], ['Pago', toCents(bill.paid) > 0 && formatMoney(bill.paid)], ['Falta pagar', !bill.reopened && formatMoney(bill.open)],
         ['Total do banco', bill.printed_total && `${formatMoney(bill.printed_total)}${difference !== 0 ? `, diferença de ${formatCents(difference)}` : ', confere'}`],
-        ['Fechada por', `${bill.user}, ${formatTimestamp(bill.registered_at)}`],
+        ['Faturada por', `${bill.user}, ${formatTimestamp(bill.registered_at)}`],
         ['Desfeita', bill.reopened && `${bill.reopened.by}, ${formatTimestamp(bill.reopened.at)}. Motivo: ${bill.reopened.reason}`],
       ]} />
       <FormTable label="Parcelas da fatura" title="Compras e créditos" columnCount={5} header={<>

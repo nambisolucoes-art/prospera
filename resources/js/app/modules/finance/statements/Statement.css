@@ -52,7 +52,6 @@
 /* O que compõe um depósito ou pagamento entra mais um nível: não é outra movimentação. */
 .statement__part { padding-block: 2px; color: var(--bold-color-legacy-text); }
 .statement__part > .statement__description { padding-inline-start: 30px; }
-.statement__status { display: block; margin: 0; padding-inline-start: 190px; }
 
 .statement__total { padding: 4px 12px; border-block: 1px solid var(--bold-color-border-soft); font-weight: 700; text-align: end; }
 /* Na ponta direita do quadro, o menu de PDF abre para dentro. */
@@ -80,6 +79,5 @@
   .statement__line > .statement__balance { grid-column: 2 / 4; color: var(--bold-color-legacy-text); font-size: 12px; }
   .statement__line > .statement__description { grid-row: 1 / 3; }
   .statement__head > div, .statement__total { padding-inline: 2px 6px; }
-  .statement__status { padding-inline-start: 44px; }
 }
 @media (max-width: 480px) { .statement { padding: 8px; } }

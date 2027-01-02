@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\CorporateCards;
 
+use App\Domains\Finance\Domain\Models\FinancialEntry;
+use App\Domains\Finance\Domain\ValueObjects\EntryItem;
 use Illuminate\Support\Facades\DB;
 
-/** Conferências dos cartões da empresa (plano 005, seções 9.1 e 9.5), somente leitura. */
+/** Conferências dos cartões de crédito (plano 005, seções 9.1 e 9.5), somente leitura. */
 final readonly class ListCorporateViolationsQuery
 {
     /** @return list<string> */
@@ -76,6 +78,28 @@ final readonly class ListCorporateViolationsQuery
             ->pluck('operation.id');
         foreach ($payments as $id) {
             $found[] = "Pagamento de fatura, operação #{$id}: as faturas não somam a saída.";
+        }
+
+        // O título do faturamento tem só a própria parcela quitada, e vale enquanto a fatura valer.
+        $titles = DB::table('corporate_card_bills as bill')->join('financial_entries as entry', 'entry.id', '=', 'bill.entry_id')
+            ->join('financial_installments as installment', 'installment.id', '=', 'bill.installment_id')
+            ->where(fn ($query) => $query->where('entry.origin', '<>', FinancialEntry::CARD_BILL)
+                ->orWhereColumn('installment.entry_id', '<>', 'entry.id')
+                ->orWhereRaw('ROUND(installment.amount - bill.total, 2) <> 0')
+                ->orWhereRaw('(entry.canceled_at IS NULL) <> (bill.reopened_at IS NULL)')
+                ->orWhereRaw('ROUND(installment.settled_amount - '.CorporateChargeQuery::PAID.', 2) <> 0')
+                ->orWhereRaw('(bill.reopened_at IS NULL AND ROUND(installment.settled_amount - bill.total, 2) <> 0)')
+                ->orWhereRaw("ROUND(bill.total - (SELECT COALESCE(SUM(item.net_amount), 0) FROM financial_entry_items item
+                    WHERE item.entry_id = entry.id AND item.nature = 'card_bill'), 2) <> 0"))->pluck('bill.id');
+        foreach ($titles as $id) {
+            $found[] = "Fatura #{$id}: o título em Contas a pagar não confere.";
+        }
+        $orphans = DB::table('financial_entries as entry')->where(fn ($query) => $query->where('entry.origin', FinancialEntry::CARD_BILL)
+            ->orWhereExists(fn ($item) => $item->from('financial_entry_items as item')->whereColumn('item.entry_id', 'entry.id')
+                ->where('item.nature', EntryItem::CARD_BILL)))
+            ->whereNotExists(fn ($query) => $query->from('corporate_card_bills as bill')->whereColumn('bill.entry_id', 'entry.id'))->pluck('entry.id');
+        foreach ($orphans as $id) {
+            $found[] = "Lançamento #{$id}: gerado por faturamento sem a fatura.";
         }
 
         return $found;

@@ -14,6 +14,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Feature\Concerns\BuildsCommercialScenario;
 use Tests\TestCase;
 
@@ -338,7 +339,8 @@ final class FinancialSettlementTest extends TestCase
         $this->assertEquals($line, array_intersect_key($page->json('rows.data.0'), $line));
         $this->assertSame(DB::table('card_clearings')->value('operator_name'), $page->json('rows.data.0.counterparty'));
         $csv = $this->get(str_replace('extrato?', 'extrato/csv?', $statement))->assertOk()->streamedContent();
-        $this->assertCount(3, explode("\r\n", trim($csv)));
+        // Cabeçalho, duas movimentações e as duas vendas que compõem o depósito.
+        $this->assertCount(5, explode("\r\n", trim($csv)));
         $this->assertStringContainsString(';94,00;;294,00;', $csv);
         foreach (['retrato', 'paisagem'] as $layout) {
             $pdf = $this->get(str_replace('extrato?', "extrato/{$layout}?", $statement))->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -512,80 +514,215 @@ final class FinancialSettlementTest extends TestCase
         }
     }
 
-    public function test_corporate_card_bill_moves_money_once_and_is_undone_in_order(): void
+    public function test_billing_a_card_creates_one_settled_payable_and_is_undone_with_it(): void
+    {
+        [$card, $supplier, $credit] = $this->corporateCard();
+        $side = $this->url.'/financeiro';
+        $list = $side.'/cartoes-a-pagar';
+        $this->settle($this->receivable('100.00'), '100.00')->assertOk();
+        $purchase = $this->purchase($card, $supplier, $credit, '100.00', 3);
+        $this->purchase($card, $supplier, $credit, '60.00', 1);
+        // No dia do fechamento, a compra vai para a fatura seguinte. Os centavos ficam nas primeiras parcelas.
+        $this->assertSame([['2027-02-10', '33.34'], ['2027-02-10', '60.00'], ['2027-03-10', '33.33'], ['2027-04-10', '33.33']],
+            DB::table('corporate_card_charges')->orderBy('closing_on')->orderBy('id')->get()
+                ->map(fn ($row) => [substr($row->closing_on, 0, 10), number_format((float) $row->amount, 2, '.', '')])->all());
+        $charges = DB::table('corporate_card_charges')->orderBy('closing_on')->orderBy('id')->pluck('id')->map(intval(...))->all();
+        $february = [$charges[0], $charges[1]];
+        $this->getJson($side.'/contas-a-pagar')->assertOk()->assertJsonPath('totals.paid', '160.00');
+
+        // Sem item no cadastro, o cartão não fatura. A seleção vale para uma fatura só.
+        DB::table('corporate_cards')->update(['item_id' => null]);
+        $this->postJson($list.'/preparar', ['card' => $card, 'charges' => $february])->assertJsonValidationErrors('charges');
+        DB::table('corporate_cards')->update(['item_id' => $this->item]);
+        $this->postJson($list.'/preparar', ['card' => $card])->assertJsonValidationErrors('charges');
+        $draft = $this->postJson($list.'/preparar', ['card' => $card, 'charges' => $february])->assertOk()
+            ->assertJsonPath('total', '93.34')->assertJsonPath('due_on', '2027-02-20')->assertJsonPath('issued_on', '2027-01-10')
+            ->assertJsonPath('supplier.value', (string) $supplier)->assertJsonPath('item.value', (string) $this->item)->json();
+        $this->assertSame(0, DB::table('corporate_card_bills')->count());
+
+        $safe = $this->safe();
+        $form = $this->billing($draft, [[$this->cash, '50.00'], [$safe, '43.34']]);
+        $store = fn (array $changes, string $key): TestResponse => $this->postJson($list.'/faturas', [...array_replace_recursive($form, $changes), 'submission_key' => $key]);
+        // O que vem do cartão e das parcelas é conferido no servidor.
+        $store(['counterparty_id' => $supplier + 1], 'e1')->assertJsonValidationErrors('counterparty_id');
+        $store(['items' => [['item_id' => $this->item + 1]]], 'e2')->assertJsonValidationErrors('items.0.item_id');
+        $store(['items' => [['unit_price' => '93.00']]], 'e3')->assertJsonValidationErrors('items.0.unit_price');
+        $store(['installments' => [['due_on' => '2027-03-20']]], 'e4')->assertJsonValidationErrors('installments.0.due_on');
+        $store(['settlement' => ['payments' => [['amount' => '40.00']]]], 'e5')->assertJsonValidationErrors('settlement.payments');
+        $store(['settlement' => ['payments' => [['amount' => '50.01']]]], 'e6')->assertJsonValidationErrors('settlement.payments');
+        $store(['settlement' => ['payments' => [['payment_method_id' => $credit]]]], 'e7')->assertJsonValidationErrors('settlement.payments.0.payment_method_id');
+        $this->postJson($list.'/faturas', [...$form, 'settlement' => null, 'submission_key' => 'e8'])->assertJsonValidationErrors('settlement');
+        $this->assertSame([0, 2, 10000], [DB::table('corporate_card_bills')->count(),
+            DB::table('financial_entries')->where('direction', 'payable')->count(), $this->balance()]);
+
+        $saved = $store([], 'fatura')->assertOk()->json();
+        $this->assertSame($saved, $store([], 'fatura')->assertOk()->json());
+        $store([], 'de-novo')->assertJsonValidationErrors('charges');
+        $this->assertSame(5000, $this->balance());
+        $this->artisan('finance:check')->assertSuccessful();
+        $line = (int) DB::table('corporate_card_bills')->value('installment_id');
+        $this->assertSame(['card_bill', 'settled'], [DB::table('financial_entry_items')->where('entry_id', $saved['entry_id'])->value('nature'),
+            $this->getJson($side.'/contas-a-pagar/'.$saved['entry_id'])->assertOk()->json('status')]);
+
+        // O arquivo traz só o que a tela filtrou: a fatura de março não leva as compras de fevereiro nem de abril.
+        $file = $this->get("{$list}/exportar/csv?card={$card}&reference=2027-03")->assertOk();
+        $file = (string) ($file->baseResponse instanceof StreamedResponse ? $file->streamedContent() : $file->getContent());
+        $this->assertSame([1, 0, 0], [substr_count($file, '20/03/2027'), substr_count($file, '20/02/2027'), substr_count($file, '20/04/2027')]);
+        $text = $this->pdfText((string) $this->get("{$list}/exportar/pdf?card={$card}&reference=2027-03")->assertOk()->getContent());
+        $this->assertSame([true, false, false], array_map(fn (string $due): bool => str_contains($text, $due), ['20/03/2027', '20/02/2027', '20/04/2027']));
+
+        // O título aparece na listagem, e os totais continuam sendo os das compras.
+        $page = $this->getJson($side.'/contas-a-pagar')->assertOk()->assertJsonPath('totals.paid', '160.00')->assertJsonPath('totals.forecast', '160.00');
+        $this->assertSame(['93.34', true], array_values(array_intersect_key(collect($page->json('rows.data'))->firstWhere('id', $line), ['amount' => 1, 'billed' => 1])));
+        $csv = (string) $this->get($side.'/contas-a-pagar/exportar/csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Fatura de cartão', $csv);
+        $report = $this->pdfText((string) $this->get($side.'/contas-a-pagar/exportar/retrato')->assertOk()->getContent());
+        $this->assertStringContainsString('fora dos totais', $report);
+        $this->assertStringNotContainsString('253,34', $report);
+
+        // Cada conta mostra a própria saída, com as compras discriminadas.
+        foreach ([$this->cash => ['-50.00', '-43.34'], $safe => ['-43.34', '-50.00']] as $account => [$out, $other]) {
+            $statement = $this->getJson("{$side}/extrato?account={$account}")->assertOk();
+            $movement = collect($statement->json('rows.data'))->firstWhere('kind', 'card_bill_payment');
+            $this->assertSame([$out, $line], [$movement['amount'], $movement['origin']['installment_id']]);
+            $this->assertEqualsCanonicalizing(['33.34', '60.00', $other], array_column($statement->json('parts.'.$movement['id']), 'amount'));
+            $text = $this->pdfText((string) $this->get("{$side}/extrato/retrato?account={$account}")->assertOk()->getContent());
+            $this->assertStringContainsString('Pago por outra conta ou forma', $text);
+        }
+        $position = (int) DB::table('corporate_cards')->value('financial_account_id');
+        $this->assertSame(-6666, (int) round(100 * (float) DB::table('financial_movements')->where('financial_account_id', $position)->sum('amount')));
+
+        // Só o faturamento desfaz o próprio pagamento. O título é cancelado e as parcelas voltam.
+        $operation = (int) DB::table('financial_operations')->where('kind', 'card_bill_payment')->value('id');
+        $this->reverse('pagar', $saved['entry_id'], $operation)->assertJsonValidationErrors('_form');
+        $undo = fn (string $reason, string $key): TestResponse => $this->postJson("{$list}/faturas/{$saved['bill_id']}/desfazer", ['reason' => $reason, 'submission_key' => $key]);
+        $undo('', 'sem-motivo')->assertJsonValidationErrors('reason');
+        $undo('Registro errado', 'desfazer')->assertOk();
+        $undo('Registro errado', 'outra-vez')->assertUnprocessable();
+        $this->assertSame([10000, 'Registro errado'], [$this->balance(), DB::table('financial_entries')->where('id', $saved['entry_id'])->value('cancel_reason')]);
+        $this->getJson("{$list}?card={$card}")->assertOk()->assertJsonPath('open_count', 4);
+        $this->artisan('finance:check')->assertSuccessful();
+
+        // Faturada de novo, a compra estornada devolve a parcela paga como crédito, que abate a próxima.
+        $store([], 'segunda')->assertOk();
+        $settled = (int) DB::table('financial_settlements')->where('entry_id', $purchase)->value('operation_id');
+        $this->reverse('pagar', $purchase, $settled)->assertOk();
+        $this->assertSame('33.34', number_format((float) DB::table('corporate_card_charges')->where('direction', 'credit')->sole()->amount, 2));
+        $this->postJson($list.'/preparar', ['card' => $card])->assertJsonValidationErrors('charges');
+        $this->artisan('finance:check')->assertSuccessful();
+
+        $operator = $this->operator($this->account, [[$this->role($this->account, 'Cartões', ['account.card-bills.list', 'account.card-bills.close']), AccessNode::tenant($this->account->id)]]);
+        $this->actingAs($operator)->getJson("{$list}/exportar/csv?card={$card}")->assertForbidden();
+        $this->getJson("{$list}?card={$card}")->assertOk()->assertJsonPath('bills.0.open', null)->assertJsonPath('abilities.close', false);
+        $store([], 'sem-permissao')->assertForbidden();
+    }
+
+    public function test_a_billed_payable_accepts_new_items_without_touching_the_bill(): void
+    {
+        [$card, $supplier, $credit] = $this->corporateCard();
+        $side = $this->url.'/financeiro';
+        $this->settle($this->receivable('100.00'), '100.00')->assertOk();
+        $this->purchase($card, $supplier, $credit, '50.00', 1);
+        $draft = $this->postJson($side.'/cartoes-a-pagar/preparar', ['card' => $card])->assertOk()->json();
+        $saved = $this->postJson($side.'/cartoes-a-pagar/faturas', [...$this->billing($draft, [[$this->cash, '50.00']]), 'submission_key' => 'fatura'])->assertOk()->json();
+        $entry = $saved['entry_id'];
+        $billed = (array) DB::table('financial_entry_items')->where('entry_id', $entry)->sole();
+        $line = (int) DB::table('financial_installments')->where('entry_id', $entry)->value('id');
+        $item = ['id' => $billed['id'], 'item_id' => $this->item, 'quantity' => '1', 'unit_price' => '50.00', 'plan_id' => $billed['plan_id']];
+        $extra = ['item_id' => $this->item, 'quantity' => '1', 'unit_price' => '20.00', 'plan_id' => $billed['plan_id']];
+        $paid = ['id' => $line, 'due_on' => '2027-02-20', 'amount' => '50.00'];
+        $edit = fn (array $items, array $installments): TestResponse => $this->patchJson("{$side}/contas-a-pagar/{$entry}", [
+            'counterparty_id' => $supplier, 'description' => 'Fatura', 'issued_on' => '2027-01-10', 'competence' => '2027-01',
+            'items' => $items, 'installments' => $installments, ...$this->submission($entry),
+        ]);
+
+        $edit([$extra], [$paid])->assertJsonValidationErrors('items');
+        $edit([[...$item, 'unit_price' => '40.00']], [[...$paid, 'amount' => '40.00']])->assertJsonValidationErrors('items.0.item_id');
+        $edit([[...$item, 'discount' => '5.00']], [$paid])->assertJsonValidationErrors('items.0.item_id');
+        $edit([$item, $extra], [[...$paid, 'amount' => '70.00']])->assertJsonValidationErrors('installments.0.amount');
+        $edit([$item, $extra], [$paid, ['key' => 'nova', 'due_on' => '2027-03-05', 'amount' => '20.00']])->assertOk();
+
+        // O item novo é despesa comum e soma. O faturado continua fora.
+        $this->assertSame(['card_bill', 'regular'], DB::table('financial_entry_items')->where('entry_id', $entry)->orderBy('position')->pluck('nature')->all());
+        $this->getJson($side.'/contas-a-pagar')->assertOk()->assertJsonPath('totals.paid', '50.00')->assertJsonPath('totals.open', '20.00');
+        $this->assertSame($billed, (array) DB::table('financial_entry_items')->where('id', $billed['id'])->sole());
+        $this->artisan('finance:check')->assertSuccessful();
+
+        // A parcela nova é paga e estornada como qualquer outra, e a baixa apropria só o item dela.
+        $bill = "{$side}/cartoes-a-pagar/faturas/{$saved['bill_id']}";
+        $new = (int) DB::table('financial_installments')->where('entry_id', $entry)->where('id', '<>', $line)->value('id');
+        $this->postJson("{$side}/contas-a-pagar/{$entry}/baixas", [...$this->submission($entry), 'settlement' => ['effective_on' => '2027-01-10',
+            'installments' => [['id' => $new, 'principal' => '20.00']], 'payments' => [$this->payment('20.00')]]])->assertOk();
+        $operation = (int) DB::table('financial_operations')->where('kind', 'settlement')->max('id');
+        $shares = DB::table('financial_settlement_apportionments as part')->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
+            ->where('settlement.operation_id', $operation)->pluck('part.entry_item_id')->all();
+        $this->assertNotContains($billed['id'], $shares);
+        $this->postJson($bill.'/desfazer', ['reason' => 'Registro errado', 'submission_key' => 'presa', 'extras' => '20.00'])->assertJsonValidationErrors('_form');
+        $this->reverse('pagar', $entry, $operation)->assertOk();
+
+        // Desfazer cancela também o item novo, e por isso pede o valor que a pessoa viu.
+        $this->getJson($bill)->assertOk()->assertJsonPath('entry.extras', '20.00');
+        $this->postJson($bill.'/desfazer', ['reason' => 'Registro errado', 'submission_key' => 'cega'])->assertJsonValidationErrors('_form');
+        $this->postJson($bill.'/desfazer', ['reason' => 'Registro errado', 'submission_key' => 'certa', 'extras' => '20.00'])->assertOk();
+        $this->assertSame(10000, $this->balance());
+        $this->artisan('finance:check')->assertSuccessful();
+    }
+
+    /** @return array{int,int,int} Cartão, fornecedor e forma que compra no cartão */
+    private function corporateCard(): array
     {
         $side = $this->url.'/financeiro';
         $supplier = (int) $this->postJson($side.'/contas-a-pagar/contrapartes', ['document' => '60701190000104', 'name' => 'Banco emissor'])
             ->assertOk()->json('option.value');
         $this->postJson($side.'/formas-de-pagamento/sugestoes', ['names' => ['Cartão de crédito']])->assertOk();
-        $method = (int) DB::table('payment_methods')->where('payment_behavior', 'corporate_card')->value('id');
-        $this->postJson($side.'/cartoes-da-empresa', [
-            'name' => 'Empresa', 'last_digits' => '1234', 'supplier_id' => $supplier, 'closing_day' => 10, 'due_day' => 20,
-        ])->assertOk();
-        $card = (int) DB::table('corporate_cards')->value('id');
         DB::table('items')->update(['expense' => true, 'expense_plan_id' => $this->plan('Despesas', 'expense')]);
-        $entry = $this->receivable('100.00');
-        $this->settle($entry, '100.00')->assertOk();
-        $payload = [
-            'counterparty_id' => $supplier, 'issued_on' => '2027-01-10', 'competence' => '2027-01', 'submission_key' => 'compra',
-            'modes' => ['discount' => 'item', 'freight' => 'general', 'other_costs' => 'general', 'other_expenses' => 'general'],
-            'freight_mode' => 'none', 'items' => [['item_id' => $this->item, 'quantity' => '1', 'unit_price' => '100.00', 'discount' => '0.00']],
-            'installments' => [['key' => 'a', 'due_on' => '2027-01-10', 'amount' => '100.00']],
-            'settlement' => [
-                'effective_on' => '2027-01-10',
-                'installments' => [['key' => 'a', 'principal' => '100.00', 'discount' => '0.00', 'interest' => '0.00', 'fine' => '0.00']],
-                'payments' => [['payment_method_id' => $method, 'amount' => '100.00', 'card' => ['corporate_card_id' => $card, 'installments' => 3]]],
-            ],
+        $card = ['name' => 'Empresa', 'last_digits' => '1234', 'supplier_id' => $supplier, 'closing_day' => 10, 'due_day' => 20,
+            'plan_id' => $this->plan('Cartões a pagar', 'liability')];
+        $this->postJson($side.'/cartoes-de-credito', $card)->assertJsonValidationErrors('item_id');
+        $this->postJson($side.'/cartoes-de-credito', [...$card, 'item_id' => $this->item])->assertOk();
+
+        return [(int) DB::table('corporate_cards')->value('id'), $supplier, (int) DB::table('payment_methods')->where('payment_behavior', 'corporate_card')->value('id')];
+    }
+
+    private function purchase(int $card, int $supplier, int $method, string $amount, int $installments): int
+    {
+        return (int) $this->postJson($this->url.'/financeiro/contas-a-pagar', [
+            'counterparty_id' => $supplier, 'issued_on' => '2027-01-10', 'competence' => '2027-01', 'submission_key' => 'compra-'.(++$this->keys),
+            'items' => [['item_id' => $this->item, 'quantity' => '1', 'unit_price' => $amount, 'plan_id' => DB::table('items')->value('expense_plan_id')]],
+            'installments' => [['key' => 'a', 'due_on' => '2027-01-10', 'amount' => $amount]],
+            'settlement' => ['effective_on' => '2027-01-10', 'installments' => [['key' => 'a', 'principal' => $amount]],
+                'payments' => [['payment_method_id' => $method, 'amount' => $amount, 'card' => ['corporate_card_id' => $card, 'installments' => $installments]]]],
+        ])->assertOk()->json('entry_id');
+    }
+
+    /** Outra conta de onde sai dinheiro. */
+    private function safe(): int
+    {
+        $this->postJson($this->url.'/financeiro/contas', [
+            'name' => 'Cofre', 'allows_negative' => true, 'plan_id' => DB::table('financial_accounts')->where('id', $this->cash)->value('plan_id'),
+            'type_id' => DB::table('financial_account_types')->where('technical_key', 'cash')->value('id'),
+        ])->assertOk();
+
+        return (int) DB::table('financial_accounts')->where('name', 'Cofre')->value('id');
+    }
+
+    /**
+     * A ficha como a tela envia, a partir do que o servidor preparou.
+     *
+     * @param  array<string,mixed>  $draft
+     * @param  list<array{int,string}>  $payments
+     * @return array<string,mixed>
+     */
+    private function billing(array $draft, array $payments): array
+    {
+        return [
+            'card_id' => $draft['card_id'], 'charges' => $draft['charges'], 'counterparty_id' => (int) $draft['supplier']['value'],
+            'description' => $draft['description'], 'issued_on' => $draft['issued_on'], 'competence' => substr($draft['issued_on'], 0, 7),
+            'items' => [['item_id' => (int) $draft['item']['value'], 'quantity' => '1', 'unit_price' => $draft['total']]],
+            'installments' => [['key' => 'a', 'due_on' => $draft['due_on'], 'amount' => $draft['total']]],
+            'settlement' => ['effective_on' => '2027-01-10', 'installments' => [['key' => 'a', 'principal' => $draft['total']]],
+                'payments' => array_map(fn (array $row): array => ['payment_method_id' => $this->method, 'financial_account_id' => $row[0], 'amount' => $row[1]], $payments)],
         ];
-        $this->postJson($side.'/contas-a-pagar', $payload)->assertOk();
-        // No dia do fechamento, a compra vai para a fatura seguinte. Os centavos ficam nas primeiras parcelas.
-        $this->assertSame([['2027-02-10', '33.34'], ['2027-03-10', '33.33'], ['2027-04-10', '33.33']],
-            DB::table('corporate_card_charges')->orderBy('sequence')->get()
-                ->map(fn ($row) => [substr($row->closing_on, 0, 10), number_format((float) $row->amount, 2, '.', '')])->all());
-        $this->assertSame(10000, $this->balance());
-
-        $charge = (int) DB::table('corporate_card_charges')->orderBy('sequence')->value('id');
-        $close = fn (string $key) => $this->postJson($side.'/cartoes-a-pagar/faturas', [
-            'card_id' => $card, 'cycle_on' => '2027-02-10', 'closed_on' => '2027-01-10', 'due_on' => '2027-02-20',
-            'reference_month' => '2027-02', 'charges' => [$charge], 'submission_key' => $key,
-        ]);
-        $bill = (int) $close('fatura')->assertOk()->json('bill_id');
-        $close('outra')->assertUnprocessable();
-        $purchase = (int) DB::table('financial_entries')->where('direction', 'payable')->value('id');
-        $settled = (int) DB::table('financial_settlements')->where('entry_id', $purchase)->value('operation_id');
-
-        $pay = fn (string $amount, string $key) => $this->postJson($side.'/cartoes-a-pagar/pagamentos', [
-            'financial_account_id' => $this->cash, 'effective_on' => '2027-01-10', 'submission_key' => $key,
-            'bills' => [['id' => $bill, 'amount' => $amount]],
-        ]);
-        $pay('33.35', 'acima')->assertUnprocessable();
-        $pay('33.34', 'certo')->assertOk();
-        $pay('33.34', 'certo')->assertOk();
-        $this->assertSame(6666, $this->balance());
-        $this->assertSame(1, DB::table('financial_entries')->where('direction', 'payable')->count());
-
-        $undo = ['reason' => 'Registro errado', 'submission_key' => 'desfazer'];
-        $this->postJson("{$side}/cartoes-a-pagar/faturas/{$bill}/desfazer", $undo)->assertUnprocessable();
-        foreach (['retrato', 'paisagem'] as $layout) {
-            $file = fn (int $account): string => $this->pdfText((string) $this->get("{$side}/extrato/{$layout}?account={$account}")->assertOk()->getContent());
-            $this->assertStringContainsString('Fatura 02/2027', $file($this->cash), $layout);
-            $position = $file((int) DB::table('corporate_cards')->where('id', $card)->value('financial_account_id'));
-            $this->assertStringContainsString('A pagar final em 10/01/2027: 66,66', $position, $layout);
-            $this->assertStringNotContainsString('-66,66', $position);
-        }
-        // Estornar a compra tira o que ainda não foi faturado. A parcela da fatura paga volta como crédito no cartão.
-        $this->reverse('pagar', $purchase, $settled)->assertOk();
-        $this->assertSame([6666, 2], [$this->balance(), DB::table('corporate_card_charges')->whereNotNull('reversal_operation_id')->count()]);
-        $this->assertSame('33.34', number_format((float) DB::table('corporate_card_charges')->where('direction', 'credit')->sole()->amount, 2));
-        $this->reverse('pagar', $purchase, $settled)->assertUnprocessable();
-        $this->getJson($side.'/cartoes-a-pagar?view=charges&status=cancelled')->assertOk()->assertJsonPath('rows.total', 2);
-        $this->artisan('finance:check')->assertSuccessful();
-
-        $payment = (int) DB::table('corporate_card_bill_payments')->value('operation_id');
-        $this->postJson("{$side}/cartoes-a-pagar/pagamentos/{$payment}/estornar", ['reason' => 'Registro errado', 'submission_key' => 'estorno'])->assertOk();
-        $this->postJson("{$side}/cartoes-a-pagar/faturas/{$bill}/desfazer", $undo)->assertOk();
-        $this->assertSame(10000, $this->balance());
-        $this->artisan('finance:check')->assertSuccessful();
     }
 
     public function test_editing_the_due_date_is_not_a_renegotiation(): void
@@ -914,7 +1051,7 @@ final class FinancialSettlementTest extends TestCase
     private function plan(string $name, string $result): int
     {
         $this->postJson($this->url.'/plano-de-contas', [
-            'name' => $name, 'analytical' => true, ...($result === 'asset' ? ['nature' => 'asset'] : ['nature' => 'result', 'result_classification' => $result]),
+            'name' => $name, 'analytical' => true, ...(in_array($result, ['asset', 'liability'], true) ? ['nature' => $result] : ['nature' => 'result', 'result_classification' => $result]),
         ])->assertOk();
 
         return (int) DB::table('item_financial_references')->where('name', $name)->value('id');

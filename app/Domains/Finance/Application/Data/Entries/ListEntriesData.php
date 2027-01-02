@@ -32,7 +32,6 @@ final readonly class ListEntriesData
         public ?int $paymentMethodId,
         public ?int $planId,
         public ?int $centerId,
-        public bool $bills,
         public int $perPage,
         public string $description,
         public ?int $counterpartyId,
@@ -63,7 +62,6 @@ final readonly class ListEntriesData
             'method' => ['nullable', 'integer', 'min:1'],
             'plan' => ['nullable', 'integer', 'min:1'],
             'center' => ['nullable', 'integer', 'min:1'],
-            'bills' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:120'],
             'counterparty' => ['nullable', 'integer', 'min:1'],
             'counterparty_status' => ['nullable', 'in:active,inactive'],
@@ -93,7 +91,6 @@ final readonly class ListEntriesData
             $id('method'),
             $id('plan'),
             $id('center'),
-            (bool) ($values['bills'] ?? false),
             (int) ($values['per_page'] ?? 25),
             trim((string) ($values['description'] ?? '')),
             $id('counterparty'),
@@ -136,16 +133,6 @@ final readonly class ListEntriesData
         return $this->from !== null || $this->to !== null;
     }
 
-    /** Filtros que só existem na despesa ou na receita. Com um deles, as faturas de cartão saem da lista. */
-    public function restrictsToInstallments(): bool
-    {
-        return $this->marks !== [] || $this->description !== '' || $this->counterpartyStatus !== '' || $this->valueFrom !== null || $this->valueTo !== null
-            || array_filter([
-                $this->competenceFrom, $this->competenceTo, $this->planId, $this->centerId, $this->paymentMethodId, $this->counterpartyId,
-                $this->tagId, $this->itemId, $this->sellerId, $this->paidMethodId, $this->accountId,
-            ], static fn (?int $value): bool => $value !== null) !== [];
-    }
-
     /** @return array<string,string> */
     public function filters(): array
     {
@@ -155,7 +142,7 @@ final readonly class ListEntriesData
             'competence_from' => $this->competenceFrom === null ? '' : Competence::text($this->competenceFrom),
             'competence_to' => $this->competenceTo === null ? '' : Competence::text($this->competenceTo),
             'method' => (string) $this->paymentMethodId, 'plan' => (string) $this->planId,
-            'center' => (string) $this->centerId, 'bills' => $this->bills ? '1' : '',
+            'center' => (string) $this->centerId,
             'description' => $this->description, 'counterparty' => (string) $this->counterpartyId,
             'counterparty_status' => $this->counterpartyStatus, 'tag' => (string) $this->tagId, 'item' => (string) $this->itemId,
             'seller' => (string) $this->sellerId, 'paid_method' => (string) $this->paidMethodId, 'account' => (string) $this->accountId,

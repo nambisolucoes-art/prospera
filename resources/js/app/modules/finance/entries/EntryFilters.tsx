@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import CollapsePanel from '@/components/CollapsePanel/CollapsePanel';
 import Button from '@/components/Button/Button';
-import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import DatePicker from '@/components/DatePicker/DatePicker';
 import MainTableSearch from '@/components/MainTable/MainTableSearch';
 import type { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
@@ -49,8 +48,6 @@ export default function EntryFilters({ page, list: { query, setQuery, submit, ap
       { value: 'renegotiated', label: 'Por renegociação' }, { value: 'canceled', label: 'Por cancelamento' },
     ]} />
     <PeriodFilter id="entries" from={filters.from} to={filters.to} onChange={apply} />
-    {page.card_bills && <div className="entry-filters__bills"><ChoiceControl type="checkbox" tone="primary" single={false} id="entries-bills" label="Incluir faturas de cartão"
-      checked={filters.bills === '1'} onChange={(checked) => apply({ bills: checked ? '1' : '' })} /></div>}
   </>;
 }
 

@@ -21,12 +21,12 @@ enum AccountingModule: string
             self::Payables => 'Contas a pagar',
             self::FinancialAccounts => 'Contas financeiras',
             self::CardTerminals => 'Maquinetas',
-            self::CorporateCards => 'Cartões da empresa',
+            self::CorporateCards => 'Cartões de crédito',
         };
     }
 
     /**
-     * Conta financeira, maquineta e cartão da empresa classificam um saldo patrimonial, que não tem centro de custos. A taxa da
+     * Conta financeira, maquineta e cartão de crédito classificam um saldo patrimonial, que não tem centro de custos. A taxa da
      * maquineta é uma conta a pagar e segue a exigência de lá.
      */
     public function hasCostCenter(): bool

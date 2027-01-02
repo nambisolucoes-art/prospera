@@ -11,7 +11,7 @@ import { formatMoney, fromCents, toCents } from '@/utils/money';
 import type { StatementLine, StatementPage, StatementPart } from './Statement.types';
 import './Statement.css';
 
-type Props = Pick<Exclude<StatementPage, { pending: true }>, 'rows' | 'days' | 'summary'> & {
+type Props = Pick<Exclude<StatementPage, { pending: true }>, 'rows' | 'days' | 'parts' | 'summary'> & {
   // Sem conta escolhida, a árvore fica vazia.
   selected: boolean;
   // Nome do saldo da conta: Saldo, A receber ou A pagar.
@@ -21,9 +21,6 @@ type Props = Pick<Exclude<StatementPage, { pending: true }>, 'rows' | 'days' | '
   position: (value: string) => string;
   previous: string;
   actions: ReactNode;
-  composed: (line: StatementLine) => boolean;
-  readParts: (line: StatementLine) => Promise<StatementPart[]>;
-  onBill: (id: number) => void;
   // Janela da operação, quando ela tem uma que este usuário pode ver.
   opener: (line: StatementLine) => (() => void) | undefined;
 };
@@ -39,33 +36,30 @@ function subject(line: StatementLine) {
   return text.replace(new RegExp(`^${line.type}(, )?`), '').replace(/[\s,]+$/, '').trim();
 }
 
-// O extrato em árvore: cada dia abre com as movimentações dentro e fecha com o saldo do dia.
-export default function StatementTree({ selected, rows, days, summary, balance, real, position, previous, actions, composed, readParts, onBill, opener }: Props) {
+// O extrato em árvore: cada dia abre com as movimentações dentro e fecha com o saldo do dia. O que compõe cada uma já
+// vem aberto, para conferir valores sem clicar linha a linha.
+export default function StatementTree({ selected, rows, days, parts, summary, balance, real, position, previous, actions, opener }: Props) {
   const resolve = useContextUrl();
   const { url, navigate, props: { auth } } = useApiPage();
   const [closed, setClosed] = useState<string[]>([]);
-  const [opened, setOpened] = useState<number[]>([]);
-  // Composição de cada operação já aberta. Um texto é a falha da leitura.
-  const [parts, setParts] = useState<Record<number, StatementPart[] | string>>({});
+  const [folded, setFolded] = useState<number[]>([]);
   const name = real ? `${balance} real` : balance;
   const first = selected && rows.current_page === 1;
   const dates = [...new Set(rows.data.map(({ date }) => date))];
   const groups = first ? [OPENING, ...dates] : dates;
   const toggleDay = (date: string) => setClosed(closed.includes(date) ? closed.filter((other) => other !== date) : [...closed, date]);
 
-  function toggleLine(line: StatementLine) {
-    if (opened.includes(line.id)) return setOpened(opened.filter((id) => id !== line.id));
-    setOpened([...opened, line.id]);
-    if (Array.isArray(parts[line.id])) return;
-    void readParts(line).then((found) => found, (error: Error) => error.message).then((found) => setParts((current) => ({ ...current, [line.id]: found })));
+  // Cada lançamento leva ao título dele.
+  function entryLink(name: string, entry: StatementPart['entry'] | null) {
+    if (!entry || !auth.permissions.includes(`account.${entry.direction}s.view`)) return name;
+    return <Link className="statement__origin" href={resolve(`@/financeiro/${entry.direction === 'receivable' ? 'contas-a-receber' : 'contas-a-pagar'}?status=all&parcela=${entry.installment_id}`)}>{name}</Link>;
   }
 
   function origin(line: StatementLine): ReactNode {
     const name = `${line.type} ${line.number}`;
     const open = opener(line);
     if (open) return <button type="button" className="statement__origin" aria-haspopup="dialog" onClick={open}>{name}</button>;
-    if (!line.origin || !auth.permissions.includes(`account.${line.origin.direction}s.view`)) return name;
-    return <Link className="statement__origin" href={resolve(`@/financeiro/${line.origin.direction === 'receivable' ? 'contas-a-receber' : 'contas-a-pagar'}?status=all&parcela=${line.origin.installment_id}`)}>{name}</Link>;
+    return entryLink(name, line.origin);
   }
 
   const amounts = (amount: string, total: string) => <>
@@ -78,24 +72,24 @@ export default function StatementTree({ selected, rows, days, summary, balance, 
     const details = [line.reversed_by && `Estornada pela operação ${line.reversed_by}`, line.reason && `Motivo: ${line.reason}`,
       subject(line), line.counterparty, line.tax_document, line.method].filter(Boolean).map((text) => ` - ${text}`).join('');
     const title = `${line.type} ${line.number}${details}${line.registered_on ? ` - Registrado em ${formatDate(line.registered_on)}` : ''}`;
-    const open = opened.includes(line.id);
-    const found = parts[line.id];
+    const open = !folded.includes(line.id);
+    const found = parts[line.id] ?? [];
     return <div key={line.id} role="rowgroup" className="statement__entry">
       <div role="row" className="statement__row statement__line">
         <div role="cell" className="statement__document">{line.document}</div>
         <div role="cell" className="statement__description">
-          {composed(line) && <RowToggle expanded={open} label={`${line.type} ${line.number}`} onToggle={() => toggleLine(line)} />}
+          {found.length > 0 && <RowToggle expanded={open} label={`${line.type} ${line.number}`}
+            onToggle={() => setFolded(open ? [...folded, line.id] : folded.filter((id) => id !== line.id))} />}
           <div title={title}>{origin(line)}{details}{line.document && <small className="statement__compact">Nº doc. {line.document}</small>}</div>
         </div>
         {amounts(line.amount, line.balance)}
       </div>
-      {composed(line) && <BranchDisclosure open={open}>
-        {Array.isArray(found) ? found.map((part) => <div key={part.id} role="row" className="statement__row statement__part">
+      {found.length > 0 && <BranchDisclosure open={open}>
+        {found.map((part, index) => <div key={index} role="row" className="statement__row statement__part">
           <div role="cell" className="statement__document" />
-          <div role="cell" className="statement__description"><div>{part.bill
-            ? <button type="button" className="statement__origin" aria-haspopup="dialog" onClick={() => onBill(part.bill!)}>{part.name}</button> : part.name}{part.note && ` - ${part.note}`}</div></div>
-          <div role="cell" className="statement__amount">{formatMoney(fromCents(toCents(line.amount) < 0 ? -toCents(part.amount) : toCents(part.amount)))}</div>
-        </div>) : <p role="status" className="statement__row statement__part statement__status">{found ?? 'Carregando...'}</p>}
+          <div role="cell" className="statement__description"><div title={[part.name, part.note].filter(Boolean).join(' - ')}>{entryLink(part.name, part.entry)}{part.note && ` - ${part.note}`}</div></div>
+          <div role="cell" className="statement__amount">{formatMoney(part.amount)}</div>
+        </div>)}
       </BranchDisclosure>}
     </div>;
   }
@@ -129,8 +123,8 @@ export default function StatementTree({ selected, rows, days, summary, balance, 
 
   return <div className="statement">
     <div className="statement__toolbar">
-      <ExpandActions tourTarget="statement-expand" expanded={closed.length === 0} collapsed={groups.every((date) => closed.includes(date))}
-        onExpand={() => setClosed([])} onCollapse={() => setClosed(groups)} />
+      <ExpandActions tourTarget="statement-expand" expanded={closed.length === 0 && folded.length === 0} collapsed={groups.every((date) => closed.includes(date))}
+        onExpand={() => { setClosed([]); setFolded([]); }} onCollapse={() => setClosed(groups)} />
       {actions}
     </div>
     <div role="table" aria-label="Extrato" data-tour="statement-tree">

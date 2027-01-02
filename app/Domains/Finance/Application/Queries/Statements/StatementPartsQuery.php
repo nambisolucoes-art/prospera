@@ -6,6 +6,7 @@ namespace App\Domains\Finance\Application\Queries\Statements;
 
 use App\Domains\Finance\Application\Queries\Cards\CardReceivableSourceQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporateChargeQuery;
+use App\Domains\Finance\Application\Queries\CorporateCards\ListCardChargesQuery;
 use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
 use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\Models\FinancialAccount;
@@ -13,12 +14,15 @@ use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-/** O que compõe cada depósito de cartão e cada pagamento de fatura do extrato, lido de uma vez para todas as linhas. */
+/**
+ * O que compõe cada linha do extrato: vendas de um depósito de cartão, compras de uma fatura paga e parcelas de uma baixa
+ * com várias. Lido de uma vez para todas as linhas. A soma das partes é sempre o valor da linha.
+ */
 final readonly class StatementPartsQuery
 {
     /**
      * @param  list<array<string,mixed>>  $rows
-     * @return array<int,list<array{name:string,note:string,amount:string}>> Pela operação original
+     * @return array<int,list<array{name:string,note:string,amount:string,entry?:array{direction:string,installment_id:int}}>> Pelo movimento
      */
     public function execute(
         FinancialAccount $account,
@@ -33,16 +37,63 @@ final readonly class StatementPartsQuery
         )));
         $clearings = $deposits ? $operations(OperationKind::CardClearing) : [];
         $payments = $bills ? $operations(OperationKind::CardBillPayment) : [];
-
-        return ($clearings === [] ? [] : $this->deposits($account, $nature, $clearings))
+        $settlements = $operations(OperationKind::Settlement);
+        $installments = $settlements === [] ? [] : $this->installments($account, $settlements);
+        $found = $installments + ($clearings === [] ? [] : $this->deposits($account, $nature, $clearings))
             + ($payments === [] ? [] : $this->bills($account, $nature, $payments));
+        $parts = [];
+        foreach ($rows as $row) {
+            $operation = $row['original_id'] ?? $row['operation_id'];
+            if (! isset($found[$operation])) {
+                continue;
+            }
+            $parts[$row['id']] = $found[$operation];
+            // Paga de mais de uma forma ou conta: cada linha do extrato leva só a parte dela.
+            $amount = Money::of($row['amount']);
+            $rest = ($amount->isNegative() ? $amount->negated() : $amount)
+                ->minus(Money::sum(array_map(static fn (array $part): Money => Money::of($part['amount']), $found[$operation])));
+            if ((isset($installments[$operation]) || $row['kind'] === OperationKind::CardBillPayment->value) && ! $rest->isZero()) {
+                $parts[$row['id']][] = ['name' => isset($installments[$operation]) ? 'Pago de outra forma' : 'Pago por outra conta ou forma', 'note' => '', 'amount' => $rest->decimal()];
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Parcelas de cada baixa que quitou mais de uma.
+     *
+     * @param  list<int>  $operations
+     * @return array<int,list<array{name:string,note:string,amount:string,entry:array{direction:string,installment_id:int}}>>
+     */
+    private function installments(FinancialAccount $account, array $operations): array
+    {
+        $found = [];
+        $rows = DB::table('financial_settlement_installments as part')
+            ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
+            ->join('financial_installments as installment', 'installment.id', '=', 'part.installment_id')
+            ->where('settlement.company_id', $account->company_id)->whereIn('settlement.operation_id', $operations)
+            ->orderBy('installment.sequence')->orderBy('part.id')
+            ->get(['settlement.operation_id', 'settlement.direction', 'part.*', 'installment.sequence', 'installment.due_on',
+                DB::raw('(SELECT COUNT(*) FROM financial_installments sibling WHERE sibling.entry_id = installment.entry_id) as total')]);
+        foreach ($rows as $row) {
+            $found[(int) $row->operation_id][] = [
+                'name' => 'Parcela '.$row->sequence.'/'.$row->total,
+                'note' => 'Vence em '.CarbonImmutable::parse($row->due_on)->format('d/m/Y'),
+                'amount' => Money::of($row->principal)->minus(Money::of($row->discount))->plus(Money::of($row->interest))
+                    ->plus(Money::of($row->fine))->decimal(),
+                'entry' => ['direction' => (string) $row->direction, 'installment_id' => (int) $row->installment_id],
+            ];
+        }
+
+        return array_filter($found, static fn (array $parts): bool => count($parts) > 1);
     }
 
     /**
      * No banco entra o líquido. Na conta de cartão sai o bruto, e o líquido vai para a observação.
      *
      * @param  list<int>  $operations
-     * @return array<int,list<array{name:string,note:string,amount:string}>>
+     * @return array<int,list<array{name:string,note:string,amount:string,entry?:array{direction:string,installment_id:int}}>>
      */
     private function deposits(FinancialAccount $account, FinancialAccountNature $nature, array $operations): array
     {
@@ -63,14 +114,17 @@ final readonly class StatementPartsQuery
             ->when($gross, static fn ($query) => $query->where('sale.financial_account_id', $account->id))
             ->orderBy('receivable.due_on')->orderBy('receivable.id')
             ->get(['clearing.operation_id', 'item.gross', 'item.fee', 'item.net', 'receivable.sequence',
-                'sale.installments', 'sale.receipt', DB::raw(CardReceivableSourceQuery::COUNTERPARTY.' as counterparty')]);
+                'sale.installments', 'sale.receipt', DB::raw(CardReceivableSourceQuery::COUNTERPARTY.' as counterparty'),
+                DB::raw('(SELECT MIN(part.id) FROM financial_installments part WHERE part.entry_id = entry.id) as installment_id')]);
         foreach ($items as $item) {
             $name = $item->counterparty ?? (filled($item->receipt) ? 'Recibo '.$item->receipt : 'Sem identificação');
-            $found[(int) $item->operation_id][] = [
+            $part = [
                 'name' => $name.', '.$item->sequence.'/'.$item->installments,
                 'note' => ($gross ? 'Líquido '.$money($item->net) : 'Bruto '.$money($item->gross)).'; taxa '.$money($item->fee),
                 'amount' => Money::of($gross ? $item->gross : $item->net)->decimal(),
             ];
+            $found[(int) $item->operation_id][] = $item->installment_id === null ? $part
+                : [...$part, 'entry' => ['direction' => 'receivable', 'installment_id' => (int) $item->installment_id]];
         }
 
         $adjustments = DB::table('card_clearing_adjustments as item')
@@ -92,27 +146,54 @@ final readonly class StatementPartsQuery
     }
 
     /**
+     * As compras de cada fatura paga, e não só o nome da fatura. O que ficou fora deste pagamento sai em linha própria.
+     *
      * @param  list<int>  $operations
-     * @return array<int,list<array{name:string,note:string,amount:string}>>
+     * @return array<int,list<array{name:string,note:string,amount:string,entry?:array{direction:string,installment_id:int}}>>
      */
     private function bills(FinancialAccount $account, FinancialAccountNature $nature, array $operations): array
     {
-        $found = [];
-        $bills = DB::table('corporate_card_bill_payments as payment')
+        $payments = DB::table('corporate_card_bill_payments as payment')
             ->join('corporate_card_bills as bill', 'bill.id', '=', 'payment.bill_id')
             ->join('corporate_cards as card', 'card.id', '=', 'bill.card_id')
             ->where('payment.company_id', $account->company_id)->whereIn('payment.operation_id', $operations)
             // Uma saída pode pagar vários cartões, e o extrato do cartão mostra só as faturas dele.
             ->when($nature === FinancialAccountNature::CardPayable,
                 static fn ($query) => $query->where('card.financial_account_id', $account->id))
-            ->orderBy('payment.id')
-            ->get(['payment.operation_id', 'payment.amount', 'bill.reference_month', 'bill.card_name', 'bill.due_on']);
-        foreach ($bills as $bill) {
-            $found[(int) $bill->operation_id][] = [
-                'name' => 'Fatura '.CorporateChargeQuery::month($bill->reference_month),
-                'note' => $bill->card_name.', vence em '.CarbonImmutable::parse($bill->due_on)->format('d/m/Y'),
-                'amount' => Money::of($bill->amount)->decimal(),
-            ];
+            // Várias contas podem pagar a mesma fatura, e as compras dela aparecem uma vez só.
+            ->groupBy('payment.operation_id', 'payment.bill_id', 'bill.reference_month', 'bill.total', 'bill.card_name')
+            ->orderByRaw('MIN(payment.id)')->get(['payment.operation_id', 'payment.bill_id', DB::raw('SUM(payment.amount) as amount'),
+                'bill.reference_month', 'bill.total', 'bill.card_name']);
+        $charges = ListCardChargesQuery::withOrigin(CorporateChargeQuery::base())
+            ->join('corporate_card_bill_charges as own', 'own.charge_id', '=', 'charge.id')
+            ->whereIn('own.bill_id', $payments->pluck('bill_id')->unique())
+            ->orderBy('purchase.purchased_on')->orderBy('charge.id')
+            ->select(['own.bill_id as own_bill', 'own.amount as own_amount', 'charge.direction', 'charge.sequence', 'purchase.installments',
+                'purchase.purchased_on', 'purchase.receipt', 'purchase.description', 'people.name as supplier'])
+            ->selectRaw('(SELECT MIN(part.id) FROM financial_installments part WHERE part.entry_id = entry.id) as installment_id')
+            ->get()->groupBy('own_bill');
+        $several = $payments->countBy('operation_id');
+        $found = [];
+        foreach ($payments as $payment) {
+            $month = CorporateChargeQuery::month($payment->reference_month);
+            $bill = $several->get($payment->operation_id) > 1 ? ', fatura '.$month.' do '.$payment->card_name : '';
+            foreach ($charges->get($payment->bill_id) ?? [] as $charge) {
+                $part = [
+                    'name' => (string) ($charge->supplier ?? $charge->description ?? 'Compra no cartão'),
+                    'note' => ($charge->direction === 'credit' ? 'Crédito' : $charge->sequence.'/'.$charge->installments)
+                        .', compra em '.CarbonImmutable::parse($charge->purchased_on)->format('d/m/Y')
+                        .(filled($charge->receipt) ? ', recibo '.$charge->receipt : '').$bill,
+                    'amount' => Money::of($charge->own_amount)->decimal(),
+                ];
+                $found[(int) $payment->operation_id][] = $charge->installment_id === null ? $part
+                    : [...$part, 'entry' => ['direction' => 'payable', 'installment_id' => (int) $charge->installment_id]];
+            }
+            $outside = Money::of($payment->amount)->minus(Money::of($payment->total));
+            if (! $outside->isZero()) {
+                $found[(int) $payment->operation_id][] = [
+                    'name' => 'Parte da fatura '.$month.' fora deste pagamento', 'note' => '', 'amount' => $outside->decimal(),
+                ];
+            }
         }
 
         return $found;

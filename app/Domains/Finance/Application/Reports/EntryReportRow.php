@@ -31,6 +31,8 @@ final readonly class EntryReportRow
         public Money $renegotiated,
         public Money $balance,
         public bool $canceled,
+        /** Quitada por um faturamento de cartão: a despesa está nas compras e não soma de novo. */
+        public bool $billed,
         public string $status,
     ) {}
 
@@ -40,11 +42,12 @@ final readonly class EntryReportRow
         return $this->canceled ? $this->amount : $this->paid->plus($this->balance);
     }
 
-    /** Cancelada leva um asterisco; renegociada diz por que não tem saldo. */
+    /** Cancelada leva um asterisco; renegociada diz por que não tem saldo; fatura de cartão, por que não soma. */
     public function label(): string
     {
-        return $this->description.match ($this->status) {
-            'canceled' => '*', 'renegotiated' => ' (renegociada)', default => '',
+        return $this->description.match (true) {
+            $this->status === 'canceled' => '*', $this->billed => ' (fatura de cartão, fora dos totais)',
+            $this->status === 'renegotiated' => ' (renegociada)', default => '',
         };
     }
 

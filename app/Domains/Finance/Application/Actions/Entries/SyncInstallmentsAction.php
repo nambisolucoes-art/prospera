@@ -53,7 +53,10 @@ final readonly class SyncInstallmentsAction
             if (! $amount->isPositive()) {
                 $errors[$prefix.'amount'] = 'O valor da parcela precisa ser maior que zero.';
             }
-            if ($row['due_on'] < $entry->issued_on->toDateString()) {
+            // Fatura paga com atraso: o título pode ser emitido depois do vencimento dela.
+            $billed = $entry->origin === FinancialEntry::CARD_BILL
+                && ($existing->isEmpty() || ($current !== null && (int) $current->id === $entry->billedInstallmentId()));
+            if (! $billed && $row['due_on'] < $entry->issued_on->toDateString()) {
                 $errors[$prefix.'due_on'] = 'O vencimento não pode ser anterior à emissão.';
             }
             $methodId = (int) ($row['payment_method_id'] ?? 0);

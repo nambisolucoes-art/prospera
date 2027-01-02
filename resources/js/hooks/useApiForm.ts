@@ -8,7 +8,8 @@ type Values = Record<string, string | number | boolean | File | null>;
 export type SubmitOptions = NavigationOptions & {
   successHref?: string;
   beforeNavigate?: () => Promise<void>;
-  afterSave?: () => Promise<void>;
+  // Recebe o que o servidor devolveu.
+  afterSave?: (result: Record<string, unknown>) => Promise<void>;
   onSuccess?: () => void;
   onError?: (errors: ApiErrors) => void;
 };
@@ -74,12 +75,12 @@ export function useApiForm<T extends Values>(initial: T) {
       } else {
         // Laravel reads multipart data on POST, including method overrides for update and delete forms.
         if (method !== 'post' && !json) body.set('_method', method.toUpperCase());
-        const result = await apiRequest<{ redirect?: string }>(endpoint, json
+        const result = await apiRequest<Record<string, unknown> & { redirect?: string }>(endpoint, json
           ? { method: method.toUpperCase(), body: json, headers: { 'Content-Type': 'application/json' } } : { method: 'POST', body });
         if (!mounted.current) return;
         await options.beforeNavigate?.();
         if (options.afterSave) {
-          await options.afterSave();
+          await options.afterSave(result);
         } else {
           const destination = result.redirect ?? options.successHref ?? pageUrl;
           const samePage = new URL(destination, location.origin).href === new URL(pageUrl, location.origin).href;

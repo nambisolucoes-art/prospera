@@ -153,6 +153,9 @@ final readonly class ListFinancialViolationsQuery
             ->join('financial_operations as operation', 'operation.id', '=', 'movement.operation_id')
             ->leftJoin('financial_operations as original', 'original.id', '=', 'operation.reversal_of_id')
             ->whereRaw("COALESCE(original.kind, operation.kind) <> 'card_clearing'")
+            // O pagamento de fatura também abate a dívida na conta do cartão, que não é forma de pagamento.
+            ->whereRaw("NOT (COALESCE(original.kind, operation.kind) = 'card_bill_payment' AND EXISTS (SELECT 1 FROM corporate_cards card
+                WHERE card.financial_account_id = movement.financial_account_id))")
             ->whereNotExists(fn ($query) => $query->from('financial_settlement_payments as payment')
                 ->whereColumn('payment.movement_id', 'movement.id'))->distinct()->pluck('movement.operation_id');
         foreach ($loose as $id) {

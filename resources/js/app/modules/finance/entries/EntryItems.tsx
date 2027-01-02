@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import EditableTable from '@/components/FormTable/EditableTable';
+import FactList from '@/components/FactList/FactList';
+import Modal from '@/components/Modal/Modal';
 import RowDialog from '@/components/Modal/RowDialog';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatCents, formatMoney } from '@/utils/money';
@@ -50,10 +52,11 @@ function ItemDialog({ initial, items, compose, errors, perItemCharges, generalDi
 }
 
 // Itens do lançamento. Cada um é preenchido em janela, e a tabela mostra o resultado.
-export default function EntryItems({ suggestedPrice, label = 'Itens', required = true, onChange, ...props }: Props & {
+export default function EntryItems({ label = 'Itens', required = true, fixed = false, onChange, ...props }: Props & {
   label?: string; required?: boolean;
-  // Valor que o primeiro item já traz, como a diferença de uma fatura.
-  suggestedPrice?: string; onChange: (items: ItemState[]) => void;
+  // Sem incluir nem excluir itens.
+  fixed?: boolean;
+  onChange: (items: ItemState[]) => void;
 }) {
   const { items, compose, errors } = props;
   const { options } = useEntryScope();
@@ -63,15 +66,20 @@ export default function EntryItems({ suggestedPrice, label = 'Itens', required =
     const plan = options.references.find((reference) => reference.kind === 'plan' && String(reference.id) === id);
     return plan ? `${plan.code} ${plan.name}` : id ? 'Conta inativa' : 'Não informado';
   };
+  const centersOf = ({ allocation }: ItemState) => allocation.map(({ center_id: id, percent }) => {
+    const center = options.references.find((reference) => reference.kind === 'center' && String(reference.id) === String(id));
+    return `${center ? `${center.code} ${center.name}` : 'Centro inativo'}, ${percent.replace('.', ',')}%`;
+  }).join('; ');
   const failure = (position: number) => Object.values(rowErrors(errors, `items.${position}.`))[0];
 
   return <>
     <EditableTable label={label} required={required} error={errors.items} rowInvalid={(index) => failure(index) !== undefined} rows={items} rowKey={({ key }) => key} rowName={(item) => item.description || item.item?.label || 'item'}
       empty="Nenhum item adicionado." addLabel="Adicionar item" editLabel="Editar" removable={({ removable }) => removable}
-      onAdd={() => setEditing({ ...emptyItem(), ...(suggestedPrice && !items.length ? { unit_price: suggestedPrice } : {}) })}
-      onEdit={setEditing} onRemove={(keys) => onChange(items.filter(({ key }) => !keys.includes(key)))}
+      viewOnly={({ billed }) => Boolean(billed)} onAdd={fixed ? undefined : () => setEditing(emptyItem())}
+      onEdit={setEditing} onRemove={fixed ? undefined : (keys) => onChange(items.filter(({ key }) => !keys.includes(key)))}
       totals={[{ label: 'Total', value: formatCents(Math.max(0, composition.net)) }]} columns={[
         { label: 'Item', render: (item, index) => <>{item.description || item.item?.label}
+          {item.billed && <small className="entry-marks">Faturamento de cartão</small>}
           {item.complement && <small className="entry-marks">{item.complement}</small>}
           {failure(index) && <span role="alert" className="formField__error">{failure(index)}</span>}</> },
         { label: 'Plano de contas', className: 'form-table__wide', render: planOf },
@@ -80,7 +88,13 @@ export default function EntryItems({ suggestedPrice, label = 'Itens', required =
         { label: 'Total bruto', className: 'form-table__wide form-table__amount', render: (_, index) => formatCents(composition.rows[index].gross) },
         { label: 'Total líquido', className: 'form-table__amount', render: (_, index) => formatCents(composition.rows[index].net) },
       ]} />
-    {editing && <ItemDialog {...props} initial={editing} onClose={() => setEditing(undefined)} onSave={(saved) => onChange(items.some(({ key }) => key === saved.key)
+    {editing?.billed && <Modal open bootstrap manageFocus title={editing.description || editing.item?.label} onClose={() => setEditing(undefined)}>
+      <FactList facts={[
+        ['Valor', formatMoney(editing.unit_price)], ['Plano de contas', planOf(editing)], ['Centro de custos', centersOf(editing) || 'Não informado'],
+        ['Origem', 'Faturamento de cartão. Vem do cadastro do cartão e não muda aqui.'],
+      ]} />
+    </Modal>}
+    {editing && !editing.billed && <ItemDialog {...props} initial={editing} onClose={() => setEditing(undefined)} onSave={(saved) => onChange(items.some(({ key }) => key === saved.key)
       ? items.map((item) => item.key === saved.key ? saved : item) : [...items, saved])} />}
   </>;
 }

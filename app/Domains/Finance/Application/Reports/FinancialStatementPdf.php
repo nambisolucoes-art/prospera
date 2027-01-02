@@ -43,7 +43,7 @@ final readonly class FinancialStatementPdf
     /**
      * @param  array<string,string|int>  $summary
      * @param  list<array<string,mixed>>  $rows
-     * @param  array<int,list<array{name:string,note:string,amount:string}>>  $parts  Composição, pela operação original
+     * @param  array<int,list<array{name:string,note:string,amount:string}>>  $parts  Composição, pelo movimento
      * @param  list<array{label:string,amount:string}>  $composition
      */
     public function render(
@@ -94,7 +94,7 @@ final readonly class FinancialStatementPdf
         $striped = true;
         foreach ([$opening, ...$rows] as $index => $row) {
             $line = $index === 0 ? $opening : [
-                ...$row, 'history' => $this->describe($row), 'parts' => $parts[$row['original_id'] ?? $row['operation_id']] ?? [],
+                ...$row, 'history' => $this->describe($row), 'parts' => $parts[$row['id']] ?? [],
             ];
             [$document, $history] = $wide ? [self::WIDE_DOCUMENT, self::WIDE_HISTORY] : [self::DOCUMENT, self::HISTORY];
             $cells = [[$document[0], $this->wrap((string) $line['document'], $document[1])], [$history[0], $this->wrap($line['history'], $history[1])]];
@@ -191,7 +191,7 @@ final readonly class FinancialStatementPdf
         $last = count($line['parts']) - 1;
         foreach ($line['parts'] as $index => $part) {
             $space = $width - self::INDENT - self::PART_AMOUNT;
-            $lines = PdfDocument::wrap(PdfDocument::encode($part['name'].'. '.$part['note']), $space, 7);
+            $lines = PdfDocument::wrap(PdfDocument::encode($part['name'].($part['note'] === '' ? '' : (str_ends_with($part['name'], '.') ? ' ' : '. ').$part['note'])), $space, 7);
             if (count($lines) > 1) {
                 // Nome numa linha e observação na outra, sem separar um rótulo do valor dele.
                 $lines = [...PdfDocument::wrap(PdfDocument::encode($part['name']), $space, 7), ...PdfDocument::wrap(PdfDocument::encode($part['note']), $space, 7)];

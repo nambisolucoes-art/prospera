@@ -22,6 +22,7 @@ final readonly class ListCorporateCardsQuery
             ->join('suppliers', 'suppliers.id', '=', 'card.supplier_id')->join('people', 'people.id', '=', 'suppliers.person_id')
             ->leftJoin('card_brands as brand', 'brand.id', '=', 'card.brand_id')
             ->leftJoin('financial_accounts as payment', 'payment.id', '=', 'card.payment_account_id')
+            ->leftJoin('items as item', 'item.id', '=', 'card.item_id')
             ->leftJoin('item_financial_references as plan', 'plan.id', '=', 'account.plan_id')
             ->where('card.company_id', $context->companyId)
             ->when($filters->search !== '', fn ($query) => $query->where(fn ($match) => $match
@@ -31,11 +32,12 @@ final readonly class ListCorporateCardsQuery
             ->orderBy('card.name')->orderBy('card.id')
             ->paginate($filters->perPage, [
                 'card.*', 'people.name as supplier', 'brand.name as brand', 'payment.name as payment_account',
-                'account.plan_id', 'plan.code as plan_code', 'plan.name as plan_name',
+                'item.description as item', 'account.plan_id', 'plan.code as plan_code', 'plan.name as plan_name',
             ])->withQueryString()->through(static fn (\stdClass $row): array => [
                 'id' => $row->id, 'name' => $row->name, 'last_digits' => $row->last_digits, 'active' => (bool) $row->active,
                 'revision' => CorporateCardRevision::of($row), 'brand_id' => $row->brand_id, 'brand' => $row->brand,
                 'supplier' => ['value' => (string) $row->supplier_id, 'label' => $row->supplier],
+                'item' => $row->item_id === null ? null : ['value' => (string) $row->item_id, 'label' => $row->item],
                 'closing_day' => $row->closing_day, 'due_day' => $row->due_day,
                 'payment_account_id' => $row->payment_account_id, 'payment_account' => $row->payment_account,
                 'plan_id' => $row->plan_id, 'plan' => $row->plan_id === null ? null : $row->plan_code.' '.$row->plan_name,

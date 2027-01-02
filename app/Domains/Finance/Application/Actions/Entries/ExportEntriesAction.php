@@ -7,7 +7,6 @@ namespace App\Domains\Finance\Application\Actions\Entries;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Data\Entries\ListEntriesData;
-use App\Domains\Finance\Application\Queries\CorporateCards\ListPayableBillsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryFilterLabelsQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryReportQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
@@ -16,7 +15,6 @@ use App\Domains\Finance\Application\Reports\EntryReportPdf;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Enums\EntryReportLayout;
 use App\Domains\Organization\Application\Queries\Documents\ReportIdentityQuery;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /** Exporta todas as parcelas dos filtros da tela, e não só a página aberta. */
@@ -27,7 +25,6 @@ final readonly class ExportEntriesAction
         private FindFinanceContextQuery $findContext,
         private EntryReportQuery $report,
         private EntryFilterLabelsQuery $labels,
-        private ListPayableBillsQuery $bills,
         private EntryReportPdf $pdf,
         private EntryReportCsv $csv,
         private ReportIdentityQuery $identity,
@@ -50,17 +47,14 @@ final readonly class ExportEntriesAction
         }
 
         $rows = $this->report->rows($context, $direction, $filters);
-        $bills = $direction === EntryDirection::Payable && $filters->bills && Gate::allows('account.card-bills.list', $node)
-            ? $this->bills->execute($context, $filters, false, null)['rows'] : [];
         $content = $layout === EntryReportLayout::Csv
-            ? $this->csv->render($direction, $rows, $bills)
+            ? $this->csv->render($direction, $rows)
             : $this->pdf->render(
                 $direction,
                 $layout,
                 $this->identity->execute($node->accountId),
                 $this->labels->summary($context, $direction, $filters),
                 $rows,
-                $bills,
                 $userName,
             );
         AuditLog::record(

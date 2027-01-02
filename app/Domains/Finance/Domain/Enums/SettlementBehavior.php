@@ -21,7 +21,7 @@ enum SettlementBehavior: string
             self::Direct => 'Entra ou sai direto de caixa ou banco',
             self::Acquirer => 'Passa pela maquineta',
             self::Withheld => 'Retida no repasse do cartão',
-            self::CorporateCard => 'Entra na fatura do cartão da empresa',
+            self::CorporateCard => 'Entra na fatura do cartão de crédito',
             self::Offset => 'Encontro de contas',
             self::Credit => 'Usa crédito ou adiantamento',
             self::Instrument => 'Cheque',

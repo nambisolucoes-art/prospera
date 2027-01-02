@@ -8,11 +8,15 @@ export type ItemState = {
   key: string; id?: number; item: ItemOption | null; description: string; quantity: string; unit_price: string; discount: string;
   freight: string; other_costs: string; other_expenses: string; plan_id: string; allocation: Rate[];
   document_number: string; complement: string; seller_id: string; removable: boolean;
+  // Item do faturamento de um cartão: só se consulta, e não entra no rateio de desconto e acréscimos.
+  billed?: boolean;
 };
 export type InstallmentState = {
   key: string; id?: number; due_on: string; amount: string; description: string; document_number: string; payment_method_id: string;
   // Parcela única lançada pelo total: acompanha o valor do lançamento.
   follows?: boolean;
+  // Parcela do faturamento de um cartão: vencimento e valor não mudam.
+  billed?: boolean;
 };
 export type ChargeKey = 'freight' | 'other_costs' | 'other_expenses';
 export type Totals = Record<'discount' | ChargeKey, string>;
@@ -63,9 +67,10 @@ export function itemPayload(row: ItemState, options: { discount?: boolean; charg
   };
 }
 
-export function composeEntry(items: ItemState[], totals: Totals, options: {
+export function composeEntry(list: ItemState[], totals: Totals, options: {
   generalDiscount: boolean; generalCharges: boolean; charges: ChargeKey[];
 }) {
+  const items = list.filter(({ billed }) => !billed);
   const gross = items.map(({ quantity, unit_price: price }) => grossCents(quantity, price));
   const discounts = options.generalDiscount ? allocateCents(toCents(totals.discount), gross)
     : items.map(({ discount }) => toCents(discount));
@@ -73,9 +78,14 @@ export function composeEntry(items: ItemState[], totals: Totals, options: {
   const weights = bases.some(Boolean) ? bases : gross;
   const shares = options.charges.map((key) => options.generalCharges ? allocateCents(toCents(totals[key]), weights)
     : items.map((item) => toCents(item[key])));
-  const rows = items.map((_, index) => {
+  const own = items.map((_, index) => {
     const charges = shares.reduce((sum, share) => sum + share[index], 0);
     return { gross: gross[index], discount: discounts[index], charges, net: gross[index] - discounts[index] + charges };
+  });
+  const rows = list.map((item) => {
+    if (!item.billed) return own[items.indexOf(item)];
+    const value = grossCents(item.quantity, item.unit_price);
+    return { gross: value, discount: 0, charges: 0, net: value };
   });
   const total = (key: 'gross' | 'discount' | 'charges' | 'net') => rows.reduce((sum, row) => sum + row[key], 0);
   return { rows, gross: total('gross'), discount: total('discount'), charges: total('charges'), net: total('net') };

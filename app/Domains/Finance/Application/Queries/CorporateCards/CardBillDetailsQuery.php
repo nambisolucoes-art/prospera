@@ -6,20 +6,21 @@ namespace App\Domains\Finance\Application\Queries\CorporateCards;
 
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Fatura com as parcelas, os pagamentos e o histórico; ou o que uma saída bancária pagou. */
+/** Fatura com as parcelas, os pagamentos e o histórico. */
 final readonly class CardBillDetailsQuery
 {
     /** @return array<string,mixed> */
     public function execute(FinanceContext $context, int $id): array
     {
         $today = $context->today->toDateString();
-        $bill = DB::table('corporate_card_bills as bill')->join('users', 'users.id', '=', 'bill.user_id')
+        $bill = DB::table('corporate_card_bills as bill')->leftJoin('financial_entries as entry', 'entry.id', '=', 'bill.entry_id')->join('users', 'users.id', '=', 'bill.user_id')
             ->join('corporate_cards as card', 'card.id', '=', 'bill.card_id')
             ->leftJoin('users as reopener', 'reopener.id', '=', 'bill.reopened_by')
             ->where('bill.company_id', $context->companyId)->where('bill.id', $id)
-            ->select(['bill.*', 'bill.id as bill_id', 'users.name as user', 'reopener.name as reopened_by_name', 'card.payment_account_id'])
+            ->select(['bill.*', 'bill.id as bill_id', 'users.name as user', 'reopener.name as reopened_by_name', 'card.payment_account_id', 'entry.number as entry_number', 'entry.net_amount as entry_net'])
             ->selectRaw(CorporateChargeQuery::PAID.' as paid')
             ->selectRaw('(SELECT COUNT(*) FROM corporate_card_bill_charges part WHERE part.bill_id = bill.id) as items')->first();
         abort_if($bill === null, 404);
@@ -33,6 +34,11 @@ final readonly class CardBillDetailsQuery
         return [
             ...ListCardBillsQuery::present($bill, $today), 'printed_total' => $bill->printed_total,
             'payment_account_id' => $bill->payment_account_id === null ? null : (string) $bill->payment_account_id,
+            // O que foi acrescentado ao título depois do faturamento é cancelado junto ao desfazer.
+            'entry' => $bill->entry_id === null ? null : [
+                'id' => (int) $bill->entry_id, 'number' => (int) $bill->entry_number, 'installment_id' => (int) $bill->installment_id,
+                'extras' => Money::of($bill->entry_net)->minus(Money::of($bill->total))->decimal(),
+            ],
             'user' => $bill->user, 'registered_at' => $bill->created_at,
             'reopened' => $bill->reopened_at === null ? null : [
                 'at' => $bill->reopened_at, 'by' => $bill->reopened_by_name, 'reason' => $bill->reopen_reason,
@@ -41,24 +47,10 @@ final readonly class CardBillDetailsQuery
         ];
     }
 
-    /** @return array<string,mixed> Composição de um pagamento, para o extrato */
-    public function payment(FinanceContext $context, int $operationId): array
-    {
-        $rows = DB::table('corporate_card_bill_payments as payment')->join('corporate_card_bills as bill', 'bill.id', '=', 'payment.bill_id')
-            ->where('payment.company_id', $context->companyId)->where('payment.operation_id', $operationId)->orderBy('payment.id')
-            ->get(['payment.*', 'bill.reference_month', 'bill.card_name', 'bill.due_on']);
-        abort_if($rows->isEmpty(), 404);
-
-        return ['bills' => $rows->map(static fn (\stdClass $row): array => [
-            'id' => $row->bill_id, 'card' => $row->card_name, 'reference' => CorporateChargeQuery::month($row->reference_month),
-            'due_on' => substr((string) $row->due_on, 0, 10), 'amount' => $row->amount,
-        ])->all()];
-    }
-
     /** @return list<array<string,mixed>> */
     private function payments(int $billId): array
     {
-        $shared = DB::table('corporate_card_bill_payments')->groupBy('operation_id')->selectRaw('operation_id, COUNT(*) as bills, SUM(amount) as total');
+        $shared = DB::table('corporate_card_bill_payments')->groupBy('operation_id')->selectRaw('operation_id, COUNT(DISTINCT bill_id) as bills, SUM(amount) as total');
 
         return array_values(DB::table('corporate_card_bill_payments as payment')
             ->join('financial_operations as operation', 'operation.id', '=', 'payment.operation_id')
@@ -69,16 +61,22 @@ final readonly class CardBillDetailsQuery
             ->get(['payment.*', 'operation.number', 'operation.effective_on', 'operation.document_number', 'operation.created_at as registered_at',
                 'users.name as user', 'shared.bills', 'shared.total as outflow', 'reversal.number as reversal_number',
                 'reversal.reason as reversal_reason', 'reversal.created_at as reversed_at', 'undoer.name as reversed_by'])
-            ->map(static fn (\stdClass $row): array => [
-                'operation_id' => $row->operation_id, 'number' => $row->number, 'effective_on' => substr((string) $row->effective_on, 0, 10),
-                'account' => $row->account_name, 'amount' => $row->amount, 'reference' => $row->document_number, 'notes' => $row->notes,
-                'user' => $row->user, 'registered_at' => $row->registered_at, 'bills' => (int) $row->bills,
-                'outflow' => Money::of($row->outflow)->decimal(),
-                'movements' => self::movements((int) $row->operation_id),
-                'reversal' => $row->reversal_number === null ? null : [
-                    'number' => $row->reversal_number, 'reason' => $row->reversal_reason, 'at' => $row->reversed_at, 'by' => $row->reversed_by,
-                ],
-            ])->all());
+            // Uma linha por pagamento, mesmo quando sai de várias contas.
+            ->groupBy('operation_id')->map(static function (Collection $accounts): array {
+                $row = $accounts->firstOrFail();
+
+                return [
+                    'operation_id' => $row->operation_id, 'number' => $row->number, 'effective_on' => substr((string) $row->effective_on, 0, 10),
+                    'account' => $accounts->pluck('account_name')->implode(', '),
+                    'amount' => Money::sum($accounts->map(static fn (\stdClass $part): Money => Money::of($part->amount))->all())->decimal(), 'reference' => $row->document_number, 'notes' => $row->notes,
+                    'user' => $row->user, 'registered_at' => $row->registered_at, 'bills' => (int) $row->bills,
+                    'outflow' => Money::of($row->outflow)->decimal(),
+                    'movements' => self::movements((int) $row->operation_id),
+                    'reversal' => $row->reversal_number === null ? null : [
+                        'number' => $row->reversal_number, 'reason' => $row->reversal_reason, 'at' => $row->reversed_at, 'by' => $row->reversed_by,
+                    ],
+                ];
+            })->all());
     }
 
     /** @return list<array<string,mixed>> Efeito de cada conta, para a janela de estorno */

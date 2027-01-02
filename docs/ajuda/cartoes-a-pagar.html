@@ -1,25 +1,29 @@
 <!--
 titulo: Cartões a pagar
-resumo: Feche as faturas dos cartões da empresa, pague uma ou várias de uma vez e acompanhe o que ainda vai vencer.
+resumo: Escolha o cartão, marque as compras que vieram na fatura e registre o pagamento em Contas a pagar.
 categoria: Financeiro
-palavras-chave: cartão da empresa, cartão corporativo, fatura, fechamento, emissor, parcela, crédito, reembolso, encargo, anuidade, estorno
+palavras-chave: cartão de crédito, cartão corporativo, fatura, faturar, desfazer faturamento, parcela, crédito, reembolso, encargo, anuidade, estorno
 -->
-<p><span class="dropcap text-primary">P</span>agar uma despesa com o cartão da empresa quita o fornecedor na hora. A dívida passa a ser com o cartão e aparece em <strong>Financeiro</strong>, <strong>Cartões a pagar</strong>, até a fatura ser paga.</p>
+<p><span class="dropcap text-primary">P</span>agar uma despesa com cartão de crédito quita o fornecedor na hora. A dívida passa a ser com o cartão e aparece em <strong>Financeiro</strong>, <strong>Cartões a pagar</strong>, até a fatura ser paga.</p>
 <h2 id="comprar">Pagar uma despesa no cartão</h2>
-<p>Em <strong>Contas a pagar</strong>, escolha uma forma configurada como cartão da empresa, o cartão e as parcelas. O sistema mostra em quais faturas a compra entra, e você pode mudar as datas e os valores. Compra feita no dia do fechamento vai para a próxima fatura.</p>
-<p><mark>A despesa é lançada uma vez só, na compra.</mark> Fechar e pagar a fatura não lança despesa de novo.</p>
-<h2 id="fechar">Fechar a fatura</h2>
+<p>Em <strong>Contas a pagar</strong>, escolha uma forma configurada como cartão de crédito, o cartão e as parcelas. O sistema mostra em quais faturas a compra entra, e você pode mudar as datas e os valores. Compra feita no dia do fechamento vai para a próxima fatura.</p>
+<p><mark>A despesa é lançada uma vez só, na compra.</mark> Faturar não lança despesa de novo.</p>
+<h2 id="faturar">Faturar</h2>
 <ol>
-<li>Use <strong>Fechar fatura</strong> na linha com a situação <strong>A fechar</strong>. Se o banco fechou antes da data, use o botão no alto da lista e confirme.</li>
-<li>Confira as datas e as parcelas marcadas com a fatura do banco. Desmarque o que não veio nela.</li>
-<li>Informe o <strong>Total da fatura do banco</strong> se quiser conferir. A diferença só é mostrada, sem lançar nada.</li>
+<li>Escolha o <strong>cartão</strong>. Acima da lista aparecem as faturas dele, mês a mês. Clique em uma para mostrar só as compras dela.</li>
+<li>Marque as compras que vieram na fatura do banco e use <strong>Faturar</strong>. Cada título leva compras de um cartão e de uma fatura só.</li>
+<li>O cadastro de <strong>Contas a pagar</strong> abre preenchido. Fornecedor, item e valor vêm do cartão e das compras, e não mudam ali.</li>
+<li>Informe como a fatura foi paga. Pode usar mais de uma forma e mais de uma conta. Depois use <strong>Salvar</strong>.</li>
 </ol>
-<p>Se o banco cobrou juros, anuidade ou outro valor, use <strong>Lançar encargo</strong> ao lado da diferença. A ficha abre com o emissor, o cartão e o valor que falta, já na fatura conferida. Depois de salvar, a conferência volta de onde parou.</p>
-<h2 id="pagar">Pagar</h2>
-<p>Use <strong>Pagar</strong> na linha, ou marque várias faturas para pagar com uma só saída do banco. O valor pode ser menor que o total, e o resto continua em aberto. No <strong>Extrato</strong>, clique no pagamento para ver as faturas dele.</p>
-<h2 id="creditos">Estornos e créditos</h2>
-<p>Para desfazer uma compra no cartão, abra a conta a pagar e use <strong>Estornar</strong>. A parcela ainda não faturada sai das próximas faturas. A que já entrou em fatura vira <strong>crédito</strong> e abate a próxima. Se o emissor devolver esse crédito em dinheiro, marque o crédito na aba <strong>Parcelas</strong> e escolha <strong>Ações</strong>, <strong>Receber reembolso</strong>.</p>
-<h2 id="corrigir">Corrigir</h2>
-<p>Na aba <strong>Faturas</strong>, marque a fatura e escolha, em <strong>Ações</strong>, <strong>Estornar pagamento</strong> ou <strong>Desfazer fechamento</strong>. A fatura paga só pode ser desfeita depois do estorno dos pagamentos. Estornar uma compra já faturada gera crédito. Para tirá-la também da fatura, desfaça antes o fechamento. Datas e valores do que ainda não foi faturado mudam na aba <strong>Parcelas</strong>, em <strong>Ações</strong>, <strong>Ajustar agenda</strong>.</p>
-<h2 id="anteriores">Compras anteriores ao sistema</h2>
-<p><strong>Compras anteriores</strong> carrega as parcelas antigas que ainda vão entrar em fatura, sem lançar despesa.</p>
+<p><mark>Nada é gravado antes de salvar.</mark> Cancelar volta para a lista, com os filtros e as compras ainda marcados.</p>
+<p>O pagamento precisa somar exatamente o valor das compras marcadas. Se você pagou menos, cancele e marque só as compras que o pagamento cobre. As outras continuam em aberto. Se o valor pago não fecha com nenhuma combinação de compras, o sistema não registra esse pagamento parcial.</p>
+<p>O cartão precisa ter um <strong>item</strong> vinculado no cadastro dele, em <strong>Configurações de faturamento</strong>.</p>
+<p>Juros, anuidade e outras cobranças do banco são uma conta a pagar comum: lance em <strong>Contas a pagar</strong>, paga no próprio cartão, e ela entra na fatura.</p>
+<h2 id="situacoes">Situações</h2>
+<p><strong>Em aberto</strong> ainda não foi faturado. <strong>Faturado</strong> já entrou em uma fatura. <strong>Disponível</strong> é um crédito que abate a próxima fatura.</p>
+<h2 id="corrigir">Desfazer e corrigir</h2>
+<p>Marque uma compra da fatura e use <strong>Ações</strong>, <strong>Desfazer faturamento</strong>. Informe o motivo. O pagamento é estornado, o título é cancelado e continua no histórico, e as compras voltam a ficar em aberto.</p>
+<p>Itens incluídos no título depois do faturamento são cancelados junto, e a janela mostra o valor deles. Se já foram pagos, estorne antes esse pagamento em <strong>Contas a pagar</strong>.</p>
+<p>Datas e valores da compra no cartão mudam no título dela, em <strong>Contas a pagar</strong>, na baixa, em <strong>Ajustar agenda</strong>. Para desfazer a compra, estorne a baixa no título. A parcela em aberto sai das próximas faturas, e a que já foi faturada vira crédito.</p>
+<h2 id="imprimir">Imprimir</h2>
+<p>O PDF e o CSV trazem só o que está filtrado na tela: com uma fatura escolhida, saem apenas as compras dela. O PDF separa, por fornecedor, o que já foi faturado do que ainda não foi.</p>

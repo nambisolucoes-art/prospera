@@ -60,13 +60,10 @@
 @media (min-width: 561px) { .deposit-item { width: 28%; } }
 
 
-/* Faturas dos cartões da empresa. */
-.bill-charge { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--bold-color-border); font-size: 13px; }
-.bill-charge > .checkbox { min-width: 0; margin: 0; }
-.bill-charge small { display: block; font-size: 12px; }
-.bill-charge > span { flex: 0 0 auto; color: var(--bold-color-heading); font-weight: 600; }
-.business-list__filters > .bill-month { flex: 0 1 170px; }
-.bill-totals__sum > td { font-weight: 600; }
+/* Faturas dos cartões de crédito. */
+.bill-name { display: flex; align-items: center; min-width: 0; }
+.bill-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bill-name > i { flex: 0 0 auto; margin-right: 6px; color: var(--bold-color-primary); }
 .card-sale__row--cycle { grid-template-columns: 24px repeat(2, minmax(0, 1fr)); }
 .card-sale__row--cycle > :nth-child(4) { grid-column: 2 / -1; }
 

@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $last_digits
  * @property ?int $brand_id
  * @property int $supplier_id
+ * @property ?int $item_id Item do título gerado ao faturar
  * @property int $closing_day
  * @property int $due_day
  * @property int $financial_account_id
@@ -27,8 +28,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $active
  */
 #[Fillable([
-    'account_id', 'company_id', 'name', 'normalized_name', 'last_digits', 'brand_id', 'supplier_id', 'closing_day', 'due_day',
-    'financial_account_id', 'payment_account_id', 'bill_description', 'active',
+    'account_id', 'company_id', 'name', 'normalized_name', 'last_digits', 'brand_id', 'supplier_id', 'item_id', 'closing_day',
+    'due_day', 'financial_account_id', 'payment_account_id', 'bill_description', 'active',
 ])]
 class CorporateCard extends Model implements Auditable
 {
@@ -50,7 +51,8 @@ class CorporateCard extends Model implements Auditable
     {
         return [
             'account_id' => 'Conta', 'company_id' => 'Empresa', 'name' => 'Descrição', 'last_digits' => 'Quatro últimos dígitos',
-            'brand_id' => 'Bandeira', 'supplier_id' => 'Emissor', 'closing_day' => 'Dia de fechamento',
+            'brand_id' => 'Bandeira', 'supplier_id' => 'Fornecedor',
+            'item_id' => 'Item do faturamento', 'closing_day' => 'Dia de fechamento',
             'due_day' => 'Dia de vencimento', 'payment_account_id' => 'Conta que paga a fatura',
             'bill_description' => 'Descrição da fatura', 'active' => 'Situação',
         ];
@@ -80,6 +82,7 @@ class CorporateCard extends Model implements Auditable
         $this->fill([
             'name' => NormalizedName::display($data->name), 'normalized_name' => NormalizedName::key($data->name),
             'last_digits' => $data->lastDigits, 'brand_id' => $data->brandId, 'supplier_id' => $data->supplierId,
+            'item_id' => $data->itemId,
             'closing_day' => $data->closingDay, 'due_day' => $data->dueDay, 'payment_account_id' => $data->paymentAccountId,
             'bill_description' => $data->billDescription,
         ]);

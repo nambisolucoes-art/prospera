@@ -12,7 +12,7 @@ export default function EntryExport({ page }: { page: Exclude<EntriesPage, { pen
   const [failure, setFailure] = useState('');
   // Exporta o filtro inteiro, e não só a página aberta.
   const params = new URL(url, window.location.origin).searchParams;
-  for (const key of ['page', 'per_page', 'parcela', 'encargo']) params.delete(key);
+  for (const key of ['page', 'per_page', 'parcela']) params.delete(key);
   const address = (layout: string) => resolve(`${text.path}/exportar/${layout}`) + (params.size ? '?' + params : '');
 
   return <>

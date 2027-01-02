@@ -20,7 +20,7 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
   <li><strong>Sintético:</strong> acréscimo e desconto de cada parcela.</li>
 </ul>
 <p>O botão <strong>Exportar em CSV</strong> baixa a planilha com todas as colunas.</p>
-<p>Parcela cancelada sai com asterisco e não entra nos totais. Com <strong>Incluir faturas de cartão</strong> marcado, as faturas saem no fim, à parte do total. Os botões aparecem para quem tem a permissão <strong>Exportar</strong>.</p>
+<p>Parcela cancelada sai com asterisco e não entra nos totais. O faturamento de cartão sai identificado e também fica fora dos totais. Os botões aparecem para quem tem a permissão <strong>Exportar</strong>.</p>
 <h2 id="cadastro">Cadastrar</h2>
 <ol>
   <li>Em <strong>Cadastro</strong>, clique em <strong>Contraparte</strong> e escolha na lista, ou busque por nome, CPF ou CNPJ. O documento aparece completo só para quem pode consultar o cadastro. Se a contraparte não existir, cadastre no próprio campo.</li>
@@ -46,8 +46,9 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 <h2 id="cartao">Receber no cartão</h2>
 <p>Escolha uma forma que passe pela maquineta, a maquineta e a modalidade. No parcelado, informe a quantidade. O sistema mostra quando cada repasse deve cair, a taxa prevista e o líquido. Em <strong>Ajustar repasses</strong> você muda datas e valores antes de salvar, desde que a soma continue igual.</p>
 <p>O título fica quitado na hora e <mark>nenhuma parcela nova é criada</mark>: os repasses são o que a operadora deve à empresa. Nos detalhes do recebimento, <strong>Ajustar agenda</strong> muda os repasses ainda em aberto e guarda o motivo.</p>
-<h2 id="cartao-da-empresa">Pagar no cartão da empresa</h2>
-<p>Escolha uma forma configurada como cartão da empresa, o cartão e as parcelas. O fornecedor fica pago na hora, e o sistema mostra em quais faturas a compra entra. Marque <strong>Incluir faturas de cartão</strong> na listagem para ver as faturas junto das contas. Elas têm total próprio, porque a despesa já está na compra. Veja em Cartões a pagar.</p>
+<h2 id="cartao-de-credito">Pagar no cartão de crédito</h2>
+<p>Escolha uma forma configurada como cartão de crédito, o cartão e as parcelas. O fornecedor fica pago na hora, e o sistema mostra em quais faturas a compra entra. Depois de faturar em <strong>Cartões a pagar</strong>, o título da fatura aparece na listagem com o ícone de cartão. O valor dele não entra nos totais, porque a despesa já está na compra.</p>
+<p>Abra esse título como qualquer outro. Dá para anexar arquivos e incluir novos itens e parcelas, que entram normalmente nos totais. O item faturado e a parcela paga não mudam. Para desfazer, use <strong>Cartões a pagar</strong>.</p>
 <h2 id="estorno">Corrigir e estornar</h2>
 <p>As baixas ficam na ficha, com responsável, data e composição. <strong>Corrigir</strong> troca o registro errado pelo certo em um passo. <strong>Estornar</strong> desfaz a baixa e deixa o valor em aberto de novo, seja por engano, desistência ou dinheiro devolvido. Os dois pedem motivo e continuam no histórico. Se você mudou algo na ficha, salve antes: eles ficam disponíveis em seguida.</p>
 <p>Para estornar várias, marque as parcelas e escolha <strong>Ações</strong>, <strong>Estornar baixa</strong>. Cada baixa é estornada na data original. A que também cobre uma parcela que você não marcou vem desmarcada, com aviso.</p>

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { PageSummary } from '@/components/MainTable/MainTable';
 import type { Rate, Reference } from '@/app/modules/items/catalog/ItemCatalog.types';
-import type { BillRow, CorporatePurchase } from '@/app/modules/finance/corporate/CorporateCard.types';
+import type { CorporatePurchase } from '@/app/modules/finance/corporate/CorporateCard.types';
 import type { AccountOption, Option } from '@/app/modules/finance/shared/Finance.types';
 
 export type Direction = 'receivable' | 'payable';
@@ -50,6 +50,8 @@ export type EntryOptions = {
 export type EntryRow = {
   // Descrição do lançamento ou, sem ela, o nome do primeiro item.
   title: string; changed_at: string;
+  // Parcela do faturamento de um cartão: a despesa já foi lançada na compra, e o valor fica fora dos totais.
+  billed: boolean;
   id: number; entry_id: number; number: number; version: number; sequence: number; count: number;
   due_on: string; issued_on: string; competence: string; counterparty: string; document: string | null;
   description: string | null; method: string | null; origin: string; amount: string; balance: string; paid: string;
@@ -59,15 +61,9 @@ export type EntryRow = {
   last_on: string | null; settlements: number; accounts: string;
 };
 export type EntryFilters = Record<'search' | 'status' | 'mark' | 'date_type' | 'from' | 'to' | 'competence_from' | 'competence_to'
-  | 'method' | 'plan' | 'center' | 'bills' | 'description' | 'counterparty' | 'counterparty_status' | 'tag' | 'item' | 'seller'
+  | 'method' | 'plan' | 'center' | 'description' | 'counterparty' | 'counterparty_status' | 'tag' | 'item' | 'seller'
   | 'paid_method' | 'account' | 'due' | 'value_type' | 'value_from' | 'value_to', string>;
 export type EntryTotals = Record<'forecast' | 'open' | 'overdue' | 'paid' | 'charges' | 'discount' | 'total', string>;
-// Encargo do cartão: a ficha comum, com emissor e cartão já escolhidos.
-export type CardCharge = {
-  card_id: string; counterparty: CounterpartyOption;
-  // Vindo da conferência: a fatura que falta completar, a data que a mantém nela e a diferença.
-  bill?: { cycle: string; on: string; amount: string; back: string };
-};
 export type EntriesPage = { pending: true; direction: Direction } | {
   pending: false; direction: Direction; rows: PageSummary & { data: EntryRow[] }; totals: EntryTotals;
   filters: EntryFilters; options: EntryOptions; abilities: EntryAbilities;
@@ -75,16 +71,13 @@ export type EntriesPage = { pending: true; direction: Direction } | {
   selected: { counterparty: CounterpartyOption | null; item: Option | null };
   export_limits: { pdf: number; csv: number };
   focus: { entry_id: number; installment_id: number } | null;
-  // Faturas de cartão ao lado das despesas. Nulo para quem não vê Cartões a pagar.
-  card_bills: { rows: BillRow[]; count: number; pending: number; total: string | null } | null;
-  charge: CardCharge | null;
 };
 
 export type EntryItemDetails = {
   id: number; item_id: string; description: string; unit: string; document_number: string | null; complement: string | null;
   seller_id: string | null; seller: string | null; quantity: string; unit_price: string; gross: string; discount: string;
-  // Saldo trazido de outro título, e o que o novo acordo somou a ele.
-  nature: 'regular' | 'carried'; correction: string; interest: string; fine: string;
+  // Saldo trazido de outro título, com o que o novo acordo somou a ele, ou item do faturamento de um cartão.
+  nature: 'regular' | 'carried' | 'card_bill'; correction: string; interest: string; fine: string;
   net: string; freight: string; other_costs: string; other_expenses: string; plan_id: number | null; plan: string | null;
   removable: boolean; allocation: (Rate & { center: string; amount: string })[];
 };
@@ -93,7 +86,7 @@ export type InstallmentDetails = {
   // Parte do quitado que foi desconto, e não dinheiro.
   reduced: string;
   description: string | null; document_number: string | null; payment_method_id: string | null; method: string | null;
-  status: Status; has_history: boolean; overdue: boolean;
+  status: Status; has_history: boolean; overdue: boolean; billed: boolean;
   changes: {
     id: number; kind: 'reschedule' | 'correction' | 'undo'; from: string; to: string; balance: string; reason: string; user: string; at: string;
     undone: boolean;
@@ -150,6 +143,8 @@ export type EntryDetails = {
   // A cadeia inteira da dívida, da primeira renegociação à última, com as estornadas.
   // Alguma parcela está em uma renegociação vigente.
   renegotiated: boolean;
+  // Faturamento de cartão que gerou o título.
+  billing: { bill_id: number; card_id: string; card: string; reference: string } | null;
   // Último dia do período fechado, quando a emissão cai nele.
   closed_through: string | null;
   renegotiations: Renegotiation[];

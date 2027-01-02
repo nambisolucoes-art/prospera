@@ -25,7 +25,7 @@ Sistemas previstos [D]: **Domínio Sistemas**, **SCI**, **Fortes**, **Cordilheir
 O financeiro já separa o título da movimentação de dinheiro. A camada contábil precisa manter essa separação:
 
 - **Lançamento e baixa.** A receita ou a despesa é reconhecida uma vez. A baixa só troca a dívida por dinheiro.
-- **Cartão.** A venda reconhece a receita. O repasse compensa o recebível, e só a taxa é despesa. Na compra com cartão da empresa, o pagamento da fatura não é despesa nova.
+- **Cartão.** A venda reconhece a receita. O repasse compensa o recebível, e só a taxa é despesa. Na compra com cartão da empresa, a despesa nasce na compra. O título do faturamento (`card_bill`) só liquida a dívida com o cartão: o item faturado (`billed`) fica fora do resultado, mesmo tendo plano de contas de despesa. Os itens incluídos depois no mesmo título contam normalmente.
 - **Renegociação.** O saldo transportado (`carried`) não é receita nova. Só os acréscimos e itens novos são.
 - **Estorno, frete de terceiros e transferência entre contas** seguem as regras próprias dos planos 004 e 005.
 - **Juros, multa e desconto** usam as classificações de Configurações, Financeiro.

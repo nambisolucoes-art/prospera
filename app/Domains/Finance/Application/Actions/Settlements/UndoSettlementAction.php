@@ -38,13 +38,16 @@ final readonly class UndoSettlementAction
         bool $checkBalances,
         int $submissionId,
         bool $correcting = false,
+        bool $undoingBill = false,
     ): FinancialOperation {
         $operation = FinancialOperation::query()->where('company_id', $context->companyId)
-            ->whereIn('kind', [OperationKind::Settlement, OperationKind::CardClearing])->findOrFail($operationId);
+            ->whereIn('kind', [OperationKind::Settlement, OperationKind::CardClearing, OperationKind::CardBillPayment])->findOrFail($operationId);
         $settlement = DB::table('financial_settlements')->where('operation_id', $operation->id)
             ->where('entry_id', $entry->id)->first();
         abort_if($settlement === null, 404);
-        $this->ensureReversible($entry, (int) $settlement->id, $operation->kind);
+        if (! $undoingBill || $operation->kind !== OperationKind::CardBillPayment) {
+            $this->ensureReversible($entry, (int) $settlement->id, $operation->kind);
+        }
         $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlement->id)->orderBy('position')->get();
         foreach ($correcting ? $payments : [] as $payment) {
             foreach ($this->handlers as $handler) {
@@ -71,11 +74,16 @@ final readonly class UndoSettlementAction
     }
 
     /**
-     * A taxa de cartão foi quitada pelo depósito e só sai junto com ele. Nas demais baixas, só uma renegociação vigente
+     * A taxa de cartão foi quitada pelo depósito e só sai junto com ele, e o pagamento da fatura só sai com o faturamento. Nas demais baixas, só uma renegociação vigente
      * segura o estorno: ela foi calculada sobre o saldo que a baixa deixou.
      */
     public function ensureReversible(FinancialEntry $entry, int $settlementId, OperationKind $kind): void
     {
+        if ($kind === OperationKind::CardBillPayment) {
+            throw ValidationException::withMessages([
+                '_form' => 'Este pagamento é do faturamento de um cartão. Use Desfazer faturamento em Cartões a pagar.',
+            ]);
+        }
         if ($kind !== OperationKind::Settlement) {
             throw ValidationException::withMessages([
                 '_form' => 'Esta taxa foi paga no depósito do cartão. Desfaça a compensação em Cartões a receber.',

@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Trava operações, vendas no cartão, cartões da empresa e depois contas financeiras, por ID e de uma vez, antes de uma gravação com mais de um passo
+ * Trava operações, vendas no cartão, cartões de crédito e depois contas financeiras, por ID e de uma vez, antes de uma gravação com mais de um passo
  * (plano 005, seção 4.5). Os passos internos encontram as travas já obtidas.
  */
 final readonly class LockFinancialResourcesAction

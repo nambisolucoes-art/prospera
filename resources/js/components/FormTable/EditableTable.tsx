@@ -11,7 +11,7 @@ export type EditableColumn<Row> = { label: string; className?: string; render: (
 // Linhas de uma ficha editadas em janela: adicionar, editar, selecionar, excluir e paginar. Totais no rodapé.
 export default function EditableTable<Row>({
   label, title, rows, rowKey, rowName, columns: allColumns, empty, actions, addLabel, adding, addDisabled, editLabel = 'Editar', editIcon = 'fa-pencil',
-  onAdd, onEdit, onRemove, removable = () => true, rowActions, highlighted, totals = [], disabled = false, readOnly = false, loading, tableRef, required = false, error, rowInvalid,
+  onAdd, onEdit, onRemove, viewOnly, removable = () => true, rowActions, highlighted, totals = [], disabled = false, readOnly = false, loading, tableRef, required = false, error, rowInvalid,
 }: {
   label: string; title?: ReactNode; rows: Row[]; rowKey: (row: Row) => string;
   // Como a linha é chamada nos botões, para quem usa leitor de tela.
@@ -23,6 +23,8 @@ export default function EditableTable<Row>({
   addLabel?: string; adding?: boolean; addDisabled?: boolean; editLabel?: string; editIcon?: string;
   onAdd?: () => void; onEdit?: (row: Row, index: number) => void; onRemove?: (keys: string[]) => void;
   removable?: (row: Row) => boolean;
+  // Linha que só se consulta, no meio das outras.
+  viewOnly?: (row: Row) => boolean;
   rowActions?: (row: Row, index: number) => ReactNode;
   highlighted?: (row: Row) => boolean;
   totals?: { label: string; value: string; tone?: 'danger' }[];
@@ -93,8 +95,8 @@ export default function EditableTable<Row>({
           {columns.map((column) => <td key={column.label} className={column.className}>{column.render(row, index)}</td>)}
           {acting && <td className="form-table__edit"><div className="business-list__actions">
             {rowActions?.(row, index)}
-            {onEdit && <Button tone="primary" iconOnly rowEdit leftIconClass={`fa ${editIcon}`} title={editLabel}
-              aria-label={`${editLabel} ${name}`} aria-haspopup="dialog" disabled={disabled} onClick={() => onEdit(row, index)} />}
+            {onEdit && <Button tone="primary" iconOnly rowEdit leftIconClass={`fa ${viewOnly?.(row) ? 'fa-info' : editIcon}`} title={viewOnly?.(row) ? 'Ver' : editLabel}
+              aria-label={`${viewOnly?.(row) ? 'Ver' : editLabel} ${name}`} aria-haspopup="dialog" disabled={disabled} onClick={() => onEdit(row, index)} />}
           </div></td>}
         </tr>;
       })}

@@ -32,6 +32,7 @@ final readonly class UpdateEntryAction
         private FinancialPeriodQuery $period,
         private RegisterEntryAction $register,
         private ComposeEntryAction $compose,
+        private ComposeBilledEntryAction $composeBilled,
         private StoreEntryAction $store,
         private SyncInstallmentsAction $syncInstallments,
     ) {}
@@ -50,6 +51,8 @@ final readonly class UpdateEntryAction
 
             // Com parcela renegociada, itens e valores ficam como estavam. O resto do título segue editável.
             $deal = $entry->renegotiatedInto() !== null;
+            // O faturamento quita a própria parcela. Sem baixa nas acrescentadas, o resto do título segue editável.
+            $bill = $entry->origin === FinancialEntry::CARD_BILL;
             $closed = $this->period->lockOver($context, $entry->issued_on) !== null;
             // O período fechou com a ficha aberta: o que foi digitado além do vencimento não pode sumir em silêncio.
             if ($closed && ! $data->restricted) {
@@ -59,7 +62,8 @@ final readonly class UpdateEntryAction
                 || ($deal && ! $entry->hasOpenBalance())) {
                 $entry->fill(['notes' => $input->notes]);
                 $this->syncInstallments->dueDates($entry, $input->installments);
-            } elseif ($deal || $entry->hasSettledAmount() || $entry->origin === FinancialEntry::RENEGOTIATED) {
+            } elseif ($deal || $entry->origin === FinancialEntry::RENEGOTIATED
+                || ($bill ? $entry->hasMovedExtras() : $entry->hasSettledAmount())) {
                 $entry->fill(['notes' => $input->notes, 'description' => $input->description, 'document_number' => $input->documentNumber]);
                 $this->annotateItems($entry, $input->items);
                 $this->syncInstallments->execute($entry, $input->installments, Money::of($entry->net_amount));
@@ -77,7 +81,8 @@ final readonly class UpdateEntryAction
                     $this->register->ensureCounterparty($context, $direction, $input->counterpartyId, 'counterparty_id');
                 }
                 $this->register->ensureFreight($direction, $input);
-                $composition = $this->compose->execute($context, $direction, $input, $entry);
+                $composition = $bill ? $this->composeBilled->execute($context, $entry, $input)
+                    : $this->compose->execute($context, $direction, $input, $entry);
 
                 $kept = array_filter(array_map(static fn ($item): ?int => $item->id, $composition->items));
                 $apportioned = DB::table('financial_settlement_apportionments')
@@ -157,7 +162,7 @@ final readonly class UpdateEntryAction
     /**
      * Complemento e vendedor não mudam valor nem classificação, e seguem editáveis depois da baixa.
      *
-     * @param  list<array<string,mixed>>  $items
+     * @param  array<int,array<string,mixed>>  $items
      */
     private function annotateItems(FinancialEntry $entry, array $items): void
     {

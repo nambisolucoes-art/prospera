@@ -18,8 +18,8 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Cartões a receber | Lista padrão | Busque por cliente, recibo, documento ou lançamento e filtre por situação. Marque os recebíveis que caíram juntos e use Compensar, à direita. |
 | Cartões a receber | `business-more-filters` | Abra a faixa para filtrar por prazo, maquineta, conta e período. |
 | Cartões a receber | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir. |
-| Cartões a pagar | `card-bills-tabs` | Faturas reúne o que fechar e pagar em cada cartão. Parcelas mostra cada compra e crédito. |
-| Cartões a pagar | Lista padrão | Filtre por situação, prazo, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco. |
+| Cartões a pagar | `card-bills-months` | Cada mês, com o que falta faturar e o que já foi faturado. Clicar mostra só as compras dele. |
+| Cartões a pagar | Lista padrão | Escolha o cartão para ver as compras dele. Marque as que vieram na fatura e use Faturar, à direita, para abrir o título em Contas a pagar. |
 | Contas financeiras | `financial-accounts-totals` | Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje. |
 | Contas financeiras | `financial-accounts` | Cada cartão mostra o saldo e o movimento do período. Passe o mouse para ver os botões de extrato, transferência e edição. |
 | Contas financeiras | `financial-accounts-export` | O PDF abre em outra guia e o CSV baixa a planilha. Os dois seguem o período, o tipo e as inativas da tela. |
@@ -33,7 +33,7 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Extrato | `statement-tree` | Cada dia mostra as movimentações dentro e termina com o saldo do dia. C é crédito e D é débito. |
 | Extrato | `statement-export` | O botão de PDF abre o menu com Retrato e Paisagem. O de CSV baixa a planilha. Todos seguem os filtros da tela. |
 | Formas de pagamento e recebimento | Lista padrão | Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia. |
-| Cartões da empresa | Lista padrão | Busque pelo nome, pelo final, pela bandeira ou pelo emissor. |
+| Cartões de crédito | Lista padrão | Busque pela descrição, pelo final, pela bandeira ou pelo fornecedor. |
 | Bandeiras de cartão | Lista padrão | Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia. |
 | Bancos | Lista padrão | Busque pelo código ou pelo nome da instituição. |
 | Tipos de conta | Lista padrão | Confira os tipos usados no cadastro das contas financeiras. |

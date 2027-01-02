@@ -6,7 +6,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { ReactNode } from 'react';
 import { chargeLabel, type PurchaseCharge } from './CorporateCard.types';
 
-// Parcelas e créditos de uma compra no cartão da empresa.
+// Parcelas e créditos de uma compra no cartão de crédito.
 export default function ChargesTable({ title, charges, credit = false, action, aside }: {
   title: string; charges: PurchaseCharge[]; credit?: boolean; action?: (charge: PurchaseCharge) => ReactNode; aside?: ReactNode;
 }) {

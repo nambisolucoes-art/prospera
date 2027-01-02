@@ -14,6 +14,7 @@ use App\Domains\Finance\Application\Data\CorporateCards\UpdateCorporateCardData;
 use App\Domains\Finance\Application\Data\ListCatalogData;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListCorporateCardsQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchCounterpartiesQuery;
+use App\Domains\Finance\Application\Queries\Entries\SearchEntryItemsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Support\ApiPage;
@@ -62,6 +63,22 @@ final readonly class CorporateCardController
             mb_substr((string) $request->query('q', ''), 0, 120),
             min(1000, max(1, $request->integer('page', 1))),
             false,
+        ));
+    }
+
+    /** Itens do cadastro comum, habilitados para despesa. */
+    public function items(Request $request, OrganizationContext $context, SearchEntryItemsQuery $search): JsonResponse
+    {
+        $node = AccessNode::tenant($context->accountId());
+        if (! Gate::allows('account.corporate-cards.update', $node)) {
+            Gate::authorize('account.corporate-cards.create', $node);
+        }
+
+        return response()->json($search->execute(
+            $node->accountId,
+            EntryDirection::Payable,
+            mb_substr((string) $request->query('q', ''), 0, 120),
+            min(1000, max(1, $request->integer('page', 1))),
         ));
     }
 

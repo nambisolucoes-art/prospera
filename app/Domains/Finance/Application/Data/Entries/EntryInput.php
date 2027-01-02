@@ -19,7 +19,7 @@ final readonly class EntryInput
      * @param  array<string,string>  $modes  Incidência de cada valor: geral ou por item
      * @param  array<string,Money>  $totals  Total informado quando a incidência é geral
      * @param  ?array{supplier_id:int,item_id:int,due_on:string,amount:Money}  $freightEntry
-     * @param  list<array<string,mixed>>  $items
+     * @param  array<int,array<string,mixed>>  $items
      * @param  list<array<string,mixed>>  $installments
      */
     private function __construct(
@@ -72,6 +72,16 @@ final readonly class EntryInput
             array_values($values['items']),
             array_values($values['installments']),
         );
+    }
+
+    /**
+     * Só os itens acrescentados a um título de faturamento. A posição de cada um é mantida, porque identifica o erro.
+     *
+     * @param  array<int,array<string,mixed>>  $items
+     */
+    public function withItems(array $items): self
+    {
+        return clone ($this, ['items' => $items]);
     }
 
     /** Frete cobrado por outra empresa, que vira uma despesa ligada. */

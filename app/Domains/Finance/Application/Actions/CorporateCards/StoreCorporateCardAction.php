@@ -92,7 +92,11 @@ final readonly class StoreCorporateCardAction
         $errors = [];
         $supplier = DB::table('suppliers')->where('company_id', $context->companyId)->where('id', $data->supplierId)->first(['active']);
         if ($supplier === null || (! $supplier->active && $card?->supplier_id !== $data->supplierId)) {
-            $errors['supplier_id'] = 'Selecione um fornecedor ativo como emissor.';
+            $errors['supplier_id'] = 'Selecione um fornecedor ativo.';
+        }
+        $item = DB::table('items')->where('account_id', $context->accountId)->where('id', $data->itemId)->first(['active', 'expense']);
+        if ($item === null || ((! $item->active || ! $item->expense) && $card?->item_id !== $data->itemId)) {
+            $errors['item_id'] = 'Selecione um item ativo, habilitado para despesa.';
         }
         if ($data->brandId !== null) {
             $brand = DB::table('card_brands')->where('account_id', $context->accountId)->where('id', $data->brandId)->first(['active']);

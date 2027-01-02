@@ -37,7 +37,6 @@ final readonly class EntryReportPdf
     /**
      * @param  list<string>  $filters
      * @param  iterable<EntryReportRow>  $rows
-     * @param  list<array<string,mixed>>  $bills
      */
     public function render(
         EntryDirection $direction,
@@ -45,7 +44,6 @@ final readonly class EntryReportPdf
         ReportIdentity $identity,
         array $filters,
         iterable $rows,
-        array $bills,
         string $userName,
     ): string {
         $title = 'Relatório de contas a '.($direction === EntryDirection::Receivable ? 'receber' : 'pagar')
@@ -68,6 +66,9 @@ final readonly class EntryReportPdf
         $totals = ['count' => 0, 'charges' => Money::zero(), 'discount' => Money::zero(), 'open' => Money::zero(), 'paid' => Money::zero()];
         foreach ($body as $row) {
             $totals['count']++;
+            if ($row->billed) {
+                continue;
+            }
             $totals['charges'] = $totals['charges']->plus($row->charges);
             $totals['discount'] = $totals['discount']->plus($row->discount);
             $totals['open'] = $totals['open']->plus($row->balance);
@@ -78,24 +79,9 @@ final readonly class EntryReportPdf
             $this->text($pdf, self::LEFT, $top + 10, 'Nenhuma parcela encontrada.', 8);
             $top += 16;
         }
-        $top = $this->totals($pdf, $direction, $layout, $top + 6, $totals);
-        if ($bills !== []) {
-            $this->bills($pdf, $top + 24, $bills);
-        }
+        $this->totals($pdf, $direction, $layout, $top + 6, $totals);
 
         return $pdf->output(ReportHeader::footer($userName));
-    }
-
-    /** @param array<string,mixed> $bill */
-    public static function billStatus(array $bill): string
-    {
-        return match ($bill['status']) {
-            'cycle' => 'Ciclo aberto',
-            'to-close' => 'A fechar',
-            'paid' => 'Paga',
-            'partial' => 'Parcial',
-            default => 'Fechada',
-        };
     }
 
     /**
@@ -131,8 +117,10 @@ final readonly class EntryReportPdf
                 $striped = false;
             }
             $top = $this->row($pdf, $layout, $top, $cells, $height, $striped = ! $striped);
-            $open = $open->plus($row->balance);
-            $paid = $paid->plus($row->paid);
+            if (! $row->billed) {
+                $open = $open->plus($row->balance);
+                $paid = $paid->plus($row->paid);
+            }
             yield $row;
         }
 
@@ -285,7 +273,7 @@ final readonly class EntryReportPdf
     }
 
     /** @param array{count:int,charges:Money,discount:Money,open:Money,paid:Money} $totals */
-    private function totals(PdfDocument $pdf, EntryDirection $direction, EntryReportLayout $layout, float $top, array $totals): float
+    private function totals(PdfDocument $pdf, EntryDirection $direction, EntryReportLayout $layout, float $top, array $totals): void
     {
         $receivable = $direction === EntryDirection::Receivable;
         $columns = [
@@ -310,49 +298,6 @@ final readonly class EntryReportPdf
             $this->text($pdf, $x, $top + 38, $columns[$index][1], 10, false, true);
         }
         $this->lines($pdf, 25, $top + 36, $this->wrap('* Valor referente a parcela cancelada', 130));
-
-        return $top + 52;
-    }
-
-    /** @param list<array<string,mixed>> $bills */
-    private function bills(PdfDocument $pdf, float $top, array $bills): void
-    {
-        $scale = ($pdf->width - 40) / 555;
-        $columns = [['Cartão', 0, false], ['Referência', 205, false], ['Venc.', 312, true], ['Situação', 322, false], ['Valor', 455, true], ['Pago', 505, true], ['A pagar', 555, true]];
-        $heading = function (float $top) use ($pdf, $columns, $scale): float {
-            $this->text($pdf, self::LEFT, $top + 10, 'Faturas de cartão, à parte do total', 10, true);
-            foreach ($columns as [$label, $x, $right]) {
-                $this->text($pdf, self::LEFT + $x * $scale, $top + 26, $label, 8, true, $right);
-            }
-            $pdf->line(self::LEFT, $top + 30, $pdf->width - 20, $top + 30);
-
-            return $top + 31;
-        };
-        if ($top + 48 > $this->bottom($pdf)) {
-            $pdf->addPage();
-            $top = 20;
-        }
-        $top = $heading($top);
-        foreach ($bills as $index => $bill) {
-            $names = $this->wrap(implode(' ', array_filter([$bill['card'], $bill['description']])), 200 * $scale);
-            $height = 14.2 + (count($names) - 1) * self::LINE;
-            if ($top + $height > $this->bottom($pdf)) {
-                $pdf->addPage();
-                $top = $heading(20);
-            }
-            if ($index % 2 === 0) {
-                $pdf->band(self::LEFT, $top, $pdf->width - 40, $height);
-            }
-            $total = Money::of($bill['total']);
-            $paid = Money::of($bill['paid']);
-            $this->lines($pdf, self::LEFT, $top + 9.8, $names);
-            foreach ([(string) $bill['reference'], $this->date($bill['due_on']), self::billStatus($bill), $this->money($total),
-                $this->money($paid), $this->money($total->minus($paid))] as $cell => $value) {
-                [, $x, $right] = $columns[$cell + 1];
-                $this->text($pdf, self::LEFT + $x * $scale, $top + 9.8, $value, 8, false, $right);
-            }
-            $top += $height;
-        }
     }
 
     /** @return array{string,string} */

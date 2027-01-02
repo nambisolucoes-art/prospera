@@ -6,7 +6,7 @@ namespace App\Domains\Finance\Domain\Enums;
 
 use App\Support\Money;
 
-/** Situação da fatura do cartão da empresa. Sempre calculada, nunca gravada. */
+/** Situação da fatura do cartão de crédito. Sempre calculada, nunca gravada. */
 enum CardBillStatus: string
 {
     case Closed = 'closed';
@@ -27,10 +27,10 @@ enum CardBillStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Closed => 'Fechada',
-            self::Partial => 'Parcialmente paga',
+            self::Closed => 'A pagar',
+            self::Partial => 'Paga em parte',
             self::Paid => 'Paga',
-            self::Reopened => 'Fechamento desfeito',
+            self::Reopened => 'Faturamento desfeito',
         };
     }
 }

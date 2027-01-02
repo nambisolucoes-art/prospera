@@ -14,8 +14,10 @@ const chargeLabels = { discount: 'Desconto', interest: 'Juros', fine: 'Multa' } 
 const charges = Object.keys(chargeLabels) as (keyof typeof chargeLabels)[];
 
 // Um só editor de recebimentos e pagamentos, usado no cadastro, em Receber ou Pagar e em Corrigir.
-export default function SettlementEditor({ installments, state, errors, onChange, children }: {
+export default function SettlementEditor({ installments, state, errors, billing = false, onChange, children }: {
   installments: Payable[]; state: SettlementState; errors: ApiErrors;
+  // Faturamento de cartão: quitação integral, só com dinheiro em caixa ou banco.
+  billing?: boolean;
   onChange: (state: SettlementState) => void; children?: ReactNode;
 }) {
   const id = useId();
@@ -23,9 +25,9 @@ export default function SettlementEditor({ installments, state, errors, onChange
   const numbers = settlementNumbers(state, installments);
   const single = installments.length === 1;
   // Sem a permissão, os encargos só aparecem ao corrigir uma baixa que já os tinha.
-  const charged = abilities.adjust_charges || numbers.rows.some((row) => row.discount + row.interest + row.fine > 0);
+  const charged = !billing && (abilities.adjust_charges || numbers.rows.some((row) => row.discount + row.interest + row.fine > 0));
   const unconfigured = charges.filter((key) => !options.configured[key]);
-  const { methods } = paymentChoices(options, direction);
+  const { methods } = paymentChoices(options, direction, billing);
   const forecast = forecastMethod(state.selected, installments, methods);
   const change = (next: Partial<SettlementState>) => onChange({ ...state, ...next });
   const part = (ref: string, next: Record<string, string>) => change({
@@ -39,7 +41,7 @@ export default function SettlementEditor({ installments, state, errors, onChange
   }
 
   return <div className="settlement-editor">
-    <div className="entry-lines" role="group" aria-label="Parcelas desta baixa">
+    {!billing && <div className="entry-lines" role="group" aria-label="Parcelas desta baixa">
       {installments.map((row) => {
         const index = position(row.ref);
         const label = `Parcela ${row.sequence}, ${row.due_on ? formatDate(row.due_on) : 'sem vencimento'}, saldo ${formatCents(row.balance)}`;
@@ -55,7 +57,7 @@ export default function SettlementEditor({ installments, state, errors, onChange
       })}
       {charged && unconfigured.length > 0 && <p className="formField__hint">
         {unconfigured.map((key) => chargeLabels[key]).join(', ')}: escolha a classificação em Configurações, Financeiro.</p>}
-    </div>
+    </div>}
     <div className="entry-payments">
       <PaymentLines payments={state.payments} amounts={numbers.payments} due={numbers.due} on={state.effective_on} dateLabel={text.settledOn} forecast={forecast} methods={methods}
         outgoing={direction === 'payable'} prefix="settlement.payments" label={direction === 'payable' ? 'Pagamentos' : 'Recebimentos'} name={text.settlement} errors={errors}

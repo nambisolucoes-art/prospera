@@ -60,6 +60,9 @@ class FinancialEntry extends Model implements Auditable
     /** Origem do título gerado por renegociação. */
     public const RENEGOTIATED = 'renegotiated';
 
+    /** Origem do título gerado ao faturar um cartão. Liquida a dívida: a despesa já foi lançada em cada compra. */
+    public const CARD_BILL = 'card_bill';
+
     protected $attributes = ['origin' => 'manual', 'freight_mode' => 'none', 'version' => 1];
 
     protected function casts(): array
@@ -166,6 +169,22 @@ class FinancialEntry extends Model implements Auditable
                 '_form' => "A parcela {$row->sequence} foi renegociada no lançamento {$row->number}. Estorne a renegociação antes.",
             ]);
         }
+    }
+
+    /** A parcela quitada pelo faturamento. As outras do título são despesa comum. */
+    public function billedInstallmentId(): ?int
+    {
+        $id = $this->origin !== self::CARD_BILL ? null
+            : DB::table('corporate_card_bills')->where('entry_id', $this->id)->value('installment_id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /** Baixa ou renegociação em parcela acrescentada ao título depois do faturamento. */
+    public function hasMovedExtras(): bool
+    {
+        return DB::table('financial_installments')->where('entry_id', $this->id)->where('id', '<>', $this->billedInstallmentId() ?? 0)
+            ->where(fn ($query) => $query->where('settled_amount', '>', 0)->orWhere('renegotiated_amount', '>', 0))->exists();
     }
 
     public function hasOpenBalance(): bool

@@ -8,7 +8,7 @@ use App\Domains\Finance\Application\Data\Settlements\SettlementInput;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use Illuminate\Support\Facades\DB;
 
-/** Contas financeiras que uma baixa vai movimentar, incluindo as das maquinetas e dos cartões da empresa, para travar na ordem. */
+/** Contas financeiras que uma baixa vai movimentar, incluindo as das maquinetas e dos cartões de crédito, para travar na ordem. */
 final readonly class SettlementAccountsQuery
 {
     /** @return list<int> */

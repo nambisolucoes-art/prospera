@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Button from '@/components/Button/Button';
 import ActionMenu from '@/components/ActionMenu/ActionMenu';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
-import MaskedAmount from '@/components/MaskedAmount/MaskedAmount';
 import MainTable from '@/components/MainTable/MainTable';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
 import Overview, { percentOf } from '@/components/Overview/Overview';
@@ -16,11 +15,7 @@ import { warn } from '@/utils/toast';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
 import { useRecordDetails } from '@/app/shared/useRecordDetails';
 import FinancePending from '@/app/modules/finance/shared/FinancePending';
-import BillActionDialog from '@/app/modules/finance/corporate/BillActionDialog';
-import BillDialog from '@/app/modules/finance/corporate/BillDialog';
-import BillLabel from '@/app/modules/finance/corporate/BillLabel';
-import CardName from '@/app/modules/finance/corporate/CardName';
-import { billsPath, type BillRow } from '@/app/modules/finance/corporate/CorporateCard.types';
+import { finishBilling, openBilling, pendingBilling } from '@/app/modules/finance/corporate/billingDraft';
 import DueDate from '@/app/modules/finance/shared/DueDate';
 import EntryFilters, { EntryMoreFilters } from './EntryFilters';
 import EntryExport from './EntryExport';
@@ -35,8 +30,12 @@ import SettlementRecord, { SettlementSummary, type SettlementOutcome, type Settl
 import { EntryContext, statusLabels, wording, type EntriesPage, type EntryRow } from './Entry.types';
 import './Entries.css';
 
-type Line = EntryRow | BillRow;
-const isBill = (row: Line): row is BillRow => 'key' in row;
+const billedNote = 'Valor de cartão de crédito não contabilizado nos totalizadores';
+const undoBilling = (number: number) => `O lançamento ${number} é de um faturamento. Use Desfazer faturamento em Cartões a pagar.`;
+
+function RowTitle({ row }: { row: EntryRow }) {
+  return <span title={[row.title, row.description].filter(Boolean).join(', ')}>{row.title}{row.description && `, ${row.description}`}</span>;
+}
 
 function RowStatus({ row }: { row: EntryRow }) {
   return <span className="entry-labels">
@@ -52,7 +51,6 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
   const record = useRecordDetails();
   const list = useMainTableFilters(text.path, page.filters.search);
   const [focus, setFocus] = useState(page.focus?.installment_id);
-  const [bill, setBill] = useState<{ id: number; paying: boolean }>();
   const [event, setEvent] = useState<{ row: EntryRow; event: EntryEvent; undoing?: boolean }>();
   // Cada parcela é marcada por si, e as ações valem só para as marcadas.
   const [selected, setSelected] = useState<number[]>([]);
@@ -126,6 +124,8 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (!chosen.length) return warn('Selecione as parcelas com a baixa que deseja estornar.');
     const refused = chosen.find(({ settlements }) => !settlements);
     if (refused) return warn(`${without(refused)} não tem baixa a estornar.`);
+    const billed = chosen.find((row) => row.billed);
+    if (billed) return warn(undoBilling(billed.number));
     setReversing(chosen.map(({ id }) => id));
   }
 
@@ -136,6 +136,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (chosen.some(({ entry_id: id }) => id !== row.entry_id)) return warn('Selecione um só lançamento para cancelar.');
     if (row.status === 'canceled') return warn(`O lançamento ${row.number} já está cancelado.`);
     if (row.origin === 'card_fee') return warn('A taxa de cartão é cancelada ao desfazer a compensação.');
+    if (row.origin === 'card_bill') return warn(undoBilling(row.number));
     if (row.origin === 'renegotiated' || row.deal_id !== null) return warn('Estorne a renegociação antes de cancelar.');
     if (chosen.some(({ settlements }) => settlements > 0)) return warn(`O lançamento ${row.number} tem baixa. Estorne antes de cancelar.`);
     setCanceling({ id: row.entry_id, number: row.number });
@@ -145,6 +146,7 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     if (!chosen.length) return warn('Selecione o lançamento que deseja duplicar.');
     if (chosen.some(({ entry_id: id }) => id !== chosen[0].entry_id)) return warn('Selecione um só lançamento para duplicar.');
     if (chosen[0].origin === 'renegotiated') return warn('Este título nasceu de uma renegociação. Duplique o lançamento original.');
+    if (chosen[0].origin === 'card_bill') return warn('Faturamento não é duplicado. Fature em Cartões a pagar.');
     if (!['manual', 'freight'].includes(chosen[0].origin)) return warn('Taxa de cartão não é duplicada.');
     setProcess(undefined);
     setSelected([]);
@@ -177,17 +179,6 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     setEvent({ row: chosen[0], event: moved(chosen[0]) ? 'renegotiated' : 'generated', undoing: true });
   }
 
-  // O encargo lançado na conferência nasce na fatura que está sendo conferida, e a conferência continua depois.
-  const charge = useMemo(() => {
-    const values = new URLSearchParams(url.split('?')[1]);
-    const [cycle, on, amount] = [values.get('ciclo') ?? '', values.get('em') ?? '', values.get('valor') ?? ''];
-    const dated = [cycle, on].every((value) => /^\d{4}-\d{2}-\d{2}$/.test(value)) && /^\d+\.\d{2}$/.test(amount);
-    return page.charge && { ...page.charge, bill: dated ? { cycle, on, amount, back: `${billsPath}?conferir=${page.charge.card_id}&ciclo=${cycle}` } : undefined };
-  }, [page.charge, url]);
-  useEffect(() => {
-    if (charge && writable) record.open(document.body, () => <EntryForm charge={charge} />);
-  }, [charge?.card_id]);
-
   // Endereço direto de uma parcela, usado pelo extrato.
   const direct = page.focus;
   useEffect(() => {
@@ -195,21 +186,31 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
     // Só na chegada: voltar à listagem não reabre a ficha.
   }, [direct?.installment_id]);
 
-  const bills = page.card_bills;
-  // As faturas entram só na primeira página, na mesma ordem: a última alteração primeiro. A paginação e os totais são das parcelas.
-  const lines: Line[] = rows.current_page === 1 && bills?.rows.length
-    ? [...rows.data, ...bills.rows].sort((first, second) => second.changed_at.localeCompare(first.changed_at)) : rows.data;
+  // Faturamento iniciado em Cartões a pagar: abre o Cadastro preenchido. Desistir volta para lá, com filtros e seleção.
+  const billing = useRef(pendingBilling());
+  useEffect(() => {
+    const draft = billing.current;
+    if (!draft || direction !== 'payable') return;
+    openBilling();
+    record.open(document.body, () => <EntryForm billing={draft.bill} onBilled={() => { billing.current = undefined; finishBilling(); }} />);
+    // Só na chegada.
+  }, []);
+
   // Recebido mais em aberto fecha o total geral, por isso a proporção parte dele.
   const [forecast, outstanding, overdue, settled, charges, discount] = [
     totals.forecast, totals.open, totals.overdue, totals.paid, totals.charges, totals.discount,
   ].map(toCents);
   const upcoming = outstanding - overdue;
   const share = (cents: number) => percentOf(cents, toCents(totals.total));
-  const entryCell = (render: (row: EntryRow) => ReactNode) => (row: Line) => isBill(row) ? '' : render(row);
 
   return <EntryContext.Provider value={scope}>
     <ModuleLayout tenant title={text.title} records recordDetails={record.details}
       recordProcesses={[...(canSettle ? [{ label: 'Quitação', active: process === 'settlement' }] : []), ...(canRenegotiate ? [{ label: 'Renegociação', active: process === 'renegotiation' }] : [])]} onCloseRecord={(restore?: boolean) => {
+      if (billing.current) {
+        // Ao voltar pelo navegador, ele mesmo já abre a tela anterior.
+        if (restore !== false) void navigate(billing.current.origin, { replace: true });
+        return;
+      }
       record.close(restore);
       const { steps, done } = sequence.current ?? { steps: [], done: [] };
       sequence.current = undefined;
@@ -218,11 +219,9 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
         // Ao parar no meio, a listagem ainda não sabe das baixas já salvas.
         if (done.length < steps.length) void scope.reload();
       }
-      if (charge?.bill && restore !== false) void navigate(charge.bill.back);
     }}
       registration={writable && abilities.create ? { render: () => <EntryForm /> } : undefined}>
-      <MainTable label={text.title} preferenceKey={`financial-${direction}s`} page={rows} rows={lines} rowKey={(row) => isBill(row) ? row.key : row.id}
-        totalNote={bills?.count ? `e ${bills.count} ${bills.count === 1 ? 'fatura' : 'faturas'}` : undefined}
+      <MainTable label={text.title} preferenceKey={`financial-${direction}s`} page={rows} rows={rows.data} rowKey={(row) => row.id}
         empty="Nenhuma parcela encontrada."
         overview={<Overview preferenceKey={`financial-${direction}s`} cards={[
           { title: 'Total previsto', cents: forecast, iconClass: 'md md-event-note', tone: 'info',
@@ -239,8 +238,6 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
             label: 'Parcelas', note: String(rows.total), parts: [
               { percent: share(settled), tone: 'success' }, { percent: share(upcoming), tone: 'warning' }, { percent: share(overdue), tone: 'danger' },
             ] } },
-        ]} details={[
-          ...(bills?.total && bills.pending > 0 ? [{ label: `Faturas a pagar (${bills.pending}), à parte`, value: <MaskedAmount counted value={bills.total} /> }] : []),
         ]} />}
         toolbarActions={abilities.export && rows.total > 0 && <EntryExport page={page} />}
         rowActions={canOpen && <ActionMenu tourTarget="entry-title-actions" actions={[
@@ -256,44 +253,32 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
         columns={[
           ...(canOpen ? [{ id: 'select', label: 'Selecionar', width: 44, compactWidth: 34, locked: true, heading: <ChoiceControl type="checkbox" tone="primary" single id="entries-all" aria-label="Selecionar as parcelas desta página" disabled={!rows.data.length}
               checked={rows.data.length > 0 && chosen.length === rows.data.length} onChange={(on) => setSelected(on ? rows.data.map(({ id }) => id) : [])} />,
-            render: (row: Line) => !isBill(row) && <ChoiceControl type="checkbox" tone="primary" single id={`entry-${row.id}`} checked={selected.includes(row.id)}
+            render: (row: EntryRow) => <ChoiceControl type="checkbox" tone="primary" single id={`entry-${row.id}`} checked={selected.includes(row.id)}
               aria-label={`Selecionar o lançamento ${row.number}, parcela ${row.sequence} de ${row.counterparty}`} onChange={(on) => setSelected((current) => on ? [...current, row.id] : current.filter((id) => id !== row.id))} /> }] : []),
-          { id: 'title', label: 'Descrição', width: 180, compact: true, compactWidth: 90, render: (row) => isBill(row) ? <>
-            <CardName prefix="Fatura " name={row.card} note={row.description} />
-            <small className="compact-note">{tiny && `${formatMoney(row.id === null ? row.total : row.open)}, `}{row.reference && `${row.reference}, `}vence <DueDate on={row.due_on} late={row.overdue} /> <BillLabel row={row} /></small></> : <>
-            <span title={[row.title, row.description].filter(Boolean).join(', ')}>{row.title}{row.description && `, ${row.description}`}</span>
+          { id: 'title', label: 'Descrição', width: 180, compact: true, compactWidth: 90, render: (row) => <>
+            {row.billed ? <span className="bill-name"><i className="fa fa-credit-card" role="img" title={billedNote} aria-label={billedNote} /><RowTitle row={row} /></span> : <RowTitle row={row} />}
             <small className="entry-party">{row.counterparty}<span className="entry-party__number">, {row.sequence}/{row.count}</span><span className="entry-party__due">, vence <DueDate on={row.due_on} late={row.overdue} /></span></small>
             <span className="entry-events--inline"><EntryEvents row={row} onOpen={showEvent} /></span>
             <small className="compact-note">{tiny && `${formatMoney(row.balance)}, `}{row.counterparty}, <DueDate on={row.due_on} late={row.overdue} />, {row.sequence}/{row.count} <RowStatus row={row} /> <EntryEvents row={row} onOpen={showEvent} /></small>
           </> },
-          { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 1040, render: (row) => isBill(row) ? row.id === null && `Fecha em ${formatDate(row.closed_on)}`
-            : <span title={row.counterparty}>{row.counterparty}</span> },
-          { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 820, render: (row) => isBill(row) ? row.reference : `${row.sequence}/${row.count}` },
-          { id: 'document', label: 'Documento', width: 115, fixed: true, hideBelow: 1180, render: entryCell((row) => row.document ?? '') },
-          { id: 'issued', label: 'Emissão', width: 104, fixed: true, hideBelow: 1400, render: entryCell((row) => formatDate(row.issued_on)) },
+          { id: 'counterparty', label: 'Contraparte', width: 180, hideBelow: 1040, render: (row) => <span title={row.counterparty}>{row.counterparty}</span> },
+          { id: 'installment', label: 'Parcela', width: 84, fixed: true, hideBelow: 820, render: (row) => `${row.sequence}/${row.count}` },
+          { id: 'document', label: 'Documento', width: 115, fixed: true, hideBelow: 1180, render: (row) => row.document ?? '' },
+          { id: 'issued', label: 'Emissão', width: 104, fixed: true, hideBelow: 1400, render: (row) => formatDate(row.issued_on) },
           { id: 'due', label: 'Vencimento', width: 112, fixed: true, hideBelow: 740, render: (row) => <DueDate on={row.due_on} late={row.overdue} /> },
-          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1700, render: entryCell((row) => formatMonth(row.competence)) },
-          { id: 'last', label: 'Última baixa', width: 122, fixed: true, hideBelow: 1400, render: entryCell((row) => row.last_on
-            && `${formatDate(row.last_on)}${row.settlements > 1 ? ` (${row.settlements})` : ''}`) },
-          { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1800, render: entryCell((row) => row.method ?? '') },
-          { id: 'accounts', label: 'Contas utilizadas', width: 150, optional: true, render: entryCell((row) => row.accounts) },
-          { id: 'amount', label: 'Valor', width: 128, hideBelow: 935, fixed: true, render: (row) => fullMoney(isBill(row) ? row.total : row.amount) },
-          { id: 'charges', label: 'Acréscimos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.charges)) },
-          { id: 'discount', label: 'Descontos', width: 110, fixed: true, optional: true, render: entryCell((row) => formatMoney(row.discount)) },
+          { id: 'competence', label: 'Competência', width: 122, fixed: true, hideBelow: 1700, render: (row) => formatMonth(row.competence) },
+          { id: 'last', label: 'Última baixa', width: 122, fixed: true, hideBelow: 1400, render: (row) => row.last_on
+            && `${formatDate(row.last_on)}${row.settlements > 1 ? ` (${row.settlements})` : ''}` },
+          { id: 'method', label: 'Forma prevista', width: 130, hideBelow: 1800, render: (row) => row.method ?? '' },
+          { id: 'accounts', label: 'Contas utilizadas', width: 150, optional: true, render: (row) => row.accounts },
+          { id: 'amount', label: 'Valor', width: 128, hideBelow: 935, fixed: true, render: (row) => fullMoney(row.amount) },
+          { id: 'charges', label: 'Acréscimos', width: 110, fixed: true, optional: true, render: (row) => formatMoney(row.charges) },
+          { id: 'discount', label: 'Descontos', width: 110, fixed: true, optional: true, render: (row) => formatMoney(row.discount) },
           { id: 'paid', label: text.paid, width: 110, fixed: true, optional: true, render: (row) => formatMoney(row.paid) },
-          { id: 'balance', label: 'Saldo', width: 128, compact: !tiny, compactWidth: 104, fixed: true, render: (row) => fullMoney(isBill(row) ? row.id === null ? row.total : row.open : row.balance) },
-          { id: 'status', label: 'Situação', width: 112, fixed: true, render: (row) => isBill(row) ? <BillLabel row={row} /> : <RowStatus row={row} /> },
-          { id: 'events', label: 'Ocorrências', width: 116, fixed: true, hideBelow: 615, render: entryCell((row) => <EntryEvents row={row} onOpen={showEvent} />) },
+          { id: 'balance', label: 'Saldo', width: 128, compact: !tiny, compactWidth: 104, fixed: true, render: (row) => fullMoney(row.balance) },
+          { id: 'status', label: 'Situação', width: 112, fixed: true, render: (row) => <RowStatus row={row} /> },
+          { id: 'events', label: 'Ocorrências', width: 116, fixed: true, hideBelow: 615, render: (row) => <EntryEvents row={row} onOpen={showEvent} /> },
           { id: 'actions', label: 'Ações', width: 96, compactWidth: 82, locked: true, render: (row) => {
-            if (isBill(row)) return <div className="business-list__actions">
-              {writable && auth.permissions.includes('account.card-bills.pay') && auth.permissions.includes('account.card-bills.view') && toCents(row.open) > 0 && <Button tone="success"
-                iconOnly leftIconClass="fa fa-money" title="Pagar fatura" aria-haspopup="dialog" aria-label={`Pagar fatura ${row.reference} de ${row.card}`}
-                onClick={() => setBill({ id: row.id!, paying: true })} />}
-              {auth.permissions.includes('account.card-bills.view') && row.id !== null && <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-info" title="Ver fatura" aria-haspopup="dialog"
-                aria-label={`Abrir fatura ${row.reference} de ${row.card}`} onClick={() => setBill({ id: row.id!, paying: false })} />}
-              {row.id === null && <Button tone="primary" iconOnly rowEdit leftIconClass="fa fa-list" title="Ver em Cartões a pagar" aria-label={`Ver o ciclo de ${row.card} em Cartões a pagar`}
-                onClick={() => void navigate(`${billsPath}?card=${row.card_id}&status=cycle`)} />}
-            </div>;
             const subject = `parcela ${row.sequence} de ${row.counterparty}`;
             return <div className="business-list__actions" data-tour="entry-actions">
               {canSettle && toCents(row.balance) > 0 && <Button tone="success" iconOnly leftIconClass="fa fa-money" title={text.settle}
@@ -304,8 +289,6 @@ function Entries(page: Exclude<EntriesPage, { pending: true }>) {
             </div>;
           } },
         ]} />
-      {bill?.paying && <BillActionDialog id={bill.id} action="pay" accounts={options.accounts} today={options.today} onClose={() => setBill(undefined)} onSaved={scope.reload} />}
-      {bill && !bill.paying && <BillDialog id={bill.id} onClose={() => setBill(undefined)} />}
       {event && <EntryEventDialog {...event} onSaved={async () => { setSelected([]); await scope.reload(); }} onClose={() => setEvent(undefined)} />}
       {choosing && <SettlementChoice count={chosen.length} onClose={() => setChoosing(undefined)}
         onQuick={() => { setChoosing(undefined); quick(choosing); }} onManual={() => { setChoosing(undefined); manual(choosing); }} />}

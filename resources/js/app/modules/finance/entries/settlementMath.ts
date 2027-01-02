@@ -12,7 +12,7 @@ export type PaymentState = {
   // Dia em que o dinheiro entrou ou saiu. Sem ele, vale a data da baixa.
   effective_on?: string;
   card?: CardState;
-  // Compra no cartão da empresa.
+  // Compra no cartão de crédito.
   purchase?: PurchaseState;
   // Cancelamento no cartão: valor por repasse ou parcela, quando o operador muda a divisão.
   shares?: Record<number, string>;
@@ -29,11 +29,12 @@ export type CycleRow = { closing_on: string; due_on: string; amount: string };
 export type PurchaseState = {
   corporate_card_id?: string; card_name?: string; installments?: number; first_on?: string; schedule?: CycleRow[]; same_day?: boolean; restored?: boolean;
 };
-// Formas que já executam a baixa deste lado, com as maquinetas e os cartões da empresa.
+// Formas que já executam a baixa deste lado, com as maquinetas e os cartões de crédito.
 export type PaymentChoices = { methods: MethodOption[]; terminals: TerminalOption[]; cards: Option[] };
 
-export function paymentChoices(options: EntryOptions, direction: Direction): PaymentChoices {
-  const behaviors = direction === 'receivable' ? ['direct', 'acquirer'] : ['direct', 'corporate_card'];
+// O faturamento de um cartão só se paga com dinheiro em caixa ou banco.
+export function paymentChoices(options: EntryOptions, direction: Direction, direct = false): PaymentChoices {
+  const behaviors = direct ? ['direct'] : direction === 'receivable' ? ['direct', 'acquirer'] : ['direct', 'corporate_card'];
   return { methods: options.methods.filter(({ behavior }) => behaviors.includes(behavior)), terminals: options.terminals, cards: options.corporate_cards };
 }
 
@@ -90,6 +91,13 @@ export function startSettlement(today: string, selected: string[], installments:
   const method = forecastMethod(selected, installments, methods);
   const ready = options.accounts.length === 1 && methods.some(({ value, behavior }) => value === method && behavior === 'direct');
   return { effective_on: today, notes: '', selected, parts: {}, payments: ready ? [newPayment(method, options.accounts[0].value)] : [] };
+}
+
+// O faturamento abre com a conta de pagamento do cartão. A forma é o operador quem escolhe, salvo quando só há uma.
+export function startBillingSettlement(today: string, installment: string, account: string | null, options: EntryOptions): SettlementState {
+  const { methods } = paymentChoices(options, 'payable', true);
+  const known = options.accounts.find(({ value }) => value === account) ?? (options.accounts.length === 1 ? options.accounts[0] : undefined);
+  return { effective_on: today, notes: '', selected: [installment], parts: {}, payments: known ? [newPayment(methods.length === 1 ? methods[0].value : '', known.value)] : [] };
 }
 
 // Linha sem valor próprio recebe o que falta para o total.

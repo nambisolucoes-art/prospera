@@ -11,7 +11,7 @@ import { chargeLabel, creditValue, type ChargeRow } from './CorporateCard.types'
 import { usePurchase } from './usePurchase';
 
 // Parcela ou crédito do cartão, com a compra inteira. Só informa: as ações ficam na listagem.
-export default function ChargeDialog({ row, onClose }: { row: ChargeRow; onClose: () => void }) {
+export default function ChargeDialog({ row, onClose }: { row: ChargeRow & { purchase_id: number }; onClose: () => void }) {
   const resolve = useContextUrl();
   const { props: { auth } } = useApiPage();
   const { purchase, failure } = usePurchase(row.purchase_id);

@@ -16,7 +16,7 @@ import { useSimulation, type Simulation } from '@/app/modules/finance/shared/use
 import { billsPath, dueFor } from './CorporateCard.types';
 import '@/app/modules/finance/cards/Cards.css';
 
-// Compra paga com cartão da empresa: quantas vezes e em quais faturas ela entra.
+// Compra paga com cartão de crédito: quantas vezes e em quais faturas ela entra.
 export function usePurchaseSimulation(purchase: PurchaseState | undefined, cardId: string | null, amount: number, on: string) {
   const payload = { ...purchasePayload(purchase, [], amount), corporate_card_id: cardId };
   return useSimulation<CycleRow>(`${billsPath}/simular`, purchase && cardId && amount > 0 && on && validCount(payload.installments, 1, PURCHASE_LIMIT)

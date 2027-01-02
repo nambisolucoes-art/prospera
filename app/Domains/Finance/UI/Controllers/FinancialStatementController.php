@@ -11,7 +11,9 @@ use App\Domains\Finance\Application\Data\Statements\StatementFilterData;
 use App\Domains\Finance\Application\Queries\Accounts\ListFinancialAccountOptionsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Application\Queries\Statements\FinancialStatementQuery;
+use App\Domains\Finance\Application\Queries\Statements\StatementPartsQuery;
 use App\Domains\Finance\Domain\Enums\FinancialStatementLayout;
+use App\Domains\Finance\Domain\Models\FinancialAccount;
 use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,7 @@ final readonly class FinancialStatementController
         FindFinanceContextQuery $findContext,
         FinancialStatementQuery $statement,
         ListFinancialAccountOptionsQuery $accounts,
+        StatementPartsQuery $parts,
     ): JsonResponse|View {
         $node = AccessNode::tenant($context->accountId());
         Gate::authorize('account.financial-statements.view', $node);
@@ -43,10 +46,20 @@ final readonly class FinancialStatementController
         $selected = (int) $filters->financialAccountId;
         abort_unless($selected === 0 || in_array((string) $selected, array_column($options, 'value'), true), 404);
         $summary = $statement->summary($selected, $filters);
+        $page = $statement->page($finance, $selected, $filters, (int) $summary['visible']);
+        $account = $selected === 0 ? null : FinancialAccount::query()->where('company_id', $finance->companyId)->findOrFail($selected);
 
         return ApiPage::respond([
             'pending' => false,
-            ...$statement->page($finance, $selected, $filters, (int) $summary['visible']),
+            ...$page,
+            // Tudo discriminado: o que compõe cada linha já vem com ela.
+            'parts' => (object) ($account === null ? [] : $parts->execute(
+                $account,
+                $account->type()->firstOrFail()->nature,
+                array_values($page['rows']->items()),
+                Gate::allows('account.card-receivables.view', $node),
+                Gate::allows('account.card-bills.view', $node),
+            )),
             'summary' => $summary,
             'accounts' => $options,
             'filters' => [...$filters->filters(), 'account' => $selected === 0 ? '' : (string) $selected],

@@ -14,6 +14,7 @@ use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\Models\FinancialOperation;
+use App\Domains\Finance\Domain\ValueObjects\CardBillPosting;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Domains\Finance\Domain\ValueObjects\MovementDraft;
 use App\Domains\Finance\Domain\ValueObjects\OperationDraft;
@@ -38,7 +39,10 @@ final readonly class PostSettlementAction
         private StoreSettlementAction $store,
     ) {}
 
-    /** @param array<string,int> $references Chave da ficha => parcela, no cadastro com baixa */
+    /**
+     * @param  array<string,int>  $references  Chave da ficha => parcela, no cadastro com baixa
+     * @param  ?CardBillPosting  $bill  Só no faturamento de cartão
+     */
     public function execute(
         FinanceContext $context,
         FinancialEntry $entry,
@@ -48,6 +52,7 @@ final readonly class PostSettlementAction
         array $references = [],
         ?int $replacesId = null,
         bool $checkBalances = true,
+        ?CardBillPosting $bill = null,
     ): FinancialOperation {
         $direction = $entry->direction;
         if ($input->hasCharges()) {
@@ -102,15 +107,20 @@ final readonly class PostSettlementAction
             array_push($parts, ...$this->apportion->charge($entry, $component, $key, $totals[$component], $field));
         }
 
-        $label = $this->describe($entry, array_map(static fn (int $id): int => $installments->get($id)->sequence, array_keys($rows)), $entry->last_sequence);
+        $label = $bill->label ?? $this->describe($entry, array_map(static fn (int $id): int => $installments->get($id)->sequence, array_keys($rows)), $entry->last_sequence);
+        $movements = array_map(static fn (SettlementPayment $payment): MovementDraft => new MovementDraft(
+            (int) $payment->financialAccountId,
+            $direction === EntryDirection::Receivable ? $payment->amount : $payment->amount->negated(),
+            $label,
+        ), $payments);
+        // Depois das formas, que seguem a ordem dos movimentos.
+        if ($bill !== null) {
+            $movements[] = new MovementDraft($bill->cardAccountId, $paid, $label);
+        }
         $operation = $this->post->execute($context, new OperationDraft(
-            kind: OperationKind::Settlement,
+            kind: $bill === null ? OperationKind::Settlement : OperationKind::CardBillPayment,
             effectiveOn: $input->effectiveOn,
-            movements: array_map(static fn (SettlementPayment $payment): MovementDraft => new MovementDraft(
-                (int) $payment->financialAccountId,
-                $direction === EntryDirection::Receivable ? $payment->amount : $payment->amount->negated(),
-                $label,
-            ), $payments),
+            movements: $movements,
             documentNumber: $entry->document_number,
             description: $label,
             replacesId: $replacesId,

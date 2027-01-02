@@ -53,20 +53,21 @@ final readonly class ExportFinancialStatementAction
 
         $statement = $this->statement->all($context, $account->id, $filters, self::LIMIT);
         $nature = $account->type()->firstOrFail()->nature;
-        $content = $layout === FinancialStatementLayout::Csv ? $this->csv->render($statement['rows'], $statement['days'], $nature) : $this->report->render(
+        $parts = $this->parts->execute(
+            $account,
+            $nature,
+            $statement['rows'],
+            Gate::allows('account.card-receivables.view', $node),
+            Gate::allows('account.card-bills.view', $node),
+        );
+        $content = $layout === FinancialStatementLayout::Csv ? $this->csv->render($statement['rows'], $statement['days'], $parts, $nature) : $this->report->render(
             $layout,
             $this->identity->execute($node->accountId),
             $account->name,
             $filters,
             $summary,
             $statement['rows'],
-            $this->parts->execute(
-                $account,
-                $nature,
-                $statement['rows'],
-                Gate::allows('account.card-receivables.view', $node),
-                Gate::allows('account.card-bills.view', $node),
-            ),
+            $parts,
             $this->statement->composition($account->id, $filters, $nature),
             $userName,
             $nature,

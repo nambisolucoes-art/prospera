@@ -222,10 +222,11 @@ Route::middleware(['auth', 'verified', 'account'])
                     Route::patch('{id}/inativar', 'deactivate')->whereNumber('id')->name('deactivate');
                 });
 
-            Route::prefix('cartoes-da-empresa')->name('corporate-cards.')->controller(CorporateCardController::class)
+            Route::prefix('cartoes-de-credito')->name('corporate-cards.')->controller(CorporateCardController::class)
                 ->group(function () {
                     Route::get('/', 'index')->name('index');
-                    Route::get('emissores', 'suppliers')->name('suppliers')->middleware('throttle:60,1');
+                    Route::get('fornecedores', 'suppliers')->name('suppliers')->middleware('throttle:60,1');
+                    Route::get('itens', 'items')->name('items')->middleware('throttle:60,1');
                     Route::post('/', 'store')->name('store');
                     Route::patch('{id}', 'update')->whereNumber('id')->name('update');
                     Route::patch('{id}/ativar', 'activate')->whereNumber('id')->name('activate');
@@ -245,22 +246,16 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::prefix('cartoes-a-pagar')->name('card-bills.')->group(function () {
                 Route::controller(CardBillController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
-                    Route::get('preparar', 'prepare')->name('prepare');
+                    Route::post('preparar', 'prepare')->name('prepare')->middleware('throttle:60,1');
+                    Route::get('exportar/{format}', 'export')->name('export')->whereIn('format', ['pdf', 'csv'])->middleware('throttle:30,1');
                     Route::get('faturas/{id}', 'show')->whereNumber('id')->name('show');
                     Route::post('faturas', 'store')->name('store');
                     Route::post('faturas/{id}/desfazer', 'reopen')->whereNumber('id')->name('reopen');
-                    Route::post('pagamentos', 'pay')->name('pay');
-                    Route::get('pagamentos/{operation}', 'payment')->whereNumber('operation')->name('payment');
-                    Route::post('pagamentos/{operation}/estornar', 'reversePayment')->whereNumber('operation')->name('reverse-payment');
-                    Route::post('creditos/{charge}/reembolso', 'refundCredit')->whereNumber('charge')->name('refund-credit');
-                    Route::post('reembolsos/{operation}/estornar', 'reverseRefund')->whereNumber('operation')->name('reverse-refund');
-                    Route::post('cargas/{operation}/estornar', 'reverseImport')->whereNumber('operation')->name('reverse-import');
                 });
                 Route::controller(CorporatePurchaseController::class)->group(function () {
                     Route::post('simular', 'simulate')->name('simulate');
                     Route::get('compras/{id}', 'show')->whereNumber('id')->name('purchase');
                     Route::post('compras/{id}/agenda', 'reschedule')->whereNumber('id')->name('reschedule');
-                    Route::post('cargas', 'import')->name('import');
                 });
             });
 

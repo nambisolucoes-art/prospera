@@ -45,6 +45,11 @@ final readonly class CancelEntryAction
                     '_form' => 'Este lançamento é desfeito pelo estorno da operação que o criou.',
                 ]);
             }
+            if ($entry->origin === FinancialEntry::CARD_BILL) {
+                throw ValidationException::withMessages([
+                    '_form' => 'Este lançamento nasceu de um faturamento. Use Desfazer faturamento em Cartões a pagar.',
+                ]);
+            }
             $entry->ensureNotRenegotiated();
             if ($entry->origin === FinancialEntry::RENEGOTIATED) {
                 throw ValidationException::withMessages([

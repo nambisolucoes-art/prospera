@@ -20,7 +20,7 @@ final readonly class CorporateCardRevision
     {
         return hash('xxh128', (string) json_encode([
             $row->name, $row->last_digits, $row->brand_id, $row->supplier_id, $row->closing_day, $row->due_day,
-            $row->payment_account_id, $row->plan_id, $row->bill_description,
+            $row->payment_account_id, $row->plan_id, $row->bill_description, $row->item_id,
         ]));
     }
 }

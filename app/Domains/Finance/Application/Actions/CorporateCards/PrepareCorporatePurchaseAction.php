@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Monta e confere a compra no cartão da empresa, para simular e para gravar. Interna: nada é gravado aqui. */
+/** Monta e confere a compra no cartão de crédito, para simular e para gravar. Interna: nada é gravado aqui. */
 final readonly class PrepareCorporatePurchaseAction
 {
     public function __construct(private CorporateCycleQuery $cycles) {}

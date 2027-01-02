@@ -25,8 +25,11 @@ final readonly class EntryInstallmentSource
             WHERE moved.installment_id = installment.id),
         (SELECT arriving.id FROM financial_renegotiations arriving WHERE arriving.generated_entry_id = entry.id AND arriving.undone_at IS NULL))';
 
+    /** Parcela quitada por um faturamento: a despesa dela já está nas compras do cartão e não soma de novo. */
+    public const BILLED = 'EXISTS (SELECT 1 FROM corporate_card_bills billing WHERE billing.installment_id = installment.id)';
+
     /** Parcela com saldo que pode ser renegociada. */
-    public const RENEGOTIABLE = "(entry.canceled_at IS NULL AND entry.origin IN ('manual', 'freight', 'renegotiated')
+    public const RENEGOTIABLE = "(entry.canceled_at IS NULL AND entry.origin IN ('manual', 'freight', 'renegotiated', 'card_bill')
         AND installment.amount - installment.settled_amount - installment.renegotiated_amount > 0)";
 
     public function filtered(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): Builder

@@ -15,7 +15,7 @@ const sections: Array<[string, string]> = [
   ['/conta/financeiro/formas-de-pagamento', 'payment-methods'],
   ['/conta/financeiro/maquinetas', 'card-terminals'],
   ['/conta/financeiro/cartoes-a-pagar', 'card-bills'],
-  ['/conta/financeiro/cartoes-da-empresa', 'corporate-cards'],
+  ['/conta/financeiro/cartoes-de-credito', 'corporate-cards'],
   ['/conta/financeiro/bandeiras', 'card-brands'],
   ['/conta/financeiro/bancos', 'banks'],
   ['/conta/financeiro/tipos-de-conta', 'financial-account-types'],

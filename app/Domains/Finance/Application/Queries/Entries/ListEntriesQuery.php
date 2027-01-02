@@ -22,8 +22,8 @@ final readonly class ListEntriesQuery
     public function execute(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): array
     {
         $query = $this->source->filtered($context, $direction, $filters);
-        // Contagem e totais na mesma passagem: a contagem inclui os cancelados, os valores não.
-        $live = 'CASE WHEN entry.canceled_at IS NULL';
+        // Contagem e totais na mesma passagem: a contagem inclui os cancelados e as faturas de cartão, os valores não.
+        $live = 'CASE WHEN entry.canceled_at IS NULL AND NOT '.EntryInstallmentSource::BILLED;
         $totals = (clone $query)->selectRaw('COUNT(*) as total')
             ->selectRaw("SUM({$live} THEN installment.amount - installment.renegotiated_amount ELSE 0 END) as forecast")
             ->selectRaw("SUM({$live} THEN installment.settled_amount ELSE 0 END) as settled")
@@ -32,7 +32,8 @@ final readonly class ListEntriesQuery
                 [$context->today->toDateString()],
             )->first();
         $moved = $this->source->settled($context, $direction, totalsOnly: true)
-            ->whereIn('part.installment_id', (clone $query)->whereNull('entry.canceled_at')->select('installment.id'))->first();
+            ->whereIn('part.installment_id', (clone $query)->whereNull('entry.canceled_at')
+                ->whereRaw('NOT '.EntryInstallmentSource::BILLED)->select('installment.id'))->first();
 
         // Primeiro só os números das parcelas da página; os detalhes vêm depois, para elas.
         $page = self::recent($query)->select('installment.id')
@@ -47,7 +48,7 @@ final readonly class ListEntriesQuery
                 'entry.version', 'entry.last_sequence as installment_count', 'person.name as counterparty', 'method.name as method',
             ])
             ->selectRaw('CASE WHEN '.EntryInstallmentSource::RENEGOTIABLE.' THEN 1 ELSE 0 END as renegotiable, '
-                .EntryInstallmentSource::DEAL.' as deal_id')->get());
+                .EntryInstallmentSource::DEAL.' as deal_id, CASE WHEN '.EntryInstallmentSource::BILLED.' THEN 1 ELSE 0 END as billed')->get());
 
         $titles = EntryInstallmentSource::itemTitles($page->getCollection()->whereNull('title')->pluck('entry_id'));
         $sums = $this->source->settled($context, $direction)->whereIn('part.installment_id', $ids)->groupBy('part.installment_id')
@@ -89,7 +90,7 @@ final readonly class ListEntriesQuery
                 'overdue' => $row->canceled_at === null && $balance->isPositive()
                     && substr((string) $row->due_on, 0, 10) < $today,
                 'renegotiated' => $renegotiated->decimal(), 'renegotiable' => (bool) $row->renegotiable, 'deal_id' => $row->deal_id === null ? null : (int) $row->deal_id,
-                'reversed' => (int) $sum?->reversals > 0,
+                'reversed' => (int) $sum?->reversals > 0, 'billed' => (bool) $row->billed,
                 'last_on' => $sum?->last_on === null ? null : substr((string) $sum->last_on, 0, 10),
                 'settlements' => $used->unique('id')->count(),
                 'accounts' => $used->pluck('account_name')->filter()->unique()->implode(', '),

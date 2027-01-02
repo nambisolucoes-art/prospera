@@ -65,9 +65,7 @@
 }
 
 @media (hover: none) {
-  .financial-account__actions { gap: 8px; }
-  .financial-account__actions .button { min-width: 40px; min-height: 40px; }
-  .financial-account__balance { padding-top: 62px; }
+  .financial-account__balance { padding-top: 46px; }
 }
 
 .financial-account__digit { width: 64px; }

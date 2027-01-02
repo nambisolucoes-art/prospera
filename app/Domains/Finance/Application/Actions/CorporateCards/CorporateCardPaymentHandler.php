@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Compra no cartão da empresa: quita o fornecedor contra a conta do cartão e cria as parcelas a faturar. */
+/** Compra no cartão de crédito: quita o fornecedor contra a conta do cartão e cria as parcelas a faturar. */
 final readonly class CorporateCardPaymentHandler implements SettlementPaymentHandler
 {
     public function __construct(
@@ -53,7 +53,7 @@ final readonly class CorporateCardPaymentHandler implements SettlementPaymentHan
         if ($bills !== []) {
             throw ValidationException::withMessages([
                 '_form' => 'Esta baixa tem parcela '.(count($bills) === 1 ? 'na fatura ' : 'nas faturas ').implode(', ', $bills)
-                    .'. Para corrigir, desfaça o fechamento antes, em Cartões a pagar.',
+                    .'. Para corrigir, desfaça o faturamento antes, em Cartões a pagar.',
             ]);
         }
     }

@@ -865,6 +865,8 @@ Depois das cinco: recebíveis 0, banco 254,80, despesa 5,20, receita 260,00.
 
 ### 9.1 Como funciona
 
+> Faturar grava de uma vez o título, a quitação, as saídas das contas e o vínculo das compras (decisões T139 a T147 do plano 006). O título não repete a despesa.
+
 | Fato | Fornecedor | Cartão, a pagar | Banco | Despesa |
 | --- | --- | --- | --- | --- |
 | Compra de 900,00 lançada | 900,00 a pagar | 0 | 0 | 900,00 |
@@ -880,7 +882,7 @@ Depois das cinco: recebíveis 0, banco 254,80, despesa 5,20, receita 260,00.
 
 ### 9.2 Cadastro
 
-`corporate_cards`: descrição, quatro últimos dígitos, bandeira, emissor, dia de fechamento, dia de vencimento, conta padrão de pagamento, plano de contas, descrição padrão da fatura, situação.
+`corporate_cards`: descrição, quatro últimos dígitos, bandeira, emissor, dia de fechamento, dia de vencimento, conta padrão de pagamento, plano de contas, **item do faturamento**, descrição padrão do título, situação. O item é obrigatório, vem do cadastro comum e não é criado pelo sistema [D].
 
 - **Emissor** é fornecedor da empresa principal. **Bandeira** vem de `card_brands`, cadastro livre por tenant com sugestões. **Operadora** existe só na maquineta. Não há cadastro de "instituição operadora": seria um segundo cadastro de fornecedor [R].
 - O plano de contas aparece na ficha e é gravado só na conta do cartão, como na maquineta.
@@ -920,6 +922,8 @@ Com fatura parcialmente paga, as parcelas continuam **Faturadas**. O sistema nã
 
 ### 9.5 Fatura
 
+> Substituído pelas decisões T139 a T147 do plano 006, que prevalecem: a fatura é um título de Contas a pagar, criado e quitado na mesma gravação. O texto abaixo fica como histórico.
+
 `corporate_card_bills`: cartão, **mês de referência**, fechamento efetivo, vencimento, descrição, total, responsável, e data, autor e motivo do desfazimento. `corporate_card_bill_charges`: fatura, parcela, valor, liberada em.
 
 **Fechar fatura:**
@@ -939,6 +943,8 @@ Com fatura parcialmente paga, as parcelas continuam **Faturadas**. O sistema nã
 
 ### 9.6 Pagamento da fatura
 
+> Substituído pelas decisões T139 a T147 do plano 006, que prevalecem: a fatura é um título de Contas a pagar, criado e quitado na mesma gravação. O texto abaixo fica como histórico.
+
 **Registrar pagamento da fatura:** fatura, conta de origem (sugere a padrão), valor, data efetiva, referência, observação. Operação `card_bill_payment` com dois movimentos de soma zero: banco -X, cartão +X. `corporate_card_bill_payments` liga a operação à fatura.
 
 - Parcial e sucessivo, de contas diferentes.
@@ -949,6 +955,8 @@ Com fatura parcialmente paga, as parcelas continuam **Faturadas**. O sistema nã
 - **Saldo não pago** continua na mesma fatura, vencida, mesmo que o emissor o leve para a seguinte. O pagamento único do banco é apropriado entre as faturas, como acima [P32]. Parcelamento da fatura pelo emissor fica para plano próprio.
 
 ### 9.7 Desfazer, estornar e cancelar
+
+> Substituído pelas decisões T139 a T147 do plano 006, que prevalecem: a fatura é um título de Contas a pagar, criado e quitado na mesma gravação. O texto abaixo fica como histórico.
 
 | Situação | Ação | Efeito | Bloqueio |
 | --- | --- | --- | --- |
@@ -961,6 +969,8 @@ Com fatura parcialmente paga, as parcelas continuam **Faturadas**. O sistema nã
 - Crédito do emissor sem compra de origem, como anuidade devolvida, é o estorno da despesa do encargo.
 
 ### 9.8 Telas
+
+> Substituído pelas decisões T139 a T147 do plano 006, que prevalecem: a fatura é um título de Contas a pagar, criado e quitado na mesma gravação. O texto abaixo fica como histórico.
 
 **Cartões a pagar**, com duas visões:
 
@@ -980,7 +990,8 @@ Acima, por cartão: faturado em aberto, a faturar, próximos meses e total devid
 | DRE | Itens da despesa original e dos encargos. Nunca da fatura nem do pagamento |
 | Caixa realizado | Saída do banco no pagamento da fatura |
 | Caixa previsto | Saldo de cada fatura fechada, no vencimento, mais as parcelas **ainda não faturadas**, no vencimento previsto. Uma parcela está em um grupo ou no outro |
-| Contas a pagar com "Incluir faturas de cartão" | Faturas e ciclos como linhas do tipo Fatura, com total próprio. Não entram nos totais das despesas |
+| Contas a pagar | O título do faturamento aparece com ícone de cartão e fora dos totais. Itens incluídos depois entram normalmente |
+| O que identifica | A origem do lançamento, nunca o nome nem o tipo do item |
 
 ### 9.10 Implantação
 

@@ -7,10 +7,10 @@ Fonte persistente de contexto para a execução dos planos [004](004-modulo-fina
 | Campo | Valor |
 | --- | --- |
 | F0 | Encerrada em 01/01/2027 |
-| Em desenvolvimento | Estorno único, sem devolução, e extrato no desenho do plano de contas |
+| Em desenvolvimento | Faturamento de cartões por Contas a pagar (T139 a T147). Pareceres do homologador, da usabilidade e do auditor ainda pendentes |
 | Próxima | Conferência com a pessoa do financeiro e questões contábeis, antes de dados reais |
 | Último lote aprovado | Cartões, Maquinetas, Extrato e Movimentações, em 01/01/2027, para dados de teste (PR nº 8) |
-| Ramo | `feat/extrato-em-arvore`, local, a partir da `main` em `0c2c400` (PR nº 8). Sem commit nem envio |
+| Ramo | `fix/botoes-contas-no-celular` |
 | Banco de homologação | `prospera`, no PostgreSQL local. Recriado em 01/01/2027, com os dados de homologação refeitos. Os registros citados em lotes anteriores não existem mais |
 
 ## Responsabilidades
@@ -177,6 +177,25 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o
 | T126 | Contas financeiras no formato dos produtos do tema: totais em um card, filtro por tipo em grupo de botões com transição, ações em ícones ao passar o mouse, PDF e CSV com permissão própria de exportar | Determinação do responsável. No toque, as ações ficam sempre visíveis |
 | T127 | O cadastro passa a se chamar Formas de pagamento e recebimento. No menu, Pagamento e recebimento | Determinação do responsável. O nome inteiro não cabe no menu |
 | T128 | Cartões a receber e a pagar ganham o filtro Prazo. Vencidas e Atrasados saem da Situação | Aprovado pelo responsável. Mesma regra de contas a receber e a pagar |
+| T129 | Cartões a pagar tem uma lista só, a das compras do cartão escolhido, com as faturas do mês em cards. **Faturar** agrupa as compras marcadas e registra o pagamento numa gravação. Saem a visão Faturas, Fechar fatura e a conferência do ciclo | Determinação do responsável. Substitui as telas da 9.5, 9.6 e 9.8 do plano 005. O motor é o mesmo |
+| T130 | Faturar não pede item nem lança despesa | A despesa já está na compra. Um item na fatura contaria o gasto duas vezes no DRE |
+| T131 | **Desfazer faturamento** estorna junto o pagamento da própria fatura. Se ele quitou também outra fatura, é preciso estorná-lo antes | Determinação do responsável. Um passo só no caso comum |
+| T132 | Um cartão pode ter mais de uma fatura na mesma data de fechamento (migration 000023). A parcela continua em uma fatura vigente só | Permite faturar só parte das compras |
+| T133 | O nome em todo o sistema é cartão de crédito. No cadastro: Descrição, Fornecedor, Descrição do título e bandeira cadastrada na própria ficha | Determinação do responsável |
+| T134 | O PDF segue o modelo do sistema anterior, com o total de cada grupo. No modelo, os totais acumulavam de um fornecedor para o outro | Total de grupo que soma os anteriores engana quem lê |
+| T135 | Cartões a pagar só fatura. Saem Pagar o que falta, Estornar pagamento, Ajustar agenda, Receber e estornar reembolso, Lançar encargo, Compras anteriores e Estornar compras anteriores, com as rotas e as permissões. A agenda segue no título, na baixa | Determinação do responsável. Substitui a T129 no que divergir e as seções 9.5, 9.7 e 9.10 do plano 005. Crédito devolvido em dinheiro pelo banco fica sem operação própria |
+| T136 | Duas situações para a compra: Em aberto e Faturado. O que faltar de uma fatura paga a menor vira a linha Restante da fatura, em aberto, e entra no próximo Faturar | Determinação do responsável. Nenhuma parcela é criada: é o saldo da própria fatura |
+| T137 | A fatura aparece sempre em Contas a pagar, com o filtro para esconder. O que ainda não foi faturado fica só em Cartões a pagar | Determinação do responsável. Segue fora dos totais |
+| T138 | O extrato abre sempre discriminado, na tela, no PDF e no CSV: vendas do depósito, compras da fatura e parcelas da baixa. Vale para todo lançamento agrupado | Determinação do responsável. Quem confere não pode depender de clicar linha a linha |
+| T139 | Faturar abre o cadastro comum de Contas a pagar, preenchido. Título, quitação, saídas das contas e vínculo das compras são uma gravação só | Determinação do responsável. Substitui T129, T130 e T137 no que divergir. Nada é gravado antes de salvar |
+| T140 | O cartão exige um item do cadastro comum, escolhido pelo usuário. O sistema não cria item nem categoria de cartão | Determinação do responsável |
+| T141 | O que impede a despesa em dobro é a origem do lançamento e a marca do item faturado, e não o item | Determinação do responsável. Vale para totais, filtros, relatórios e para o futuro DRE |
+| T142 | Um título por cartão e por mês de fatura | Determinação do responsável: ciclos não se misturam. O vencimento é um só |
+| T143 | O pagamento soma exatamente o valor marcado. Pagar no próprio cartão ou em outro cartão é recusado | Determinação do responsável. Substitui T136: não nasce mais Restante da fatura. Os restantes antigos só se resolvem em Desfazer faturamento |
+| T144 | No título faturado, entram novos itens e parcelas. Item faturado e parcela paga não mudam, na tela e no servidor | Determinação do responsável. Os novos contam nos totais e não tocam no extrato da fatura |
+| T145 | Desfazer faturamento cancela o título com os itens incluídos depois. Se eles já foram pagos ou renegociados, é preciso desfazer isso antes | Evita duas obrigações pelas mesmas compras, sem apagar pagamento alheio à fatura |
+| T146 | Seleção em que os créditos zeram as compras não é faturada | Não há valor a quitar. Basta marcar junto outra compra da mesma fatura |
+| T147 | Toda exportação traz exatamente as linhas da listagem filtrada. O PDF de Cartões a pagar ganha fechamento e vencimento | Determinação do responsável. Sem o vencimento, uma compra de dezembro parecia de outra fatura |
 
 ## Problemas e correções
 

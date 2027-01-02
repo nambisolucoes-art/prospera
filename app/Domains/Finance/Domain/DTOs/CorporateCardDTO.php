@@ -11,6 +11,7 @@ final readonly class CorporateCardDTO
         public string $lastDigits,
         public ?int $brandId,
         public int $supplierId,
+        public int $itemId,
         public int $closingDay,
         public int $dueDay,
         public ?int $paymentAccountId,

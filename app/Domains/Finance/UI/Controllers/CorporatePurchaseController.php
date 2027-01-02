@@ -6,11 +6,9 @@ namespace App\Domains\Finance\UI\Controllers;
 
 use App\Domains\Access\Application\Context\OrganizationContext;
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
-use App\Domains\Finance\Application\Actions\CorporateCards\ImportCorporatePurchasesAction;
 use App\Domains\Finance\Application\Actions\CorporateCards\PrepareCorporatePurchaseAction;
 use App\Domains\Finance\Application\Actions\CorporateCards\RescheduleCorporatePurchaseAction;
 use App\Domains\Finance\Application\Actions\Entries\AuthorizeEntryAction;
-use App\Domains\Finance\Application\Data\CorporateCards\ImportCorporatePurchasesData;
 use App\Domains\Finance\Application\Data\CorporateCards\RescheduleCorporatePurchaseData;
 use App\Domains\Finance\Application\Data\CorporateCards\SimulateCorporatePurchaseData;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporatePurchaseDetailsQuery;
@@ -73,14 +71,5 @@ final readonly class CorporatePurchaseController
         ApiPage::toast('Agenda ajustada.');
 
         return response()->json([]);
-    }
-
-    public function import(Request $request, OrganizationContext $context, ImportCorporatePurchasesAction $import): JsonResponse
-    {
-        $data = ImportCorporatePurchasesData::fromInput($request->all());
-        $result = $import->execute($data, AccessNode::tenant($context->accountId()), $request->all());
-        ApiPage::toast('Compras anteriores carregadas.');
-
-        return response()->json($result);
     }
 }

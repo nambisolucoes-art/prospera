@@ -14,6 +14,9 @@ final readonly class EntryItem
     /** Saldo de outro título, já reconhecido no resultado dele. */
     public const CARRIED = 'carried';
 
+    /** Fatura de cartão: liquida o que as compras já reconheceram. Vem da origem do lançamento, e não do cadastro do item. */
+    public const CARD_BILL = 'card_bill';
+
     /** @param list<EntryLine> $lines */
     public function __construct(
         public ?int $id,
@@ -36,4 +39,9 @@ final readonly class EntryItem
         public array $lines,
         public string $nature = self::REGULAR,
     ) {}
+
+    public function billed(): self
+    {
+        return clone ($this, ['nature' => self::CARD_BILL]);
+    }
 }

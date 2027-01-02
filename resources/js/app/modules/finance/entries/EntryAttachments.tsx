@@ -12,6 +12,62 @@ import { useEntryScope, type Attachment, type EntryDetails } from './Entry.types
 const limit = 5 * 1024 * 1024;
 const size = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
+const accepted = 'application/pdf,image/jpeg,image/png,image/webp';
+const tooLarge = (file: File) => `${file.name}: O arquivo passa de 5 MB.`;
+const refusal = (file: File, error: unknown) => `${file.name}: ${error instanceof ApiError ? error.errors.file ?? error.errors._form ?? error.message : 'Não foi possível enviar. Tente de novo.'}`;
+
+function upload(address: string, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return apiRequest<{ attachments: Attachment[] }>(address, { method: 'POST', body });
+}
+
+/** Envia os arquivos escolhidos antes de gravar. Devolve os que o servidor recusou. */
+export async function sendAttachments(address: string, files: File[]) {
+  const refused: string[] = [];
+  for (const file of files) {
+    try {
+      await upload(address, file);
+    } catch (error) {
+      refused.push(refusal(file, error));
+    }
+  }
+  return refused;
+}
+
+// Arquivos de um título que ainda vai ser gravado. Seguem para o servidor logo depois de salvar.
+export function PendingAttachments({ files, onChange }: { files: File[]; onChange: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [failures, setFailures] = useState<string[]>([]);
+
+  function choose(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = [...event.target.files ?? []];
+    event.target.value = '';
+    setFailures(chosen.filter((file) => file.size > limit).map(tooLarge));
+    onChange([...files, ...chosen.filter((file) => file.size <= limit)]);
+  }
+
+  return <section className="business-form__section entry-attachments" data-tour="entry-attachments" onInput={(event) => event.stopPropagation()}>
+    <FormTable label="Anexos" title="Anexos" columnCount={2} header={<>
+      <th scope="col">Arquivo</th><th scope="col" className="entry-cell--remove">Ações</th>
+    </>}>
+      {files.length === 0 && <tr><td colSpan={2}>Nenhum arquivo anexado.</td></tr>}
+      {files.map((file, index) => <tr key={`${file.name}-${index}`}>
+        <td>{file.name}<small className="entry-marks">{size(file.size)}</small></td>
+        <td className="entry-cell--remove"><div className="business-list__actions">
+          <Button tone="danger" iconOnly leftIconClass="fa fa-eraser" title="Excluir" aria-label={`Excluir ${file.name}`} onClick={() => onChange(files.filter((row) => row !== file))} />
+        </div></td>
+      </tr>)}
+    </FormTable>
+    {failures.map((message) => <p key={message} role="alert" className="formField__error">{message}</p>)}
+    <div className="entry-links">
+      <input ref={input} type="file" hidden multiple accept={accepted} aria-label="Arquivos para anexar" onChange={choose} />
+      <CompactButton icon="fa-paperclip" onClick={() => input.current?.click()}>Anexar arquivo</CompactButton>
+      <span className="formField__hint">PDF, JPG, PNG ou WebP de até 5 MB. Enviado ao salvar.</span>
+    </div>
+  </section>;
+}
+
 // Anexos do lançamento gravado. Enviar ou excluir vale na hora e não mexe no que está digitado na ficha.
 export default function EntryAttachments({ entry, readOnly }: { entry: EntryDetails; readOnly: boolean }) {
   const { text } = useEntryScope();
@@ -41,15 +97,13 @@ export default function EntryAttachments({ entry, readOnly }: { entry: EntryDeta
     for (const [index, file] of files.entries()) {
       setSending(files.length > 1 ? `Enviando ${index + 1} de ${files.length}` : 'Enviando');
       if (file.size > limit) {
-        refused.push(`${file.name}: O arquivo passa de 5 MB.`);
+        refused.push(tooLarge(file));
         continue;
       }
-      const body = new FormData();
-      body.append('file', file);
       try {
-        setRows((await apiRequest<{ attachments: Attachment[] }>(resolve(path), { method: 'POST', body })).attachments);
+        setRows((await upload(resolve(path), file)).attachments);
       } catch (error) {
-        refused.push(`${file.name}: ${error instanceof ApiError ? error.errors.file ?? error.errors._form ?? error.message : 'Não foi possível enviar. Tente de novo.'}`);
+        refused.push(refusal(file, error));
       }
     }
     setFailures(refused);
@@ -73,7 +127,7 @@ export default function EntryAttachments({ entry, readOnly }: { entry: EntryDeta
     </FormTable>
     {failures.map((message) => <p key={message} role="alert" className="formField__error">{message}</p>)}
     {!readOnly && <div className="entry-links">
-      <input ref={input} type="file" hidden multiple accept="application/pdf,image/jpeg,image/png,image/webp" aria-label="Arquivos para anexar" onChange={(event) => void send(event)} />
+      <input ref={input} type="file" hidden multiple accept={accepted} aria-label="Arquivos para anexar" onChange={(event) => void send(event)} />
       <CompactButton icon="fa-paperclip" disabled={Boolean(sending)} onClick={() => input.current?.click()}>{sending ?? 'Anexar arquivo'}</CompactButton>
       <span className="formField__hint">PDF, JPG, PNG ou WebP de até 5 MB. Guardado na hora, sem precisar salvar.</span>
     </div>}

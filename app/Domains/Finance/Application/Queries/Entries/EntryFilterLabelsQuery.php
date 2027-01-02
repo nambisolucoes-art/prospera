@@ -66,7 +66,6 @@ final readonly class EntryFilterLabelsQuery
             'Plano de contas' => $this->name('item_financial_references', $context, $filters->planId),
             'Centro de custos' => $this->name('item_financial_references', $context, $filters->centerId),
             $value => $this->range($money($filters->valueFrom), $money($filters->valueTo)),
-            'Exibir faturas de cartão' => $receivable ? null : ($filters->bills ? 'Sim' : 'Não'),
         ];
         $summary = [];
         foreach ($entries as $label => $text) {

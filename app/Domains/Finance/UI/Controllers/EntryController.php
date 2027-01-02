@@ -29,7 +29,6 @@ use App\Domains\Finance\Application\Data\Settlements\CreateSettlementData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseBatchData;
 use App\Domains\Finance\Application\Data\Settlements\ReverseSettlementData;
 use App\Domains\Finance\Application\Data\Settlements\SettleBatchData;
-use App\Domains\Finance\Application\Queries\CorporateCards\ListPayableBillsQuery;
 use App\Domains\Finance\Application\Queries\Entries\BatchSelectionQuery;
 use App\Domains\Finance\Application\Queries\Entries\CarriedBalanceQuery;
 use App\Domains\Finance\Application\Queries\Entries\EntryDetailsQuery;
@@ -46,13 +45,11 @@ use App\Domains\Finance\Domain\Enums\EntryReportLayout;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\EntryItem;
 use App\Domains\Finance\Domain\ValueObjects\EntryLine;
-use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\ApiPage;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -64,7 +61,7 @@ final readonly class EntryController
         private AuthorizeEntryAction $authorize,
     ) {}
 
-    public function index(Request $request, OrganizationContext $context, ListEntriesQuery $list, EntryFormOptionsQuery $options, ListPayableBillsQuery $bills, EntryFilterLabelsQuery $labels, string $direction): JsonResponse|View
+    public function index(Request $request, OrganizationContext $context, ListEntriesQuery $list, EntryFormOptionsQuery $options, EntryFilterLabelsQuery $labels, string $direction): JsonResponse|View
     {
         $side = EntryDirection::from($direction);
         $node = AccessNode::tenant($context->accountId());
@@ -75,17 +72,12 @@ final readonly class EntryController
         }
         $filters = ListEntriesData::fromInput($request->query());
         $abilities = $this->authorize->abilities($side, $node);
-        $billing = $side === EntryDirection::Payable && Gate::allows('account.card-bills.list', $node);
 
         return ApiPage::respond([
             'pending' => false, 'direction' => $side->value, ...$list->execute($finance, $side, $filters),
             'filters' => $filters->filters(), 'options' => $options->execute($finance, $side),
             'selected' => $labels->selected($finance, $side, $filters), 'abilities' => $abilities,
             'export_limits' => ['pdf' => EntryReportLayout::Portrait->limit(), 'csv' => EntryReportLayout::Csv->limit()],
-            // Nulo para quem não vê Cartões a pagar.
-            'card_bills' => ! $billing ? null : ($filters->bills
-                ? $bills->execute($finance, $filters, Gate::allows('account.financial-balances.view', $node)) : ['rows' => [], 'count' => 0, 'total' => null]),
-            'charge' => $side === EntryDirection::Payable && $abilities['create'] ? $this->cardCharge($finance, $request->integer('encargo')) : null,
             'focus' => DB::table('financial_installments')->where('company_id', $finance->companyId)
                 ->where('direction', $side->value)->where('id', $request->integer('parcela'))
                 ->first(['entry_id', 'id as installment_id']),
@@ -152,20 +144,6 @@ final readonly class EntryController
             $option,
             ['value' => true, 'label' => true, 'document' => true, 'code' => true],
         ), $found['options'])]);
-    }
-
-    /** @return array<string,mixed>|null Encargo do cartão: a ficha comum, com emissor e cartão já escolhidos */
-    private function cardCharge(FinanceContext $finance, int $cardId): ?array
-    {
-        $card = $cardId === 0 ? null : DB::table('corporate_cards as card')->join('suppliers', 'suppliers.id', '=', 'card.supplier_id')
-            ->join('people', 'people.id', '=', 'suppliers.person_id')->where('card.company_id', $finance->companyId)
-            ->where('card.active', true)->where('suppliers.active', true)->where('card.id', $cardId)
-            ->first(['card.id', 'suppliers.id as supplier_id', 'people.name', 'people.document']);
-
-        return $card === null ? null : [
-            'card_id' => (string) $card->id,
-            'counterparty' => ['value' => (string) $card->supplier_id, 'label' => $card->name, 'document' => $card->document],
-        ];
     }
 
     public function show(OrganizationContext $context, EntryDetailsQuery $details, int $id, string $direction): JsonResponse

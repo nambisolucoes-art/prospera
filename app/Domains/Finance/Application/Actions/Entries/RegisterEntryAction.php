@@ -9,6 +9,7 @@ use App\Domains\Finance\Application\Data\Entries\EntryInput;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\EntryComposition;
+use App\Domains\Finance\Domain\ValueObjects\EntryItem;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -143,6 +144,21 @@ final readonly class RegisterEntryAction
         int $submissionId,
     ): array {
         return $this->insert($context, $direction, $input, $composition, $submissionId, FinancialEntry::RENEGOTIATED, null);
+    }
+
+    /**
+     * Título de um faturamento de cartão. O item liquida a dívida e não é outra despesa: quem diz isso é a origem.
+     *
+     * @return array{entry:FinancialEntry,installments:array<string,int>}
+     */
+    public function billed(FinanceContext $context, EntryInput $input, int $submissionId): array
+    {
+        $direction = EntryDirection::Payable;
+        $this->assertPeriodOpen->execute($context, $input->issuedOn, 'issued_on');
+        $this->ensureCounterparty($context, $direction, $input->counterpartyId, 'counterparty_id');
+        $items = array_map(static fn (EntryItem $item): EntryItem => $item->billed(), $this->compose->execute($context, $direction, $input)->items);
+
+        return $this->insert($context, $direction, $input, new EntryComposition($items), $submissionId, FinancialEntry::CARD_BILL, null);
     }
 
     /** Taxa que a operadora descontou de um depósito. */

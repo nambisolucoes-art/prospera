@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 /** O que pode ser renegociado, o que impede o estorno e a cadeia de renegociações de um título (plano 005, seção 6.8). */
 final readonly class EntryRenegotiationQuery
 {
-    public const ORIGINS = ['manual', 'freight', FinancialEntry::RENEGOTIATED];
+    public const ORIGINS = ['manual', 'freight', FinancialEntry::RENEGOTIATED, FinancialEntry::CARD_BILL];
 
     /** @param iterable<InstallmentLockSource> $locks */
     public function __construct(#[Tag('finance.installment-lock')] private iterable $locks, private InstallmentReductionsQuery $reductions) {}

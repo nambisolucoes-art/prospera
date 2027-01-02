@@ -19,24 +19,26 @@ import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
 import { formatDate, formatTimestamp } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
+import { warn } from '@/utils/toast';
 import DepositDialog from '@/app/modules/finance/cards/DepositDialog';
+import { billsPath, type PreparedBill } from '@/app/modules/finance/corporate/CorporateCard.types';
 import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
 import { useSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
 import CounterpartyField from './CounterpartyField';
 import InstallmentChanges from './InstallmentChanges';
 import EntryItemNotes from './EntryItemNotes';
-import EntryAttachments from './EntryAttachments';
+import EntryAttachments, { PendingAttachments, sendAttachments } from './EntryAttachments';
 import EntryCharges, { type FreightState } from './EntryCharges';
 import EntryInstallments from './EntryInstallments';
 import EntryItems from './EntryItems';
 import { RenegotiationDialog, dealsOf } from './RenegotiationDetails';
 import SettlementEditor from './SettlementEditor';
 import SettlementHistory from './SettlementHistory';
-import { statusLabels, useEntryScope, wording, type CardCharge, type CounterpartyOption, type EntryDetails } from './Entry.types';
+import { statusLabels, useEntryScope, wording, type CounterpartyOption, type EntryDetails } from './Entry.types';
 import {
-  composeEntry, emptyInstallment, itemPayload, newKey, type ChargeKey, type InstallmentState, type ItemState, type Totals,
+  composeEntry, emptyInstallment, emptyItem, itemPayload, newKey, type ChargeKey, type InstallmentState, type ItemState, type Totals,
 } from './entryMath';
-import { newPayment, paymentChoices, settlementPayload, startSettlement, type Payable, type SettlementState } from './settlementMath';
+import { paymentChoices, settlementPayload, startBillingSettlement, startSettlement, type Payable, type SettlementState } from './settlementMath';
 import './Entries.css';
 
 const relationLabels = { freight: 'Despesa de frete', purchase: 'Compra de origem' };
@@ -48,9 +50,14 @@ function itemsOf(entry: EntryDetails): ItemState[] {
     item: row.item_id ? { value: row.item_id, label: row.description, unit: row.unit } as ItemState['item'] : null,
     discount: row.discount, freight: row.freight, other_costs: row.other_costs, other_expenses: row.other_expenses,
     plan_id: String(row.plan_id ?? ''), allocation: row.allocation.map(({ center_id, percent }) => ({ center_id, percent })),
-    document_number: row.document_number ?? '', complement: row.complement ?? '', seller_id: row.seller_id ?? '', removable: row.removable,
+    document_number: row.document_number ?? '', complement: row.complement ?? '', seller_id: row.seller_id ?? '', removable: row.removable && row.nature !== 'card_bill', billed: row.nature === 'card_bill',
   }));
 }
+
+// O faturamento tem um item só, com o cadastro do cartão e a soma dos registros marcados.
+const billedItem = ({ item, total }: PreparedBill): ItemState => ({
+  ...emptyItem(), item, description: item.label, unit_price: total, plan_id: String(item.plan_id ?? ''), allocation: item.allocation, removable: false, billed: true,
+});
 
 function totalsOf(entry?: EntryDetails): Totals {
   const sum = (key: 'discount' | ChargeKey) => entry?.modes?.[key] === 'general'
@@ -62,10 +69,12 @@ function totalsOf(entry?: EntryDetails): Totals {
 // Cópia de outro lançamento: o que foi vendido ou comprado, sem nada do que aconteceu depois.
 const copiedItems = (source: EntryDetails) => itemsOf(source).map((row) => ({ ...row, key: newKey(), id: undefined, removable: true, document_number: '' }));
 
-export default function EntryForm({ entry, charge, copy }: {
-  entry?: EntryDetails; charge?: CardCharge;
+export default function EntryForm({ entry, copy, billing, onBilled }: {
+  entry?: EntryDetails;
   // Lançamento de onde vêm os dados de um cadastro novo.
   copy?: EntryDetails;
+  // Registros marcados em Cartões a pagar. Salvar gera o título já quitado e fatura as compras.
+  billing?: PreparedBill; onBilled?: () => void;
 }) {
   const id = useId();
   const { direction, options, abilities, writable, text, focus, reload, settle } = useEntryScope();
@@ -77,13 +86,13 @@ export default function EntryForm({ entry, charge, copy }: {
   const form = useApiForm({});
   const { errors, processing } = form;
   const element = useRef<HTMLFormElement>(null);
-  const [counterparty, setCounterparty] = useState<CounterpartyOption | null>(source?.counterparty ?? charge?.counterparty ?? null);
-  const [issued, setIssued] = useState(source?.issued_on ?? charge?.bill?.on ?? options.today);
+  const [counterparty, setCounterparty] = useState<CounterpartyOption | null>(source?.counterparty ?? (billing ? { ...billing.supplier, document: null } : null));
+  const [issued, setIssued] = useState(source?.issued_on ?? billing?.issued_on ?? options.today);
   const [chosenCompetence, setCompetence] = useState(source?.competence);
-  const [description, setDescription] = useState(source?.description ?? '');
+  const [description, setDescription] = useState(source?.description ?? billing?.description ?? '');
   const [document, setDocument] = useState(entry?.document_number ?? '');
   const [notes, setNotes] = useState(source?.notes ?? '');
-  const [items, setItems] = useState<ItemState[]>(() => entry ? itemsOf(entry) : copy ? copiedItems(copy) : []);
+  const [items, setItems] = useState<ItemState[]>(() => entry ? itemsOf(entry) : copy ? copiedItems(copy) : billing ? [billedItem(billing)] : []);
   const [totals, setTotals] = useState(() => totalsOf(source));
   const [perItem, setPerItem] = useState(source !== undefined && source.modes?.freight === 'item'
     && toCents(source.charges) > 0);
@@ -94,17 +103,15 @@ export default function EntryForm({ entry, charge, copy }: {
   });
   const [rows, setRows] = useState<InstallmentState[]>(() => entry ? entry.installments.map((row) => ({
     key: `p${row.id}`, id: row.id, due_on: row.due_on, amount: row.amount, description: row.description ?? '',
-    document_number: row.document_number ?? '', payment_method_id: row.payment_method_id ?? '',
-    follows: entry.installments.length === 1 && row.amount === entry.net,
+    document_number: row.document_number ?? '', payment_method_id: row.payment_method_id ?? '', billed: row.billed,
+    follows: !row.billed && entry.installments.length === 1 && row.amount === entry.net,
   })) : copy ? copy.installments.map((row) => ({
     ...emptyInstallment(row.due_on, row.amount), description: row.description ?? '',
     payment_method_id: row.payment_method_id ?? '', follows: copy.installments.length === 1 && row.amount === copy.net,
-  })) : charge ? [{ ...emptyInstallment(charge.bill?.on ?? options.today), follows: true }] : []);
-  const [settling, setSettling] = useState(Boolean(charge));
-  const [settlement, setSettlement] = useState<SettlementState | undefined>(() => charge && {
-    ...startSettlement(charge.bill?.on ?? options.today, [], [], options, direction),
-    payments: [{ ...newPayment(options.methods.find(({ behavior }) => behavior === 'corporate_card')?.value), purchase: { corporate_card_id: charge.card_id, first_on: charge.bill?.cycle } }],
-  });
+  })) : billing ? [{ ...emptyInstallment(billing.due_on, billing.total), billed: true }] : []);
+  const [settling, setSettling] = useState(billing !== undefined);
+  const [settlement, setSettlement] = useState<SettlementState | undefined>(() => billing && startBillingSettlement(options.today, rows[0].key, billing.payment_account_id, options));
+  const [files, setFiles] = useState<File[]>([]);
   const [dialog, setDialog] = useState<'renegotiation'>();
   const [duplicates, setDuplicates] = useState<number[]>([]);
   const [touched, setTouched] = useState(false);
@@ -119,6 +126,8 @@ export default function EntryForm({ entry, charge, copy }: {
   const itemCharges = perItem;
   const compose = (list: ItemState[]) => composeEntry(list, totals, { generalDiscount, generalCharges: !itemCharges, charges: chargeKeys });
   const composition = compose(items);
+  // Itens comuns. No título de um faturamento, só eles recebem desconto, frete e acréscimos.
+  const free = items.filter(({ billed }) => !billed);
   const canceled = entry?.status === 'canceled';
   const readOnly = canceled || !writable || (entry ? !abilities.update : !abilities.create);
   const superseded = entry?.status === 'renegotiated';
@@ -139,7 +148,7 @@ export default function EntryForm({ entry, charge, copy }: {
   const settleNow = now && !now.selected.length && receivable.length ? { ...now, selected: [receivable[0].ref] } : now;
   const open = entry?.installments.some(({ status }) => status === 'open' || status === 'partial') ?? false;
   const linked = entry?.related.find((row) => row.relation === 'freight' && !row.canceled);
-  const { navigate, props: { auth } } = useApiPage();
+  const { props: { auth } } = useApiPage();
   const [depositOpened, setDepositOpened] = useState(false);
   const feeDeposit = entry?.origin === 'card_fee' && auth.permissions.includes('account.card-receivables.view')
     ? entry.settlements.find(({ kind }) => kind === 'card_clearing') : undefined;
@@ -208,13 +217,15 @@ export default function EntryForm({ entry, charge, copy }: {
 
   function payload(confirmation: Record<string, FormDataEntryValue>) {
     const mode = itemCharges ? 'item' : 'general';
+    const freightMode = free.length ? freight.mode : 'none';
     return {
       counterparty_id: counterparty ? Number(counterparty.value) : null, description: description.trim() || null, document_number: document || null, issued_on: issued, competence,
       notes: notes || null,
-      modes: { discount: generalDiscount ? 'general' : 'item', freight: mode, other_costs: mode, other_expenses: mode }, totals,
-      freight_mode: freight.mode, freight_treatment: freight.mode === 'none' ? null : freight.treatment || null,
+      modes: { discount: generalDiscount ? 'general' : 'item', freight: mode, other_costs: mode, other_expenses: mode },
+      totals: free.length ? totals : totalsOf(),
+      freight_mode: freightMode, freight_treatment: freightMode === 'none' ? null : freight.treatment || null,
       freight_included: freight.included,
-      freight_entry: freight.mode !== 'none' && freight.treatment === 'separate' && !linked && !freight.detached ? {
+      freight_entry: freightMode !== 'none' && freight.treatment === 'separate' && !linked && !freight.detached ? {
         supplier_id: freight.supplier ? Number(freight.supplier.value) : null, item_id: freight.item ? Number(freight.item.value) : null,
         due_on: freight.due_on, amount: freight.amount,
       } : null,
@@ -226,19 +237,22 @@ export default function EntryForm({ entry, charge, copy }: {
       })),
       ...(entry ? { version: entry.version, restricted: held } : {
         submission_key: submission, acknowledged: confirmation.acknowledged === '1',
-        settlement: settling && settleNow ? settlementPayload(settleNow, receivable, 'key', paymentChoices(options, direction)) : null,
+        settlement: settling && settleNow ? settlementPayload(settleNow, receivable, 'key', paymentChoices(options, direction, billing !== undefined)) : null,
       }),
+      ...(billing && { card_id: Number(billing.card_id), charges: billing.charges }),
     };
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (event.target !== event.currentTarget) return;
-    void form.submit(entry ? 'patch' : 'post', entry ? `${text.path}/${entry.id}` : text.path, { afterSave: async () => {
-      if (charge?.bill) {
-        setDirty(false);
-        await navigate(charge.bill.back);
-      } else await record?.saved();
+    void form.submit(entry ? 'patch' : 'post', entry ? `${text.path}/${entry.id}` : billing ? `${billsPath}/faturas` : text.path, { afterSave: async (result) => {
+      if (billing) {
+        const refused = files.length ? await sendAttachments(resolve(`${text.path}/${result.entry_id}/anexos`), files) : [];
+        if (refused.length) warn(`O faturamento foi salvo no lançamento ${result.number}, mas faltou anexar: ${refused.join(' ')}`);
+        onBilled?.();
+      }
+      await record?.saved();
     } }, payload(Object.fromEntries(new FormData(event.currentTarget))));
   }
 
@@ -261,11 +275,15 @@ export default function EntryForm({ entry, charge, copy }: {
           {feeDeposit && <CompactButton icon="fa-info" aria-haspopup="dialog" disabled={touched} title={touched ? 'Salve as alterações antes.' : undefined} onClick={() => setDepositOpened(true)}>Taxa do depósito {feeDeposit.number}</CompactButton>}
         </div>}
         {copy && <p className="entry-dialog__subject" role="status">Cópia do lançamento {copy.number}. Revise a emissão, a competência e os vencimentos: as datas são as do original.</p>}
+        {billing && <p className="entry-dialog__subject" role="status">{billing.card}, fatura {billing.reference}, {billing.charges.length === 1 ? '1 registro marcado' : `${billing.charges.length} registros marcados`}
+          {toCents(billing.credits) > 0 && `, com ${formatMoney(billing.credits)} de crédito abatido`}. Nada é gravado até salvar.</p>}
         {failures > 1 && <p role="alert" className="formField__error entry-failures">Confira os {failures} campos indicados.</p>}
         <MainFormSection title="Dados gerais" tourTarget="entry-data">
-          <Field label="Descrição" maxLength={180} value={description} readOnly={held} error={errors.description}
+          {(billing || entry?.billing) && <Field label="Origem" readOnly value="Faturamento de cartão"
+            info="Liquida compras que já foram lançadas como despesa. O valor do faturamento fica fora dos totalizadores." />}
+          <Field label="Descrição" maxLength={billing ? 120 : 180} value={description} readOnly={held} error={errors.description}
             placeholder={items[0]?.description || items[0]?.item?.label || 'Em branco, vale o nome do item'} onChange={(event) => { setDescription(event.target.value); corrected('description'); }} />
-          <CounterpartyField value={counterparty} disabled={frozen || entry?.counterparty_locked} error={errors.counterparty_id}
+          <CounterpartyField value={counterparty} disabled={frozen || entry?.counterparty_locked || billing !== undefined} error={errors.counterparty_id}
             onChange={(option) => { setCounterparty(option); corrected('counterparty_id'); }} />
           <DateField label="Emissão" required value={issued} disabled={frozen} onChange={(value) => { setIssued(value); corrected('issued_on'); }} error={errors.issued_on} />
           <DateField label="Competência" month required value={competence} disabled={frozen} error={errors.competence}
@@ -279,9 +297,9 @@ export default function EntryForm({ entry, charge, copy }: {
         <section className="business-form__section entry-table" aria-label="Itens" data-tour="entry-items">
           {frozen && entry ? <EntryItemNotes entry={entry} items={items} readOnly={held}
             errors={errors} onChange={(next) => { setItems(next); corrected('items'); }} /> : <EntryItems items={items} compose={compose} errors={errors} perItemCharges={itemCharges}
-            generalDiscount={generalDiscount} suggestedPrice={charge?.bill?.amount} onChange={(next) => { setItems(next); corrected('items'); }} />}
-          {payable && !frozen && <EntryCharges totals={totals} freight={freight} perItem={itemCharges} several={items.length > 1}
-            excessive={composition.gross > 0 && toCents(totals.discount) > composition.gross} linked={linked}
+            generalDiscount={generalDiscount} fixed={billing !== undefined} onChange={(next) => { setItems(next); corrected('items'); }} />}
+          {payable && !frozen && !billing && (!entry?.billing || free.length > 0) && <EntryCharges totals={totals} freight={freight} perItem={itemCharges} several={free.length > 1}
+            excessive={free.length > 0 && toCents(totals.discount) > composition.rows.reduce((sum, row, index) => items[index].billed ? sum : sum + row.gross, 0)} linked={linked}
             errors={errors} onTotals={(next) => { setTotals({ ...totals, ...next }); corrected('totals'); }}
             onFreight={(next) => { setFreight({ ...freight, ...next }); corrected('freight'); }} onPerItem={setPerItem} />}
         </section>
@@ -289,7 +307,7 @@ export default function EntryForm({ entry, charge, copy }: {
         <section className="business-form__section entry-table" aria-label="Parcelas" data-tour="entry-installments">
           <EntryInstallments installments={installments} net={net} issued={issued} details={entry?.installments ?? []}
             lastSequence={entry?.numbering_locked ? entry.last_sequence : undefined} focus={focus} errors={errors}
-            canceled={readOnly || superseded || entry?.origin === 'card_fee'} datesOnly={held} onChange={(next) => { setRows(next); corrected('installments'); }} />
+            canceled={readOnly || superseded || entry?.origin === 'card_fee'} datesOnly={held} fixed={billing !== undefined} onChange={(next) => { setRows(next); corrected('installments'); }} />
           {entry && <InstallmentChanges entry={entry} />}
           <TotalCards totals={[
             ...((entry?.locked ? toCents(entry.discount) + toCents(entry.charges) : composition.discount + composition.charges) > 0 ? [
@@ -301,7 +319,11 @@ export default function EntryForm({ entry, charge, copy }: {
           ]} />
         </section>
 
-        {!entry && abilities.settle && <ToggleSection label={text.now} checked={settling} tourTarget="entry-settle" onChange={toggleSettling}>
+        {billing && settleNow && <MainFormSection title="Pagamento" tourTarget="entry-settle">
+          <SettlementEditor billing installments={receivable} state={settleNow} errors={errors} onChange={(next) => { setSettlement(next); corrected('settlement'); }} />
+        </MainFormSection>}
+
+        {!entry && !billing && abilities.settle && <ToggleSection label={text.now} checked={settling} tourTarget="entry-settle" onChange={toggleSettling}>
           {settling && settleNow && (receivable.length ? <SettlementEditor installments={receivable} state={settleNow} errors={errors} onChange={(next) => { setSettlement(next); corrected('settlement'); }} />
             : <p className="formField__hint" role="status">Adicione uma parcela para registrar a baixa.</p>)}
         </ToggleSection>}
@@ -309,6 +331,8 @@ export default function EntryForm({ entry, charge, copy }: {
         {entry && <section className="business-form__section entry-history" data-tour="entry-history">
           <SettlementHistory entry={entry} touched={touched} onSaved={refresh} />
         </section>}
+
+        {billing && abilities.update && <PendingAttachments files={files} onChange={(next) => { setFiles(next); change(); }} />}
 
         {entry && <EntryAttachments entry={entry} readOnly={canceled || !writable || !abilities.update} />}
 
@@ -318,7 +342,7 @@ export default function EntryForm({ entry, charge, copy }: {
           </FormField>
         </div>
         {!entry && <AcknowledgeField errors={errors} />}
-        {errors._form && <p className="formField__error" role="alert">{errors._form}</p>}
+        {[errors.charges, errors.settlement, errors._form].filter(Boolean).map((message) => <p key={message} className="formField__error" role="alert">{message}</p>)}
         {form.conflict && <p className="entry-links business-form__control-start"><CompactButton icon="fa-refresh" onClick={() => void refresh()}>Carregar versão atual</CompactButton>
           <span className="formField__hint">O que você digitou será descartado.</span></p>}
         {readOnly ? <MainFormFooter>
