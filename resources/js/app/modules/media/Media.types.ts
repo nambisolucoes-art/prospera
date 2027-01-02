@@ -37,11 +37,6 @@ export function mediaBase(owner: MediaOwner) {
   return `@/${owner.type === 'company' ? 'empresa' : 'estabelecimento'}/${owner.code}/midia`;
 }
 
-export function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`;
-}
 
 export function formatDate(iso: string | null) {
   if (!iso) return '';

@@ -64,7 +64,7 @@ final readonly class PreparePaymentsAction
                 continue;
             }
             try {
-                $accountId = $handler->account($context, $line, $amount, $on, $field);
+                $accountId = $handler->account($context, $line, $amount, $on, $field, $flow);
                 $payments[] = new SettlementPayment(
                     amount: $amount,
                     methodName: $method->name,
@@ -74,7 +74,7 @@ final readonly class PreparePaymentsAction
                     accountName: $accounts->get($accountId),
                     reference: $line['reference'] ?? null,
                     handler: $handler,
-                    line: $line,
+                    line: [...$line, 'field' => $field],
                 );
             } catch (ValidationException $exception) {
                 $errors += array_map(static fn (array $messages): string => (string) $messages[0], $exception->errors());

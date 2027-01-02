@@ -32,8 +32,8 @@ final readonly class FinancialStatementCsv
         $shown = array_count_values(array_column($rows, 'date'));
         foreach ($rows as $row) {
             $amount = Money::of($row['amount']);
-            // O que a empresa deve ao cartão aparece positivo, como na tela.
-            $position = $nature === FinancialAccountNature::CardPayable ? Money::of($row['balance'])->negated() : Money::of($row['balance']);
+            // O que a empresa deve no cartão ou em cheques aparece positivo, como na tela.
+            $position = in_array($nature, [FinancialAccountNature::CardPayable, FinancialAccountNature::CheckPayable], true) ? Money::of($row['balance'])->negated() : Money::of($row['balance']);
             $file->write([
                 CarbonImmutable::parse($row['date'])->format('d/m/Y'), $row['type'], (string) $row['number'],
                 CsvFile::text($row['description']), CsvFile::text($row['counterparty']), CsvFile::text($row['document']),

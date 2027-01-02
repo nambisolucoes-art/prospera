@@ -116,13 +116,35 @@ final class FinancialDesk
         $principal ??= $this->balance($installment);
         $paid = $principal->plus($charges['interest'] ?? Money::zero())->plus($charges['fine'] ?? Money::zero())
             ->minus($charges['discount'] ?? Money::zero());
+
+        return $this->post($side, $entry, $on, [$this->direct($method, $account, $paid)], [
+            'id' => (int) $installment->id, 'principal' => $principal->decimal(),
+            ...array_map(static fn (Money $charge): string => $charge->decimal(), $charges),
+        ], $notes);
+    }
+
+    /**
+     * Baixa de uma parcela em várias formas, no valor da soma delas.
+     *
+     * @param  list<Payment>  $payments
+     */
+    public function settleWith(EntryDirection $side, int $entry, CarbonImmutable $on, array $payments, ?string $notes = null): int
+    {
+        return $this->post($side, $entry, $on, $payments, [
+            'id' => (int) $this->installments($entry)->firstWhere('sequence', 1)->id,
+            'principal' => Money::sum(array_map(static fn (array $payment): Money => Money::of($payment['amount']), $payments))->decimal(),
+        ], $notes);
+    }
+
+    /**
+     * @param  list<Payment>  $payments
+     * @param  array<string,int|string>  $installment
+     */
+    private function post(EntryDirection $side, int $entry, CarbonImmutable $on, array $payments, array $installment, ?string $notes): int
+    {
         $payload = [
             'settlement' => [
-                'effective_on' => $on->toDateString(), 'notes' => $notes, 'payments' => [$this->direct($method, $account, $paid)],
-                'installments' => [[
-                    'id' => (int) $installment->id, 'principal' => $principal->decimal(),
-                    ...array_map(static fn (Money $charge): string => $charge->decimal(), $charges),
-                ]],
+                'effective_on' => $on->toDateString(), 'notes' => $notes, 'payments' => $payments, 'installments' => [$installment],
             ],
             'version' => $this->version($entry), 'submission_key' => $this->key(),
         ];

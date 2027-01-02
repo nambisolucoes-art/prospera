@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Application\Actions\Entries;
 
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Finance\Application\Actions\Checks\EnsureCheckAccountsAction;
 use App\Domains\Finance\Application\Actions\Engine\LockFinancialResourcesAction;
 use App\Domains\Finance\Application\Actions\Engine\RunFinancialSubmissionAction;
 use App\Domains\Finance\Application\Actions\Settlements\PostSettlementAction;
@@ -24,6 +25,7 @@ final readonly class CreateEntryAction
         private PostSettlementAction $settle,
         private SettlementAccountsQuery $accounts,
         private LockFinancialResourcesAction $lock,
+        private EnsureCheckAccountsAction $checkAccounts,
     ) {}
 
     /**
@@ -41,8 +43,11 @@ final readonly class CreateEntryAction
             function (int $submissionId) use ($data, $node, $direction): array {
                 $context = $this->findContext->require($node->accountId);
                 if ($data->settlement !== null) {
+                    if ($data->settlement->hasChecks()) {
+                        $this->checkAccounts->execute($context);
+                    }
                     // As contas financeiras vêm antes do contador na ordem de travas.
-                    $this->lock->execute($context, [], $this->accounts->execute($context, $data->settlement));
+                    $this->lock->execute($context, [], $this->accounts->execute($context, $data->settlement), checkIds: $data->settlement->checkIds());
                 }
                 $result = $this->register->execute($context, $direction, $data->entry, $submissionId);
                 foreach ($data->settlement?->byDate() ?? [] as $settlement) {

@@ -80,8 +80,8 @@ class FinancialAccount extends Model implements Auditable
     {
         return [
             'normalized_name' => 'Derivado do nome, sem informação própria.',
-            'system_managed' => 'Marca das contas criadas por maquinetas e cartões.',
-            'technical_key' => 'Chave do Fundo Fixo.', 'opening_operation_id' => 'A operação tem auditoria própria.',
+            'system_managed' => 'Marca das contas criadas por maquinetas, cartões e cheques.',
+            'technical_key' => 'Chave do Fundo Fixo e das contas de cheques.', 'opening_operation_id' => 'A operação tem auditoria própria.',
         ];
     }
 
@@ -160,7 +160,7 @@ class FinancialAccount extends Model implements Auditable
         $bank = $nature->usesBank();
         $errors = [];
         if (! $this->system_managed && ! in_array($nature, FinancialAccountNature::selectable(), true)) {
-            $errors['type_id'] = 'Contas de cartão são criadas pelo sistema. Escolha outro tipo.';
+            $errors['type_id'] = 'Contas de cartão e de cheque são criadas pelo sistema. Escolha outro tipo.';
         }
         if (! $this->system_managed && $bank && $data->bankId === null) {
             $errors['bank_id'] = 'Selecione o banco.';
@@ -178,7 +178,7 @@ class FinancialAccount extends Model implements Auditable
             $errors['purpose'] = 'Informe a finalidade da conta.';
         }
         $natures = match ($nature) {
-            FinancialAccountNature::CardPayable => ['liability'],
+            FinancialAccountNature::CardPayable, FinancialAccountNature::CheckPayable => ['liability'],
             FinancialAccountNature::Transit => ['asset', 'liability'],
             default => ['asset'],
         };

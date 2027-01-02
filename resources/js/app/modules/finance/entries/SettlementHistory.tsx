@@ -18,6 +18,7 @@ import SettlementDialog from './SettlementDialog';
 import DepositDialog from '@/app/modules/finance/cards/DepositDialog';
 import CardReceivables from '@/app/modules/finance/cards/CardReceivables';
 import PurchaseCharges from '@/app/modules/finance/corporate/PurchaseCharges';
+import { checkText } from './settlementMath';
 import { useEntryScope, type EntryDetails, type SettlementDetails } from './Entry.types';
 
 // Baixas do lançamento. Cada linha abre a composição gravada na época.
@@ -80,11 +81,13 @@ export default function SettlementHistory({ entry, touched, onSaved }: {
             <div className="entry-details__tables">
               {row.installments.length > 0 && <InstallmentParts parts={row.installments} />}
               <FormTable label="Formas" title="Formas" columnCount={3} header={<>
-                <th scope="col">Forma</th><th scope="col">Caixa, banco ou cartão</th><th scope="col" className="entry-cell--end">Valor</th></>}>
+                <th scope="col">Forma</th><th scope="col">Conta, cartão ou cheque</th><th scope="col" className="entry-cell--end">Valor</th></>}>
                 {row.payments.map((payment) => <tr key={payment.id}>
                   <td>{payment.method}{payment.reference && <small className="entry-marks">{payment.card || payment.purchase ? 'Recibo' : 'Referência'} {payment.reference}</small>}</td>
                   <td>{payment.card ? `${payment.card.terminal}, ${payment.card.installments > 1 ? `${payment.card.installments}x` : payment.card.modality === 'credit' ? 'à vista' : 'débito'}`
-                    : payment.purchase ? `${payment.purchase.card}, ${payment.purchase.installments}x` : payment.account}</td>
+                    : payment.purchase ? `${payment.purchase.card}, ${payment.purchase.installments}x`
+                      : payment.check ? <>{checkText(payment.check)}<small className="entry-marks">Bom para {formatDate(payment.check.good_on)}{active && `, ${payment.check.status_label.toLowerCase()}`}</small></>
+                        : payment.account}</td>
                   <td className="entry-cell--end">{formatMoney(payment.amount)}</td></tr>)}
               </FormTable>
               {row.movements.length > 0 && <FormTable label="Movimentos" title="Movimentos" columnCount={2} header={<>

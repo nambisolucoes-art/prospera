@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Data\Settlements;
 
+use App\Domains\Finance\Application\Data\Checks\CheckInput;
 use App\Domains\Finance\Application\Data\Entries\EntryInput;
 use App\Domains\Finance\Domain\Enums\CardModality;
 use App\Support\Money;
@@ -39,8 +40,8 @@ final readonly class SettlementInput
     }
 
     /**
-     * Uma baixa por data de recebimento. Cada uma cobre as parcelas em ordem, com desconto, juros e multa na proporção
-     * do que recebeu.
+     * Uma baixa por data de recebimento e uma para cada cheque: a devolução de um estorna só a parte dele. Cada uma cobre as
+     * parcelas em ordem, com desconto, juros e multa na proporção do que recebeu.
      *
      * @return list<self>
      */
@@ -48,7 +49,8 @@ final readonly class SettlementInput
     {
         $groups = [];
         foreach ($this->payments as $index => $payment) {
-            $groups[$payment['effective_on'] ?? $this->effectiveOn->toDateString()][$index] = $payment;
+            $date = $payment['effective_on'] ?? $this->effectiveOn->toDateString();
+            $groups[$date.(isset($payment['check']) ? sprintf('|%03d', $index) : '')][$index] = $payment;
         }
         ksort($groups);
         $due = array_map(static fn (array $row): int => $row['principal']->minus($row['discount'])->plus($row['interest'])
@@ -56,12 +58,12 @@ final readonly class SettlementInput
         $paid = array_sum(array_map(static fn (array $row): int => Money::of($row['amount'])->cents, $this->payments));
         // Sem fechar a conta não há o que repartir: a baixa inteira segue e é recusada com a mensagem certa.
         if ($due === [] || count($groups) === 1 || $paid !== array_sum($due) || min($due) <= 0) {
-            return [new self(CarbonImmutable::parse((string) array_key_first($groups)), $this->notes, $this->installments, $this->payments)];
+            return [new self(self::groupDate((string) array_key_first($groups)), $this->notes, $this->installments, $this->payments)];
         }
 
         $covered = array_map(static fn (): int => 0, $due);
         $settlements = [];
-        foreach ($groups as $date => $payments) {
+        foreach ($groups as $group => $payments) {
             $left = array_sum(array_map(static fn (array $row): int => Money::of($row['amount'])->cents, $payments));
             $rows = [];
             foreach ($this->installments as $index => $row) {
@@ -80,10 +82,30 @@ final readonly class SettlementInput
                 $covered[$index] += $cash;
                 $left -= $cash;
             }
-            $settlements[] = new self(CarbonImmutable::parse((string) $date), $this->notes, $rows, $payments);
+            $settlements[] = new self(self::groupDate((string) $group), $this->notes, $rows, $payments);
         }
 
         return $settlements;
+    }
+
+    /** A chave do grupo começa pela data. */
+    private static function groupDate(string $group): CarbonImmutable
+    {
+        return CarbonImmutable::parse(substr($group, 0, 10));
+    }
+
+    public function hasChecks(): bool
+    {
+        return array_any($this->payments, static fn (array $row): bool => isset($row['check']));
+    }
+
+    /** @return list<int> Cheques já cadastrados, para travar na ordem */
+    public function checkIds(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (array $row): int => (int) ($row['check']['id'] ?? 0),
+            $this->payments,
+        )));
     }
 
     public function hasCharges(): bool
@@ -100,7 +122,10 @@ final readonly class SettlementInput
     /** @return list<int> Contas financeiras citadas, para travar na ordem. */
     public function financialAccountIds(): array
     {
-        $ids = array_map(static fn (array $row): int => (int) ($row['financial_account_id'] ?? 0), $this->payments);
+        $ids = array_map(
+            static fn (array $row): int => (int) ($row['financial_account_id'] ?? $row['check']['new']['financial_account_id'] ?? 0),
+            $this->payments,
+        );
         $ids = array_values(array_unique(array_filter($ids)));
         sort($ids);
 
@@ -143,13 +168,17 @@ final readonly class SettlementInput
             'settlement.payments' => ['required_with:settlement', 'array', 'min:1', 'max:50'],
             'settlement.payments.*.payment_method_id' => ['required', 'integer', 'min:1'],
             'settlement.payments.*.financial_account_id' => [
-                'nullable', 'required_without:settlement.payments.*.card', 'integer', 'min:1',
+                'nullable', 'required_without_all:settlement.payments.*.card,settlement.payments.*.check', 'integer', 'min:1',
             ],
             'settlement.payments.*.effective_on' => ['nullable', 'date_format:Y-m-d'],
             'settlement.payments.*.amount' => ['required', 'string', EntryInput::MONEY],
             'settlement.payments.*.reference' => ['nullable', 'string', 'max:120'],
             'settlement.payments.*.card' => ['nullable', 'array'],
             ...self::cardRules('settlement.payments.*.card'),
+            'settlement.payments.*.check' => ['nullable', 'array'],
+            'settlement.payments.*.check.id' => ['nullable', 'integer', 'min:1'],
+            'settlement.payments.*.check.new' => ['nullable', 'array'],
+            ...CheckInput::rules('settlement.payments.*.check.new.', 'required_with:settlement.payments.*.check.new'),
         ];
     }
 
@@ -171,6 +200,8 @@ final readonly class SettlementInput
             'settlement.payments.*.amount' => 'Informe o valor.',
             'settlement.payments.*.reference' => 'Use até 120 caracteres.',
             ...self::cardMessages('settlement.payments.*.card'),
+            'settlement.payments.*.check' => 'Selecione ou cadastre o cheque.',
+            ...CheckInput::messages('settlement.payments.*.check.new.'),
         ];
     }
 

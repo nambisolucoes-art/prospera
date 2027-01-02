@@ -334,7 +334,7 @@
 }
 
 .business-list__cell > .compact-note { overflow-wrap: anywhere; white-space: normal; }
-.business-list__cell .compact-note .tableLabel { max-width: 100%; white-space: normal; }
+.business-list__cell .compact-note .tableLabel { max-width: 100%; white-space: normal; overflow-wrap: break-word; padding-inline: 4px; letter-spacing: 0; }
 
 @media (max-width: 560px) {
   /* Nome longo cede lugar à nota de apoio, em vez de escondê-la. */

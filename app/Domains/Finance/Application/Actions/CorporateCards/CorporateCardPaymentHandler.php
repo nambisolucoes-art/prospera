@@ -28,8 +28,14 @@ final readonly class CorporateCardPaymentHandler implements SettlementPaymentHan
         return $direction === EntryDirection::Payable && $behavior === SettlementBehavior::CorporateCard;
     }
 
-    public function account(FinanceContext $context, array $line, Money $amount, CarbonImmutable $on, string $field): int
-    {
+    public function account(
+        FinanceContext $context,
+        array $line,
+        Money $amount,
+        CarbonImmutable $on,
+        string $field,
+        EntryDirection $flow,
+    ): int {
         return (int) $this->prepare->execute($context, (array) ($line['card'] ?? []), $amount, $on, $field.'.card')
             ->card->financial_account_id;
     }
@@ -40,6 +46,8 @@ final readonly class CorporateCardPaymentHandler implements SettlementPaymentHan
             'payment_id' => $paymentId, 'purchased_on' => $on->toDateString(), 'receipt' => $line['reference'] ?? null,
         ]);
     }
+
+    public function ensureReversible(int $paymentId): void {}
 
     public function ensureCorrectable(int $paymentId): void
     {

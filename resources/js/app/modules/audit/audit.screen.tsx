@@ -86,7 +86,7 @@ export default function Audit({
     return () => abort.abort();
   }, [selected, base]);
   return (
-    <ModuleLayout tenant={!platform} title="Auditoria">
+    <ModuleLayout tenant={!platform} title="Auditoria" records="list">
       <div data-tour="audit-list">
         <MainTable
           label="Auditoria"

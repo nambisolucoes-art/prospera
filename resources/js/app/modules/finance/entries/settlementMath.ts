@@ -1,6 +1,7 @@
 import { formatDate } from '@/utils/businessDates';
 import { allocateCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import type { Option } from '@/app/modules/finance/shared/Finance.types';
+import type { CheckDraft, CheckRow } from '@/app/modules/finance/checks/Check.types';
 import { newKey } from './entryMath';
 import type { CardKind, Direction, EntryDetails, EntryOptions, MethodOption, TerminalOption } from './Entry.types';
 
@@ -14,6 +15,7 @@ export type PaymentState = {
   card?: CardState;
   // Compra no cartão de crédito.
   purchase?: PurchaseState;
+  check?: CheckState;
   // Cancelamento no cartão: valor por repasse ou parcela, quando o operador muda a divisão.
   shares?: Record<number, string>;
 };
@@ -29,12 +31,15 @@ export type CycleRow = { closing_on: string; due_on: string; amount: string };
 export type PurchaseState = {
   corporate_card_id?: string; card_name?: string; installments?: number; first_on?: string; schedule?: CycleRow[]; same_day?: boolean; restored?: boolean;
 };
+// Cheque já cadastrado, com o que a linha mostra dele, ou os campos de um novo, que nasce junto com a baixa.
+export type ChosenCheck = Pick<CheckRow, 'id' | 'number' | 'bank' | 'holder' | 'good_on' | 'amount'>;
+export type CheckState = { chosen?: ChosenCheck; draft?: CheckDraft };
 // Formas que já executam a baixa deste lado, com as maquinetas e os cartões de crédito.
 export type PaymentChoices = { methods: MethodOption[]; terminals: TerminalOption[]; cards: Option[] };
 
 // O faturamento de um cartão só se paga com dinheiro em caixa ou banco.
 export function paymentChoices(options: EntryOptions, direction: Direction, direct = false): PaymentChoices {
-  const behaviors = direct ? ['direct'] : direction === 'receivable' ? ['direct', 'acquirer'] : ['direct', 'corporate_card'];
+  const behaviors = direct ? ['direct'] : direction === 'receivable' ? ['direct', 'acquirer', 'instrument'] : ['direct', 'corporate_card', 'instrument'];
   return { methods: options.methods.filter(({ behavior }) => behaviors.includes(behavior)), terminals: options.terminals, cards: options.corporate_cards };
 }
 
@@ -43,6 +48,19 @@ export const usesCard = (methods: { value: string; behavior?: string }[], method
 
 export const usesCorporateCard = (methods: { value: string; behavior?: string }[], method: string) =>
   methods.some(({ value, behavior }) => value === method && behavior === 'corporate_card');
+
+export const usesCheck = (methods: { value: string; behavior?: string }[], method: string) =>
+  methods.some(({ value, behavior }) => value === method && behavior === 'instrument');
+
+export const checkText = ({ number, bank, holder }: { number: string; bank?: string | null; holder: string }) =>
+  [`nº ${number}`, bank, holder].filter(Boolean).join(', ');
+
+// O valor de um cheque novo vai na própria linha da baixa.
+function checkPayload({ chosen, draft }: CheckState = {}) {
+  if (!draft) return { id: chosen?.id ?? null };
+  const { amount: _, ...fields } = draft;
+  return { new: Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, value || null])) };
+}
 
 // Compra como o servidor espera. Com um cartão só, ele já vem escolhido.
 // Ao corrigir uma baixa, a agenda gravada mantém as datas e acompanha o novo valor. Depois de ajustada à mão, vale o que foi digitado.
@@ -142,7 +160,8 @@ export function settlementPayload(state: SettlementState, installments: Payable[
         payment_method_id: method, amount: fromCents(numbers.payments[index]), reference: payment.reference || null,
         effective_on: payment.effective_on || state.effective_on,
         ...(usesCard(methods, method ?? '') ? { card: cardPayload(cardFor(methods, method ?? '', payment.card), terminals, numbers.payments[index]) }
-          : usesCorporateCard(methods, method ?? '') ? { card: purchasePayload(payment.purchase, cards, numbers.payments[index]) } : { financial_account_id: payment.financial_account_id || null }),
+          : usesCorporateCard(methods, method ?? '') ? { card: purchasePayload(payment.purchase, cards, numbers.payments[index]) }
+            : usesCheck(methods, method ?? '') ? { check: checkPayload(payment.check) } : { financial_account_id: payment.financial_account_id || null }),
       };
     }),
   };

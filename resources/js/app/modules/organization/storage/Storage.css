@@ -1,0 +1,21 @@
+/* Composição do espaço: a mesma cor na barra e na legenda. */
+.storage-usage { padding: 0 20px 20px; }
+.storage-usage__bar { display: flex; height: 14px; overflow: hidden; background: var(--bold-color-surface-alt); }
+.storage-usage__bar > i { min-width: 3px; }
+.storage-usage ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.storage-usage li { display: flex; align-items: center; gap: 6px; }
+.storage-usage li > i { width: 10px; height: 10px; border-radius: 50%; }
+.storage-usage b { color: var(--bold-color-heading); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.storage-usage [data-nature="logo"] { background: var(--bold-color-purple); }
+.storage-usage [data-nature="banner"] { background: var(--bold-color-warning); }
+.storage-usage [data-nature="gallery"] { background: var(--prospera-title-accent); }
+.storage-usage [data-nature="employee_photo"] { background: var(--bold-color-pink); }
+.storage-usage [data-nature="og_image"] { background: var(--prospera-lime); }
+.storage-usage [data-nature="receivable"] { background: var(--bold-color-success); }
+.storage-usage [data-nature="payable"] { background: var(--bold-color-danger); }
+.storage-usage [data-nature="removed"] { background: var(--bold-color-legacy-muted); }
+.storage-usage [data-nature="report_logo"] { background: var(--bold-color-custom); }
+.storage-usage [data-nature="unregistered"] { background: var(--bold-color-inverse); }
+
+@container (max-width: 780px) { .storage-usage { padding: 0 8px 12px; } }

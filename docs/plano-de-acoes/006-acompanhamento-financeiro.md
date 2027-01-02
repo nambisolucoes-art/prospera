@@ -39,7 +39,7 @@ Nenhuma etapa do plano foi retirada. Os lotes só mudam a ordem.
 | L6B | F13 | Tela Cartões a receber, compensação, taxa como despesa, devolução em cartão, carga inicial | L6A | Aprovado |
 | L7 | F16A, F16B | Cartões da empresa, compras, faturas, pagamento | L5 | Aprovado |
 | L8 | F14, F15 | Anexos, medições, chave do módulo, bancos da plataforma e homologação integrada | L6, L7 | Aprovado |
-| Fora | F17, F18 | Permuta, crédito, cheques, contestação, antecipação e multiempresa | Planos próprios | Não será feito agora |
+| Fora | F17, F18 | Permuta, crédito, contestação, antecipação e multiempresa | Planos próprios | Não será feito agora |
 
 ## Requisitos por lote
 
@@ -542,8 +542,14 @@ Das operações em lote ficaram os lançamentos `hl-`, `h3-`, `u3-`, `a3-`, `h4-
 
 Da revisão de cartões e movimentações ficaram contas, maquinetas e vendas `h6-`, `u6-`, `a6-`, `h7-`, `u7-`, `a7-`, `a8-` e `H8-`, com depósitos compensados, corrigidos e desfeitos, e os lançamentos para saldo `m1-`, estornados.
 
+## Controle de cheques
+
+Entregue em 02/01/2027 pelo [plano 008](008-controle-de-cheques.md), com auditoria independente, disputa simultânea em PostgreSQL e homologação no navegador em 1440, 390 e 320 px.
+
 ## Pendências reais
 
+- Cheques: um cheque quita um único título. As contas do sistema dos cheques ficam sem plano de contas, à espera do contador.
+- Cheques, não comprovado no navegador: reabrir o título direto de Depositado, perda de cheque Em carteira e isolamento com uma segunda conta real. Os testes automatizados cobrem o isolamento.
 - Estorno único, não comprovado pela interface: gravar Corrigir compensação com estorno descontado, estornar compras anteriores, manter o frete ao cancelar o lançamento e estornos simultâneos. A fatura vencida com data vermelha só foi conferida no código, porque a base local não tem uma.
 - Depósito que só tem venda estornada: a janela corrige data e taxa. Se o banco mostra outro valor, não há caminho próprio para acertá-lo.
 - Relatórios: 5.000 linhas reais e impressão em papel não foram testadas.
@@ -554,7 +560,7 @@ Da revisão de cartões e movimentações ficaram contas, maquinetas e vendas `h
 - Renegociação, não comprovado: leitor de tela e gravações simultâneas com volume.
 - Busca por nome presente em metade dos títulos, com 520 mil parcelas, leva de 2,7 a 2,9 s.
 - Quais planos de contas usar em cada conta financeira (C7) e contrapartida dos ajustes (C9): dependem do contador. A exigência já existe (T124).
-- Conta financeira sem módulo próprio ainda: dados de boleto, débito automático, cheques a compensar e adiantamento de fornecedor.
+- Conta financeira sem módulo próprio ainda: dados de boleto, débito automático e adiantamento de fornecedor.
 - Componentes da F2 ainda sem consumidor: criados no lote que os usar primeiro.
 - Ordem de travas no cadastro com baixa difere da 005, seção 4.5: contas antes da contraparte. O auditor não encontrou ciclo.
 - Resposta a bloqueio mútuo (problema 5): provada por simulação. Em 300 gravações simultâneas nenhum bloqueio mútuo ocorreu, então a resposta não foi exercitada de verdade.

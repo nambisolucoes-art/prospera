@@ -1,0 +1,110 @@
+.app-page--areas { --bold-sidebar-width: calc(var(--bold-sidebar-collapsed-width) + var(--bold-sidebar-panel-width)); }
+
+.sidebarAreas {
+  position: fixed;
+  top: var(--bold-header-height, var(--bold-topbar-height));
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+}
+
+.sidebarAreas__rail {
+  position: relative;
+  z-index: 1;
+  width: var(--bold-sidebar-collapsed-width);
+  height: 100%;
+  margin: 0;
+  padding: 20px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: var(--bold-color-navigation);
+  list-style: none;
+}
+
+.sidebarAreas__rail .sidebarAreas__area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  margin: 2px 0;
+  padding: 0 3px 0 0;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: #fff;
+  font-size: 19px;
+  text-decoration: none;
+}
+
+.sidebarAreas__rail .sidebarAreas__area:is(:hover, :focus) { color: var(--bold-color-navigation-accent); text-decoration: none; }
+.sidebarAreas__rail .sidebarAreas__area--pointed { color: var(--bold-color-navigation-accent); }
+.sidebarAreas__rail .sidebarAreas__area--open { background: var(--prospera-blue); }
+.sidebarAreas__rail .sidebarAreas__area--active { border-left-color: var(--bold-color-navigation-accent); color: var(--bold-color-navigation-accent); }
+
+.sidebarAreas :is(a, button):focus { outline: 0; }
+.sidebarAreas :is(a, button):focus-visible { outline: 2px solid var(--bold-color-navigation-accent); outline-offset: -3px; }
+
+/* O painel desliza de dentro da barra de ícones, nos dois modos. */
+.sidebarAreas__panel {
+  position: absolute;
+  inset-block: 0;
+  left: 100%;
+  width: var(--bold-sidebar-panel-width);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .25) transparent;
+  background: var(--prospera-blue);
+  transition: transform var(--bold-sidebar-transition), visibility var(--bold-sidebar-transition);
+}
+
+.sidebarAreas__panel[data-open="false"] { visibility: hidden; transform: translateX(-100%); }
+.sidebarAreas__panel .sidebarPrimary__menu { padding-block: 16px 30px; }
+.sidebarAreas__panel .menu-title {
+  margin: 0;
+  color: #a9b8c6;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.sidebarAreas__panel li.menu-title { margin-top: 10px; }
+.sidebarAreas__panel .sidebarPrimary__menu > ul > li > a { margin: 0; padding: 11px 17px; }
+.sidebarAreas__panel .sidebarPrimary__menu ul ul a { padding: 10px 8px 10px 42px; color: #c3ced8; }
+.sidebarAreas__panel .sidebarPrimary__menu ul ul li.active > a,
+.sidebarAreas__panel .sidebarPrimary__menu ul ul a:hover { color: var(--bold-color-navigation-accent); }
+
+.sidebarAreas__panel .has_sub > a::before {
+  display: inline-block;
+  width: 22px;
+  content: "\f114";
+  font-family: FontAwesome;
+}
+
+.sidebarAreas__panel .has_sub > a.subdrop::before { content: "\f115"; }
+
+/* Um grupo aberto não é a tela atual: só a pasta e a seta mudam. */
+.sidebarAreas__panel .sidebarPrimary__menu .has_sub > a,
+.sidebarAreas__panel .sidebarPrimary__menu .has_sub > a:is(.active, .subdrop) {
+  border-left-color: transparent;
+  background: transparent !important;
+  color: #fff !important;
+}
+
+.sidebarAreas__panel .has_sub > a::after {
+  float: right;
+  content: "\f107";
+  font-family: FontAwesome;
+  transition: transform var(--bold-sidebar-transition);
+}
+
+.sidebarAreas__panel .has_sub > a.subdrop::after { transform: rotate(180deg); }
+.app-page--sidebarCollapsed .sidebarAreas__panel { box-shadow: 4px 0 12px var(--bold-color-shadow); }
+
+@media (max-width: 767px) {
+  .app-page:not(.app-page--mobile-sidebar-open) > .sidebarAreas { display: none; }
+  .app-page--mobile-sidebar-open > .sidebarAreas { z-index: 60; animation: sidebarAreasOpen var(--bold-sidebar-transition); }
+}
+
+@keyframes sidebarAreasOpen { from { transform: translateX(calc(-1 * (100% + var(--bold-sidebar-panel-width)))); } }

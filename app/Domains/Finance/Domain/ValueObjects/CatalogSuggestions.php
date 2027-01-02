@@ -26,6 +26,7 @@ final class CatalogSuggestions
             new PaymentMethodDTO('Débito automático', null, $direct),
             new PaymentMethodDTO('Cartão de débito', SettlementBehavior::Acquirer, $direct, CardKind::Debit),
             new PaymentMethodDTO('Cartão de crédito', SettlementBehavior::Acquirer, SettlementBehavior::CorporateCard, CardKind::Credit),
+            new PaymentMethodDTO('Cheque', SettlementBehavior::Instrument, SettlementBehavior::Instrument),
             new PaymentMethodDTO('Retido pela operadora', null, SettlementBehavior::Withheld),
         ];
     }

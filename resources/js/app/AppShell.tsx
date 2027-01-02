@@ -8,6 +8,7 @@ import AppFooter from '@/components/AppFooter/AppFooter';
 import PageScrollbar from '@/components/PageScrollbar/PageScrollbar';
 import type { SidebarEntry } from '@/components/SidebarPrimary/SidebarPrimary.types';
 import SidebarPrimary from '@/components/SidebarPrimary/SidebarPrimary';
+import SidebarAreas from '@/components/SidebarPrimary/SidebarAreas';
 import TopBarPrimary from '@/components/TopBarPrimary/TopBarPrimary';
 import '@/styles/reset.css';
 import '@/styles/tokens.css';
@@ -27,7 +28,7 @@ type LayoutOverride = {
 
 export default function AppShell({ children, navigation, layout, standalone = false }: {
   children: ReactNode | ((sidebar: SidebarState) => ReactNode);
-  navigation: { entries: SidebarEntry[]; currentKey?: string };
+  navigation: { entries: SidebarEntry[]; currentKey?: string; areas?: boolean };
   layout?: LayoutOverride;
   standalone?: boolean;
 }): JSX.Element {
@@ -60,7 +61,7 @@ export default function AppShell({ children, navigation, layout, standalone = fa
     <Suspense fallback={null}>
       <RouteReady pathname={pathname} />
       {standalone ? (typeof children === 'function' ? children(sidebar) : children) : (
-        <div key={layout?.key ?? 'primary'} className={`app-page ${activeSidebarCollapsed ? 'app-page--sidebarCollapsed' : ''} ${mobileSidebarOpen ? 'app-page--mobile-sidebar-open' : ''} ${layout ? 'app-page--layout' : ''} ${layout?.smallMenu ? 'app-page--menuSmall' : ''}`}>
+        <div key={layout?.key ?? 'primary'} className={`app-page ${activeSidebarCollapsed ? 'app-page--sidebarCollapsed' : ''} ${mobileSidebarOpen ? 'app-page--mobile-sidebar-open' : ''} ${layout ? 'app-page--layout' : ''} ${navigation.areas ? 'app-page--areas' : ''} ${layout?.smallMenu ? 'app-page--menuSmall' : ''}`}>
           <button type="button" className="app-page__skip" onClick={() => content.current?.focus()}>Ir para o conteúdo</button>
           <AppHeader>
             <AccountInspectionBanner />
@@ -75,9 +76,14 @@ export default function AppShell({ children, navigation, layout, standalone = fa
           </AppHeader>
           {mobileSidebarOpen && <button type="button" className="app-page__sidebar-backdrop" aria-label="Fechar menu lateral"
             onClick={() => { closeMobile(); document.getElementById('primary-sidebar-toggle')?.focus(); }} />}
-          <SidebarPrimary collapsed={activeSidebarCollapsed} currentItemKey={navigation.currentKey} entries={navigation.entries}
-            smallMenu={!sidebar.mobile && layout?.smallMenu} header={layout?.sidebarHeader}
-            onNavigate={sidebar.mobile ? closeMobile : undefined} />
+          {navigation.areas ? (
+            <SidebarAreas collapsed={activeSidebarCollapsed} currentItemKey={navigation.currentKey} entries={navigation.entries}
+              onNavigate={sidebar.mobile ? closeMobile : undefined} />
+          ) : (
+            <SidebarPrimary collapsed={activeSidebarCollapsed} currentItemKey={navigation.currentKey} entries={navigation.entries}
+              smallMenu={!sidebar.mobile && layout?.smallMenu} header={layout?.sidebarHeader}
+              onNavigate={sidebar.mobile ? closeMobile : undefined} />
+          )}
 
           <main ref={content} tabIndex={-1} className="app-content-placeholder" aria-label="Conteúdo principal">
             <div className="app-content-placeholder__inner">

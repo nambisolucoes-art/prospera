@@ -6,6 +6,7 @@ namespace App\Domains\Finance\Application\Actions\Accounts;
 
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use App\Domains\Audit\Application\Actions\AuditLog;
+use App\Domains\Finance\Application\Queries\Checks\CheckUsage;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Contracts\FinancialAccountDependency;
 use App\Domains\Finance\Domain\Models\FinancialAccount;
@@ -20,6 +21,7 @@ final readonly class DeleteFinancialAccountAction
     public function __construct(
         private FindFinanceContextQuery $findContext,
         #[Tag('finance.account-dependency')] private iterable $dependencies,
+        private CheckUsage $checks,
     ) {}
 
     public function execute(AccessNode $node, int $id): void
@@ -44,6 +46,10 @@ final readonly class DeleteFinancialAccountAction
                 if ($reason !== null) {
                     throw ValidationException::withMessages(['_form' => 'Não é possível excluir: '.$reason.'.']);
                 }
+            }
+            $history = $this->checks->deletionBlock($account->id);
+            if ($history !== null) {
+                throw ValidationException::withMessages(['_form' => 'Não é possível excluir: '.$history.'.']);
             }
             $account->delete();
         });

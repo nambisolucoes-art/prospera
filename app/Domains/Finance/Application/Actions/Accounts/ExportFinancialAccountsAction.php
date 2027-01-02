@@ -42,7 +42,7 @@ final readonly class ExportFinancialAccountsAction
         foreach (ListFinancialAccountsQuery::groups() as ['key' => $key, 'label' => $label]) {
             $rows = array_values(array_filter($found['accounts'], static fn (array $account): bool => $account['group'] === $key));
             if ($rows !== []) {
-                $payable = $key === 'card_payable';
+                $payable = in_array($key, ['card_payable', 'check_payable'], true);
                 $groups[] = [
                     'label' => $label,
                     'total' => $found['totals'] === null ? null : self::shown($found['totals'][$key], $payable),
@@ -95,7 +95,7 @@ final readonly class ExportFinancialAccountsAction
         ];
     }
 
-    /** O cartão a pagar guarda a dívida negativa; no papel, como na tela, ela aparece como valor a pagar. */
+    /** O cartão e o cheque a pagar guardam a dívida negativa; no papel, como na tela, ela aparece como valor a pagar. */
     private static function shown(string $value, bool $inverted): Money
     {
         $money = Money::of($value);

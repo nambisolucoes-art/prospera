@@ -59,6 +59,7 @@ final readonly class FinancialStatementController
                 array_values($page['rows']->items()),
                 Gate::allows('account.card-receivables.view', $node),
                 Gate::allows('account.card-bills.view', $node),
+                Gate::allows('account.checks.view', $node),
             )),
             'summary' => $summary,
             'accounts' => $options,

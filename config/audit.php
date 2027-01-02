@@ -49,6 +49,7 @@ return [
         'card-sale' => 'Venda no cartão',
         'card-clearing' => 'Depósito de cartão',
         'corporate-card' => 'Cartão de crédito',
+        'financial-check' => 'Cheque',
         'card-brand' => 'Bandeira de cartão',
         'card-bill' => 'Fatura de cartão',
         'corporate-purchase' => 'Compra no cartão de crédito',
@@ -93,6 +94,9 @@ return [
         'bill-payment-reversed' => 'Estorno de pagamento de fatura',
         'credit-refunded' => 'Reembolso do emissor',
         'reschedule-undone' => 'Mudança de vencimento desfeita',
+        'check-returned' => 'Devolução de cheque',
+        'check-lost' => 'Perda de cheque',
+        'check-reversed' => 'Estorno de cheque',
         'catalog-synchronized' => 'Sincronização',
     ],
     // Origem da operação: quem a executou, não o nó organizacional afetado.

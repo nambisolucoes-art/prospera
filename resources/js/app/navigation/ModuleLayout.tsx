@@ -84,7 +84,7 @@ export default function ModuleLayout({
   }
 
   return (
-    <AppShell navigation={{ entries: navigation, currentKey }}>
+    <AppShell navigation={{ entries: navigation, currentKey, areas: tenant && inAccount }}>
       <Head title={title} />
       {!records && (
         <div className={headerClassName}>
@@ -111,14 +111,9 @@ export default function ModuleLayout({
 
 /** Os itens do menu usam @/ e ~/; o endereço final segue a conta e a unidade desta aba. */
 export function resolveEntries(entries: SidebarEntry[], url: string): SidebarEntry[] {
-  return entries.map((entry) => {
-    if ('title' in entry) return entry;
-    return {
-      ...entry,
-      href: entry.href ? contextualUrl(entry.href, url) : undefined,
-      children: entry.children === undefined ? undefined : entry.children.map((child) => ({
-        ...child, href: child.href ? contextualUrl(child.href, url) : undefined,
-      })),
-    };
-  });
+  return entries.map((entry) => ('title' in entry ? entry : {
+    ...entry,
+    href: entry.href ? contextualUrl(entry.href, url) : undefined,
+    children: entry.children && resolveEntries(entry.children, url),
+  }));
 }

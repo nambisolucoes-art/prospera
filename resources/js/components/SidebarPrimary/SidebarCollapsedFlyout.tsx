@@ -1,5 +1,5 @@
 import type { SidebarItem } from './SidebarPrimary.types';
-import { hasActiveDescendant } from './SidebarPrimary.helpers';
+import { hasActiveDescendant, isSidebarItem } from './SidebarPrimary.helpers';
 import { joinClassNames } from '@/utils/joinClassNames';
 
 interface SidebarCollapsedFlyoutProps {
@@ -37,7 +37,7 @@ function FlyoutItems({
 
             {hasChildren ? (
               <ul className="list-unstyled sidebarPrimary__collapsedNestedMenu">
-                <FlyoutItems currentItemKey={currentItemKey} openKeyList={openKeyList} entries={entry.children ?? []} onItemClick={onItemClick} />
+                <FlyoutItems currentItemKey={currentItemKey} openKeyList={openKeyList} entries={entry.children?.filter(isSidebarItem) ?? []} onItemClick={onItemClick} />
               </ul>
             ) : null}
           </li>
@@ -57,7 +57,7 @@ export default function SidebarCollapsedFlyout({
   onMouseEnter,
   onMouseLeave
 }: SidebarCollapsedFlyoutProps): JSX.Element {
-  const children = item.children ?? [];
+  const children = item.children?.filter(isSidebarItem) ?? [];
   return (
     <div
       id={`sidebar-flyout-${item.key}`}

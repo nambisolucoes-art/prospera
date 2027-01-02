@@ -229,7 +229,8 @@ final readonly class FinancialStatementPdf
         bool $wide,
     ): void {
         [$credits, $debits, $balance] = $nature->statementWords();
-        $card = $nature === FinancialAccountNature::CardReceivable || $nature === FinancialAccountNature::CardPayable;
+        // Cartões e cheques têm palavras próprias no lugar de créditos e débitos.
+        $named = $nature->statementWords()[0] !== 'Créditos';
         // Largura do quadro, borda direita do rótulo e borda direita do valor.
         [$width, $label, $value] = $wide ? [380, 200, 360] : [264, 168, 258];
         $movement = array_map(fn (array $row): array => [
@@ -237,8 +238,8 @@ final readonly class FinancialStatementPdf
         ], $composition);
         $position = array_map(fn (array $row): array => [$this->wrap($row[0].':', $label - 6, true), $row[1]], [
             [$balance.' anterior em '.$filters->from->subDay()->format('d/m/Y'), $this->position($summary['opening'], $nature)],
-            [$card ? $credits : 'Total de créditos', $this->money(Money::of($summary['credits']))],
-            [$card ? $debits : 'Total de débitos', $this->money(Money::of($summary['debits'])->negated())],
+            [$named ? $credits : 'Total de créditos', $this->money(Money::of($summary['credits']))],
+            [$named ? $debits : 'Total de débitos', $this->money(Money::of($summary['debits'])->negated())],
             [$balance.' final em '.$filters->to->format('d/m/Y'), $this->position($summary['closing'], $nature)],
         ]);
         $measure = static fn (array $lines, float $step): float => 30
@@ -318,7 +319,7 @@ final readonly class FinancialStatementPdf
     {
         $balance = Money::of($value);
 
-        return $this->money($nature === FinancialAccountNature::CardPayable ? $balance->negated() : $balance);
+        return $this->money(in_array($nature, [FinancialAccountNature::CardPayable, FinancialAccountNature::CheckPayable], true) ? $balance->negated() : $balance);
     }
 
     /** Sem o símbolo: a coluna inteira é em reais. */

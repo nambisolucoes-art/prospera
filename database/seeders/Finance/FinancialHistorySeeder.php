@@ -8,6 +8,7 @@ use App\Domains\Access\Domain\ValueObjects\AccessNode;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Finance\Scenario\Agenda;
+use Database\Seeders\Finance\Scenario\CheckStories;
 use Database\Seeders\Finance\Scenario\CorporateCardPurchases;
 use Database\Seeders\Finance\Scenario\CounterSales;
 use Database\Seeders\Finance\Scenario\CustomerInvoices;
@@ -68,6 +69,7 @@ final class FinancialHistorySeeder extends Seeder
             $cards,
         ];
         (new Stories($desk, $agenda, $treasury, $cards, $today))->schedule();
+        (new CheckStories($desk, $agenda, $treasury, $today))->schedule();
 
         for ($day = $start; $day->lessThanOrEqualTo($today); $day = $day->addDay()) {
             $desk->startDay($day);

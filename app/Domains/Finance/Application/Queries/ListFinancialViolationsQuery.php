@@ -6,6 +6,7 @@ namespace App\Domains\Finance\Application\Queries;
 
 use App\Domains\Finance\Application\Queries\Cards\CardPositionQuery;
 use App\Domains\Finance\Application\Queries\Cards\ListCardViolationsQuery;
+use App\Domains\Finance\Application\Queries\Checks\ListCheckViolationsQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListCorporateViolationsQuery;
 use App\Domains\Finance\Domain\Models\FinancialEntryAttachment;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,12 @@ use Illuminate\Support\Facades\Storage;
 /** Conferências do motor (plano 005, seção 4.3), somente leitura. */
 final readonly class ListFinancialViolationsQuery
 {
-    public function __construct(private CardPositionQuery $cards, private ListCardViolationsQuery $clearings, private ListCorporateViolationsQuery $corporate) {}
+    public function __construct(
+        private CardPositionQuery $cards,
+        private ListCardViolationsQuery $clearings,
+        private ListCorporateViolationsQuery $corporate,
+        private ListCheckViolationsQuery $checks,
+    ) {}
 
     /** @return list<string> */
     public function execute(): array
@@ -27,7 +33,7 @@ final readonly class ListFinancialViolationsQuery
         }
         $zeroSum = DB::table('financial_operations as operation')
             ->join('financial_movements as movement', 'movement.operation_id', '=', 'operation.id')
-            ->whereIn('operation.kind', ['transfer', 'card_bill_payment', 'card_credit_refund'])
+            ->whereIn('operation.kind', ['transfer', 'card_bill_payment', 'card_credit_refund', 'check_deposit', 'check_clearing'])
             ->groupBy('operation.id')->havingRaw('ROUND(SUM(movement.amount), 2) <> 0')->pluck('operation.id');
         foreach ($zeroSum as $id) {
             $found[] = "Operação #{$id}: as pontas não se anulam.";
@@ -179,7 +185,7 @@ final readonly class ListFinancialViolationsQuery
         foreach ($sales as $id) {
             $found[] = "Venda no cartão #{$id}: não confere com a baixa.";
         }
-        foreach ([...$this->clearings->execute(), ...$this->corporate->execute()] as $message) {
+        foreach ([...$this->clearings->execute(), ...$this->corporate->execute(), ...$this->checks->execute()] as $message) {
             $found[] = $message;
         }
 

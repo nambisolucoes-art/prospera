@@ -1,6 +1,6 @@
 # Financeiro
 
-Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pagar; Formas de pagamento e recebimento, maquinetas, cartões, bancos e tipos de conta; Contas financeiras e movimentações; Extrato; Configurações do financeiro.
+Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pagar; Controle de cheques; Formas de pagamento e recebimento, maquinetas, cartões, bancos e tipos de conta; Contas financeiras e movimentações; Extrato; Configurações do financeiro.
 
 | Tela | Alvo | Orientação |
 | --- | --- | --- |
@@ -20,6 +20,11 @@ Artigos de ajuda: Contas a receber e a pagar; Cartões a receber; Cartões a pag
 | Cartões a receber | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir. |
 | Cartões a pagar | `card-bills-months` | Cada mês, com o que falta faturar e o que já foi faturado. Clicar mostra só as compras dele. |
 | Cartões a pagar | Lista padrão | Escolha o cartão para ver as compras dele. Marque as que vieram na fatura e use Faturar, à direita, para abrir o título em Contas a pagar. |
+| Controle de cheques | Lista padrão | Busque por número, titular, cliente ou fornecedor e filtre por situação. Marque os cheques e escolha a operação em Ações. |
+| Controle de cheques | `business-more-filters` | Abra a faixa para filtrar por tipo, banco, conta atual e período e mudar a ordem. |
+| Controle de cheques | `business-overview` | Veja os totais do filtro inteiro, em todas as páginas. Cada cheque entra só na situação em que está. |
+| Controle de cheques | `checks-export` | O PDF abre em outra guia e o CSV baixa a planilha. Os dois seguem os filtros da tela. |
+| Controle de cheques | `check-form` | Escolha o tipo primeiro. No cheque próprio, banco e agência vêm da conta bancária. No de terceiro, informe os dados impressos nele. |
 | Contas financeiras | `financial-accounts-totals` | Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje. |
 | Contas financeiras | `financial-accounts` | Cada cartão mostra o saldo e o movimento do período. Passe o mouse para ver os botões de extrato, transferência e edição. |
 | Contas financeiras | `financial-accounts-export` | O PDF abre em outra guia e o CSV baixa a planilha. Os dois seguem o período, o tipo e as inativas da tela. |

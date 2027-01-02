@@ -23,7 +23,14 @@ interface SettlementPaymentHandler
      *
      * @param  array<string,mixed>  $line
      */
-    public function account(FinanceContext $context, array $line, Money $amount, CarbonImmutable $on, string $field): int;
+    public function account(
+        FinanceContext $context,
+        array $line,
+        Money $amount,
+        CarbonImmutable $on,
+        string $field,
+        EntryDirection $flow,
+    ): int;
 
     /**
      * Cria o que nasce da baixa, como recebíveis ou parcelas de cartão.
@@ -32,8 +39,14 @@ interface SettlementPaymentHandler
      */
     public function registered(FinanceContext $context, int $paymentId, array $line, Money $amount, CarbonImmutable $on): void;
 
-    /** Recusa a correção dos dados quando algo que nasceu da baixa já seguiu adiante. O estorno nunca é recusado por isso. */
+    /** Recusa a correção dos dados quando algo que nasceu da baixa já seguiu adiante. */
     public function ensureCorrectable(int $paymentId): void;
+
+    /**
+     * Recusa o estorno quando a baixa precisa esperar outra operação ser desfeita. Só o cheque depositado, compensado ou
+     * repassado: no cartão, o que já seguiu adiante vira ajuste.
+     */
+    public function ensureReversible(int $paymentId): void;
 
     /** Desfaz o que nasceu da baixa. O que já seguiu adiante vira ajuste com a operadora ou crédito do emissor. */
     public function reversed(FinanceContext $context, int $paymentId, int $operationId): void;

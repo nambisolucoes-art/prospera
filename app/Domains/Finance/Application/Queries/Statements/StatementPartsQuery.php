@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Application\Queries\Statements;
 
 use App\Domains\Finance\Application\Queries\Cards\CardReceivableSourceQuery;
+use App\Domains\Finance\Application\Queries\Checks\OperationChecksQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporateChargeQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListCardChargesQuery;
 use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
@@ -15,11 +16,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * O que compõe cada linha do extrato: vendas de um depósito de cartão, compras de uma fatura paga e parcelas de uma baixa
- * com várias. Lido de uma vez para todas as linhas. A soma das partes é sempre o valor da linha.
+ * O que compõe cada linha do extrato: vendas de um depósito de cartão, compras de uma fatura paga, parcelas de uma baixa
+ * com várias e o cheque recebido, depositado ou compensado. Lido de uma vez para todas as linhas. A soma das partes é sempre o valor da linha.
  */
 final readonly class StatementPartsQuery
 {
+    public function __construct(private OperationChecksQuery $checks) {}
+
     /**
      * @param  list<array<string,mixed>>  $rows
      * @return array<int,list<array{name:string,note:string,amount:string,entry?:array{direction:string,installment_id:int}}>> Pelo movimento
@@ -30,6 +33,7 @@ final readonly class StatementPartsQuery
         array $rows,
         bool $deposits,
         bool $bills,
+        bool $checks,
     ): array {
         $operations = static fn (OperationKind $kind): array => array_values(array_unique(array_map(
             static fn (array $row): int => $row['original_id'] ?? $row['operation_id'],
@@ -39,7 +43,14 @@ final readonly class StatementPartsQuery
         $payments = $bills ? $operations(OperationKind::CardBillPayment) : [];
         $settlements = $operations(OperationKind::Settlement);
         $installments = $settlements === [] ? [] : $this->installments($account, $settlements);
-        $found = $installments + ($clearings === [] ? [] : $this->deposits($account, $nature, $clearings))
+        $instruments = $checks
+            ? $this->checks($account, $settlements, [...$operations(OperationKind::CheckDeposit), ...$operations(OperationKind::CheckClearing)]) : [];
+        foreach (array_intersect_key($installments, $instruments) as $operation => $list) {
+            $installments[$operation] = array_map(static fn (array $part): array => [
+                ...$part, 'note' => $part['note'].', '.lcfirst($instruments[$operation][0]['name']),
+            ], $list);
+        }
+        $found = $installments + $instruments + ($clearings === [] ? [] : $this->deposits($account, $nature, $clearings))
             + ($payments === [] ? [] : $this->bills($account, $nature, $payments));
         $parts = [];
         foreach ($rows as $row) {
@@ -87,6 +98,31 @@ final readonly class StatementPartsQuery
         }
 
         return array_filter($found, static fn (array $parts): bool => count($parts) > 1);
+    }
+
+    /**
+     * O cheque de cada baixa, depósito ou compensação. Nos dois últimos, leva ao título que ele quitou.
+     *
+     * @param  list<int>  $settlements
+     * @param  list<int>  $moves
+     * @return array<int,list<array{name:string,note:string,amount:string,entry?:array{direction:string,installment_id:int}}>>
+     */
+    private function checks(FinancialAccount $account, array $settlements, array $moves): array
+    {
+        $titles = $this->checks->titles($account->company_id, $moves);
+        $found = [];
+        foreach ($this->checks->execute($account->company_id, [...$settlements, ...$moves]) as $operation => $check) {
+            $title = $titles[$operation] ?? null;
+            $part = [
+                'name' => 'Cheque '.OperationChecksQuery::text($check),
+                'note' => 'Bom para '.CarbonImmutable::parse($check['good_on'])->format('d/m/Y').($title === null ? '' : ', título '.$title['number']),
+                'amount' => $check['amount'],
+            ];
+            $found[$operation][] = $title === null ? $part
+                : [...$part, 'entry' => ['direction' => $title['direction'], 'installment_id' => $title['installment_id']]];
+        }
+
+        return $found;
     }
 
     /**

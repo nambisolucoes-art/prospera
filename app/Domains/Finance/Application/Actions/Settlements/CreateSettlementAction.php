@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Application\Actions\Settlements;
 
 use App\Domains\Access\Domain\ValueObjects\AccessNode;
+use App\Domains\Finance\Application\Actions\Checks\EnsureCheckAccountsAction;
 use App\Domains\Finance\Application\Actions\Engine\EnsureFinancialBalancesAction;
 use App\Domains\Finance\Application\Actions\Engine\LockFinancialResourcesAction;
 use App\Domains\Finance\Application\Actions\Engine\RunFinancialSubmissionAction;
@@ -27,6 +28,7 @@ final readonly class CreateSettlementAction
         private UndoSettlementAction $undo,
         private EnsureFinancialBalancesAction $ensureBalances,
         private SettlementAccountsQuery $accounts,
+        private EnsureCheckAccountsAction $checkAccounts,
     ) {}
 
     /**
@@ -52,10 +54,14 @@ final readonly class CreateSettlementAction
                 $entry = FinancialEntry::lockVersion($context->companyId, $direction, $entryId, $data->version);
                 $entry->ensureActive();
                 $posted = [];
+                if ($data->settlement->hasChecks()) {
+                    $this->checkAccounts->execute($context);
+                }
                 $this->lock->execute(
                     $context,
                     $data->replacesId === null ? [] : [$data->replacesId],
                     $this->accounts->execute($context, $data->settlement),
+                    checkIds: $data->settlement->checkIds(),
                 );
                 if ($data->replacesId !== null) {
                     $reversal = $this->undo->execute(
@@ -70,7 +76,7 @@ final readonly class CreateSettlementAction
                     );
                     $posted[] = $reversal->id;
                 }
-                // Formas com datas diferentes viram uma baixa por data. A primeira é a que substitui a corrigida.
+                // Formas com datas diferentes viram uma baixa por data, e cada cheque tem a sua. A primeira é a que substitui a corrigida.
                 $operations = [];
                 foreach ($data->settlement->byDate() as $settlement) {
                     $operations[] = $this->post->execute(

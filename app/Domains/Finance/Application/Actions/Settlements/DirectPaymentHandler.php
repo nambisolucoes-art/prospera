@@ -22,8 +22,14 @@ final readonly class DirectPaymentHandler implements SettlementPaymentHandler
         return $behavior === SettlementBehavior::Direct;
     }
 
-    public function account(FinanceContext $context, array $line, Money $amount, CarbonImmutable $on, string $field): int
-    {
+    public function account(
+        FinanceContext $context,
+        array $line,
+        Money $amount,
+        CarbonImmutable $on,
+        string $field,
+        EntryDirection $flow,
+    ): int {
         $id = (int) ($line['financial_account_id'] ?? 0);
         $account = DB::table('financial_accounts')
             ->join('financial_account_types', 'financial_account_types.id', '=', 'financial_accounts.type_id')
@@ -38,6 +44,8 @@ final readonly class DirectPaymentHandler implements SettlementPaymentHandler
     }
 
     public function registered(FinanceContext $context, int $paymentId, array $line, Money $amount, CarbonImmutable $on): void {}
+
+    public function ensureReversible(int $paymentId): void {}
 
     public function ensureCorrectable(int $paymentId): void {}
 

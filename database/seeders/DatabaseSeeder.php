@@ -16,6 +16,7 @@ use Database\Seeders\Items\CostCenterSeeder;
 use Database\Seeders\Items\ItemSeeder;
 use Database\Seeders\Organization\CompanySeeder;
 use Database\Seeders\Organization\EstablishmentSeeder;
+use Database\Seeders\Organization\StoredFilesSeeder;
 use Database\Seeders\Platform\PlatformAdministratorSeeder;
 use Database\Seeders\Platform\TenantAccountSeeder;
 use Database\Seeders\Suppliers\SupplierSeeder;
@@ -71,6 +72,7 @@ final class DatabaseSeeder extends Seeder
             FinancialAccountSeeder::class,
             CardSeeder::class,
             FinancialHistorySeeder::class,
+            StoredFilesSeeder::class,
         ]);
     }
 

@@ -66,6 +66,8 @@ Tudo pertence ao Horizonte Supermercados, a empresa principal.
   de hoje fica em aberto.
 - **Casos especiais**: `Finance/Scenario/Stories` guarda os acordos, estornos, cancelamentos e parciais, sempre com a
   mesma idade em relação a hoje.
+- **Cheques**: `Finance/Scenario/CheckStories` recebe, deposita, compensa, repassa e emite cheques ao longo do ano, com
+  devoluções, uma reapresentação e uma perda. Hoje há cheques em todas as situações.
 
 Os valores não usam sorteio: a mesma data de execução gera sempre o mesmo cenário. As datas acompanham o dia em que o
 seed roda. O histórico deixa o `make seed` mais demorado, cerca de três minutos.

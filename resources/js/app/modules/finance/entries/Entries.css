@@ -160,3 +160,7 @@ button.entry-event:is(:hover, :focus-visible) { border-color: var(--bold-color-b
 .settlement-choice > button { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--bold-color-border); background: var(--bold-color-surface); text-align: start; }
 .settlement-choice > button:is(:hover, :focus-visible) { border-color: var(--bold-color-primary); background: var(--bold-color-surface-alt); }
 .settlement-choice strong { color: var(--bold-color-heading); }
+
+/* Cheque novo dentro da linha da baixa, em duas colunas. */
+.check-fields > * { grid-column: span 6; }
+@media (max-width: 767px) { .check-fields > * { grid-column: span 12; } }

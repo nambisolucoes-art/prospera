@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { PageSummary } from '@/components/MainTable/MainTable';
 import type { Rate, Reference } from '@/app/modules/items/catalog/ItemCatalog.types';
 import type { CorporatePurchase } from '@/app/modules/finance/corporate/CorporateCard.types';
+import type { CheckRow } from '@/app/modules/finance/checks/Check.types';
 import type { AccountOption, Option } from '@/app/modules/finance/shared/Finance.types';
 
 export type Direction = 'receivable' | 'payable';
@@ -92,6 +93,7 @@ export type InstallmentDetails = {
     undone: boolean;
   }[];
 };
+export type SettlementCheck = Pick<CheckRow, 'id' | 'number' | 'bank' | 'holder' | 'good_on' | 'amount' | 'status_label'>;
 export type SettlementDetails = {
   id: number; operation_id: number; number: number; kind: string; effective_on: string;
   notes: string | null; user: string; registered_at: string; replaces: number | null; replaced_by: number | null; total: string;
@@ -101,6 +103,8 @@ export type SettlementDetails = {
   payments: {
     id: number; payment_method_id: string | null; method: string; behavior: string; financial_account_id: string | null;
     account: string | null; amount: string; reference: string | null; card: CardSale | null; purchase: CorporatePurchase | null;
+    // O cheque como está hoje, mesmo em baixa já estornada.
+    check: SettlementCheck | null;
   }[];
 };
 export type Attachment = { id: number; name: string; bytes: number; user: string; at: string };

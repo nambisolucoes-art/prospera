@@ -9,6 +9,8 @@ const styles: Record<string, Style> = {
   transit: { iconClass: 'md md-schedule', tone: 'warning' },
   card_receivable: { iconClass: 'md md-credit-card', tone: 'primary' },
   card_payable: { iconClass: 'md md-add-shopping-cart', tone: 'pink' },
+  check_receivable: { iconClass: 'md md-receipt', tone: 'custom' },
+  check_payable: { iconClass: 'md md-assignment-late', tone: 'warning' },
 };
 
 // Ícone e cor de cada natureza, iguais no total e no cartão da conta.

@@ -71,7 +71,7 @@ class Bank extends Model implements Auditable
         foreach (app()->tagged('finance.catalog-usage') as $usage) {
             if ($usage instanceof CatalogUsage && $usage->usesBank((int) $this->account_id, $this->id)) {
                 throw ValidationException::withMessages([
-                    '_form' => 'Este banco está em uso em contas financeiras. Inative em vez de excluir.',
+                    '_form' => 'Este banco está em uso em contas financeiras ou cheques. Inative em vez de excluir.',
                 ]);
             }
         }

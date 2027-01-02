@@ -73,7 +73,7 @@ function Accounts({ accounts, options, totals, groups, filters, today, abilities
       </div>
       <InlineMetrics tourTarget="financial-accounts-totals" metrics={groups.map(({ key, label }) => ({
         key, label, ...natureStyle(key),
-        value: <MaskedAmount counted value={totals ? (key === 'card_payable' ? totals[key].replace('-', '') : totals[key]) : null} />,
+        value: <MaskedAmount counted value={totals ? (key === 'card_payable' || key === 'check_payable' ? totals[key].replace('-', '') : totals[key]) : null} />,
         empty: !accounts.some(({ nature }) => key === 'available' ? nature === 'cash' || nature === 'institution' : nature === key),
       }))} />
       <div className="financial-accounts__board">

@@ -71,7 +71,7 @@ final readonly class ListFinancialAccountsQuery
                 'purpose' => $row->purpose, 'moved' => $row->opening_on !== null || (bool) $row->moved,
                 'plan' => $row->plan_id === null ? null : $row->plan_code.' '.$row->plan_name,
                 'allows_negative' => (bool) $row->allows_negative, 'system_managed' => (bool) $row->system_managed,
-                'default' => $row->technical_key !== null, 'active' => (bool) $row->active,
+                'default' => $row->technical_key !== null && ! $row->system_managed, 'active' => (bool) $row->active,
                 'opening_on' => $row->opening_on === null ? null : substr((string) $row->opening_on, 0, 10),
                 'balance_visible' => $balanceVisible,
                 'balance' => $balanceVisible ? $balance->decimal() : null,
@@ -97,6 +97,8 @@ final readonly class ListFinancialAccountsQuery
             ['key' => 'transit', 'label' => 'Direitos transitórios'],
             ['key' => 'card_receivable', 'label' => 'Cartões a receber'],
             ['key' => 'card_payable', 'label' => 'Cartões a pagar'],
+            ['key' => 'check_receivable', 'label' => 'Cheques a receber'],
+            ['key' => 'check_payable', 'label' => 'Cheques a pagar'],
         ];
     }
 

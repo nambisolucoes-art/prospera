@@ -59,6 +59,7 @@ final readonly class ExportFinancialStatementAction
             $statement['rows'],
             Gate::allows('account.card-receivables.view', $node),
             Gate::allows('account.card-bills.view', $node),
+            Gate::allows('account.checks.view', $node),
         );
         $content = $layout === FinancialStatementLayout::Csv ? $this->csv->render($statement['rows'], $statement['days'], $parts, $nature) : $this->report->render(
             $layout,

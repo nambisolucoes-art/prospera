@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domains\Customers\Domain\Models\Customer;
+use App\Domains\Organization\Domain\Models\DocumentSettings;
 use App\Domains\Platform\Domain\Models\Client;
 use App\Domains\Suppliers\Domain\Models\Supplier;
 use App\Models\User;
@@ -12,12 +13,22 @@ use Database\Seeders\Support\SeedCatalog;
 use Database\Seeders\Support\SeedSummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** O cenário de make seed precisa continuar válido conforme as regras da aplicação evoluem. */
 final class DevelopmentSeedTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // O cenário grava arquivos: nenhum pode cair na pasta do ambiente.
+        foreach (['media-originals', 'media-variants', 'financial-attachments', DocumentSettings::DISK] as $disk) {
+            Storage::fake($disk);
+        }
+    }
 
     public function test_documents_have_valid_check_digits(): void
     {
@@ -33,8 +44,8 @@ final class DevelopmentSeedTest extends TestCase
         self::assertSame(4, DB::table('companies')->count());
         self::assertSame(10, DB::table('establishments')->count());
         self::assertSame(11, User::count());
-        self::assertSame(13, Customer::count());
-        self::assertSame(11, Supplier::count());
+        self::assertSame(30, Customer::count());
+        self::assertSame(39, Supplier::count());
 
         $this->assertDatabaseHas('item_financial_references', [
             'account_id' => $account->id, 'kind' => 'plan', 'name' => 'Receita de Serviços', 'analytical' => true,

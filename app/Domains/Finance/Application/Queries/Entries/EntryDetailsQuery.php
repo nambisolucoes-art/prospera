@@ -6,10 +6,12 @@ namespace App\Domains\Finance\Application\Queries\Entries;
 
 use App\Domains\Finance\Application\Queries\Attachments\ListAttachmentsQuery;
 use App\Domains\Finance\Application\Queries\Cards\CardSaleDetailsQuery;
+use App\Domains\Finance\Application\Queries\Checks\OperationChecksQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporateChargeQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporatePurchaseDetailsQuery;
 use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
+use App\Domains\Finance\Domain\Enums\SettlementBehavior;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\Competence;
 use App\Domains\Finance\Domain\ValueObjects\EntryLine;
@@ -24,6 +26,7 @@ final readonly class EntryDetailsQuery
     public function __construct(
         private CardSaleDetailsQuery $cards,
         private CorporatePurchaseDetailsQuery $corporate,
+        private OperationChecksQuery $checks,
         private ListAttachmentsQuery $attachments,
         private EntryRenegotiationQuery $renegotiation,
         private FinancialPeriodQuery $period,
@@ -205,6 +208,7 @@ final readonly class EntryDetailsQuery
 
         $cards = $this->cards->execute($payments->flatten(1)->pluck('id'));
         $purchases = $this->corporate->execute($context, $payments->flatten(1)->pluck('id'));
+        $checks = $this->checks->execute($context->companyId, array_values($rows->pluck('operation_id')->map(intval(...))->all()));
         $movements = DB::table('financial_movements as movement')
             ->join('financial_accounts as account', 'account.id', '=', 'movement.financial_account_id')
             ->whereIn('movement.operation_id', $rows->pluck('operation_id'))->orderBy('movement.position')
@@ -235,6 +239,8 @@ final readonly class EntryDetailsQuery
                 'financial_account_id' => $payment->financial_account_id === null ? null : (string) $payment->financial_account_id,
                 'account' => $payment->account_name, 'amount' => $payment->amount, 'reference' => $payment->reference,
                 'card' => $cards[$payment->id] ?? null, 'purchase' => $purchases[$payment->id] ?? null,
+                // Cada cheque tem a própria baixa.
+                'check' => $payment->behavior === SettlementBehavior::Instrument->value ? $checks[$row->operation_id] ?? null : null,
             ])->all(),
         ])->all());
     }

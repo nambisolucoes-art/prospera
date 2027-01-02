@@ -9,7 +9,7 @@ return [
 
     // Permissões das telas que a chave esconde, pelo módulo do slug.
     'modules' => [
-        'receivables', 'payables', 'card-terminals', 'card-receivables', 'card-bills', 'corporate-cards', 'card-brands',
+        'receivables', 'payables', 'card-terminals', 'card-receivables', 'card-bills', 'corporate-cards', 'card-brands', 'checks',
         'payment-methods', 'banks', 'financial-account-types', 'financial-settings', 'financial-accounts', 'financial-balances',
         'financial-statements', 'financial-transfers', 'balance-adjustments', 'financial-periods',
     ],

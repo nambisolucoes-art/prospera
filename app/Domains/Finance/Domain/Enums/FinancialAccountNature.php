@@ -13,6 +13,8 @@ enum FinancialAccountNature: string
     case Transit = 'transit';
     case CardReceivable = 'card_receivable';
     case CardPayable = 'card_payable';
+    case CheckReceivable = 'check_receivable';
+    case CheckPayable = 'check_payable';
 
     public function label(): string
     {
@@ -23,6 +25,8 @@ enum FinancialAccountNature: string
             self::Transit => 'Transitória',
             self::CardReceivable => 'Cartões a receber',
             self::CardPayable => 'Cartões a pagar',
+            self::CheckReceivable => 'Cheques a receber',
+            self::CheckPayable => 'Cheques a pagar',
         };
     }
 
@@ -32,6 +36,8 @@ enum FinancialAccountNature: string
         return match ($this) {
             self::CardReceivable => ['Vendido', 'Compensado', 'A receber'],
             self::CardPayable => ['Pagamentos e créditos', 'Compras e reembolsos', 'A pagar'],
+            self::CheckReceivable => ['Entradas', 'Saídas', 'A compensar'],
+            self::CheckPayable => ['Compensados', 'Emitidos', 'A compensar'],
             default => ['Créditos', 'Débitos', 'Saldo'],
         };
     }
@@ -57,7 +63,7 @@ enum FinancialAccountNature: string
         return $this === self::Cash || $this === self::Institution;
     }
 
-    /** @return list<self> Naturezas que o usuário pode escolher. As de cartão só o sistema cria. */
+    /** @return list<self> Naturezas que o usuário pode escolher. As de cartão e de cheque só o sistema cria. */
     public static function selectable(): array
     {
         return [self::Cash, self::Institution, self::Investment, self::Transit];

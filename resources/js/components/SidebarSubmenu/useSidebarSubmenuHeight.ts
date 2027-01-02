@@ -11,12 +11,17 @@ export function useSidebarSubmenuHeight(
   finishOpening: () => void;
 } {
   const ref = useRef<HTMLUListElement>(null);
-  const [maxHeight, setMaxHeight] = useState<string>("0px");
+  const [maxHeight, setMaxHeight] = useState<string>(isOpen ? "none" : "0px");
+  // A tela nova monta o menu de novo: o grupo já aberto nasce aberto e só o clique anima.
+  const mounted = useRef(false);
 
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
     element.inert = collapsed || !isOpen;
+    const first = !mounted.current;
+    mounted.current = true;
+    if (first) return;
 
     if (collapsed) {
       setMaxHeight(isOpen ? "none" : "0px");

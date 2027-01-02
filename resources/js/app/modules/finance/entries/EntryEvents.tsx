@@ -8,6 +8,7 @@ import { apiRequest } from '@/utils/apiRequest';
 import { formatDate, formatTimestamp } from '@/utils/businessDates';
 import { formatCents, formatMoney, toCents } from '@/utils/money';
 import RenegotiationDetails from './RenegotiationDetails';
+import { checkText } from './settlementMath';
 import { useEntryScope, type Direction, type EntryDetails, type EntryRow, type SettlementDetails } from './Entry.types';
 
 export type EntryEvent = 'paid' | 'renegotiated' | 'generated' | 'reversed';
@@ -37,16 +38,16 @@ export default function EntryEvents({ row, onOpen }: { row: EntryRow; onOpen?: (
 }
 
 const place = (payment: SettlementDetails['payments'][number]) => payment.card ? `${payment.card.terminal}, ${payment.card.installments}x`
-  : payment.purchase ? `${payment.purchase.card}, ${payment.purchase.installments}x` : payment.account ?? '';
+  : payment.purchase ? `${payment.purchase.card}, ${payment.purchase.installments}x` : payment.check ? checkText(payment.check) : payment.account ?? '';
 
 // Formas de uma ou mais operações, uma por linha.
 function Payments({ title, rows }: { title: string; rows: SettlementDetails[] }) {
   const lines = rows.flatMap((row) => row.payments.map((payment) => ({ ...payment, on: row.effective_on })));
   return <FormTable label={title} title={title} striped columnCount={4} header={<>
-    <th scope="col" className="form-table__short">Data</th><th scope="col">Forma</th><th scope="col">Caixa, banco ou cartão</th><th scope="col" className="form-table__amount">Valor</th></>}>
+    <th scope="col" className="form-table__short">Data</th><th scope="col">Forma</th><th scope="col">Conta, cartão ou cheque</th><th scope="col" className="form-table__amount">Valor</th></>}>
     {lines.map((line) => <tr key={line.id}><td>{formatDate(line.on)}</td>
       <td>{line.method}{line.reference && <small className="entry-marks">{line.card || line.purchase ? 'Recibo' : 'Referência'} {line.reference}</small>}</td>
-      <td>{place(line)}</td><td>{formatMoney(line.amount)}</td></tr>)}
+      <td>{place(line)}{line.check && <small className="entry-marks">Bom para {formatDate(line.check.good_on)}, {line.check.status_label.toLowerCase()}</small>}</td><td>{formatMoney(line.amount)}</td></tr>)}
   </FormTable>;
 }
 

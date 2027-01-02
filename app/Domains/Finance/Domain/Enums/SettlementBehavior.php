@@ -31,7 +31,7 @@ enum SettlementBehavior: string
     /** Há código que execute a baixa nesta versão. */
     public function settles(): bool
     {
-        return in_array($this, [self::Direct, self::Acquirer, self::Withheld, self::CorporateCard], true);
+        return in_array($this, [self::Direct, self::Acquirer, self::Withheld, self::CorporateCard, self::Instrument], true);
     }
 
     /** @return list<self> */

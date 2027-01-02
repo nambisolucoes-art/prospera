@@ -9,7 +9,8 @@ import FormHelp from '@/components/FormHelp/FormHelp';
 import Label from '@/components/Label/Label';
 import Modal from '@/components/Modal/Modal';
 import { useContextUrl } from '@/hooks/useContextUrl';
-import { formatBytes, formatDate, mediaBase, type MediaItem, type MediaOwner } from './Media.types';
+import { formatDate, mediaBase, type MediaItem, type MediaOwner } from './Media.types';
+import { formatBytes } from '@/utils/formatBytes';
 import './Media.css';
 
 // Detalhes de uma mídia: pré-visualização autorizada, metadados editáveis, variantes e exclusão conservadora.

@@ -25,7 +25,8 @@ final readonly class FinanceCatalogUsage implements CatalogUsage
 
     public function usesBank(int $accountId, int $bankId): bool
     {
-        return DB::table('financial_accounts')->where('account_id', $accountId)->where('bank_id', $bankId)->exists();
+        return DB::table('financial_accounts')->where('account_id', $accountId)->where('bank_id', $bankId)->exists()
+            || DB::table('financial_checks')->where('account_id', $accountId)->where('bank_id', $bankId)->exists();
     }
 
     public function usesAccountType(int $accountId, int $typeId): bool

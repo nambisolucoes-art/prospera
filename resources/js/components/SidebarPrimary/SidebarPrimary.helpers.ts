@@ -4,6 +4,10 @@ export function isSectionTitle(entry: SidebarEntry): entry is SidebarSectionTitl
   return 'title' in entry;
 }
 
+export function isSidebarItem(entry: SidebarEntry): entry is SidebarItem {
+  return !isSectionTitle(entry);
+}
+
 export function collectInitiallyOpenKeys(entries: SidebarEntry[], currentItemKey?: string): string[] {
   const keys: string[] = [];
 
@@ -39,11 +43,11 @@ export function hasActiveDescendant(item: SidebarItem, currentItemKey?: string):
     return true;
   }
 
-  return item.children?.some((child: SidebarItem) => hasActiveDescendant(child, currentItemKey)) ?? false;
+  return item.children?.some((child) => !isSectionTitle(child) && hasActiveDescendant(child, currentItemKey)) ?? false;
 }
 
 export function collectBranchKeys(item: SidebarItem): string[] {
-  return [item.key, ...(item.children?.flatMap((child: SidebarItem) => collectBranchKeys(child)) ?? [])];
+  return [item.key, ...(item.children?.flatMap((child) => (isSectionTitle(child) ? [] : collectBranchKeys(child))) ?? [])];
 }
 
 export function findSiblingBranchKeys(entries: SidebarEntry[], targetKey: string): string[] | null {

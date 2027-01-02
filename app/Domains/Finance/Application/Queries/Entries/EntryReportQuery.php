@@ -14,6 +14,7 @@ use App\Support\Money;
 use App\Support\TaxDocument;
 use Generator;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -102,16 +103,21 @@ final readonly class EntryReportQuery
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
             ->join('financial_settlement_payments as payment', 'payment.settlement_id', '=', 'settlement.id')
             ->leftJoin('financial_accounts as account', 'account.id', '=', 'payment.financial_account_id')
+            ->leftJoin('financial_check_occurrences as used', fn (JoinClause $join) => $join
+                ->on('used.operation_id', '=', 'settlement.operation_id')->whereIn('used.kind', ['received', 'issued', 'endorsed']))
+            ->leftJoin('financial_checks as checks', 'checks.id', '=', 'used.check_id')
             ->whereIn('part.installment_id', $ids)->where('settlement.purpose', 'settlement')
             ->whereNotNull('payment.account_name')
             ->whereNotExists(fn (Builder $reversal) => $reversal->from('financial_settlements as reversal')
                 ->whereColumn('reversal.reverses_settlement_id', 'settlement.id'))
             ->orderBy('payment.id')
-            ->get(['part.installment_id', 'payment.account_name', 'account.branch', 'account.branch_digit', 'account.number', 'account.number_digit'])
+            ->get(['part.installment_id', 'payment.account_name', 'account.branch', 'account.branch_digit', 'account.number', 'account.number_digit',
+                'checks.number as check_number'])
             ->each(static function (\stdClass $row): void {
                 $row->label = $row->account_name
                     .(filled($row->branch) ? ' Ag.: '.$row->branch.(filled($row->branch_digit) ? '-'.$row->branch_digit : '') : '')
-                    .(filled($row->number) ? ' C.: '.$row->number.(filled($row->number_digit) ? '-'.$row->number_digit : '') : '');
+                    .(filled($row->number) ? ' C.: '.$row->number.(filled($row->number_digit) ? '-'.$row->number_digit : '') : '')
+                    .($row->check_number === null ? '' : ' nº '.$row->check_number);
             })->groupBy('installment_id');
     }
 }

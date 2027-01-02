@@ -118,6 +118,14 @@ export function tourFor(
       ...businessListTourSteps({ filters: 'Escolha o cartão para ver as compras dele. Marque as que vieram na fatura e use Faturar, à direita, para abrir o título em Contas a pagar.', moreFilters: 'Abra a faixa para filtrar por prazo, mês da fatura e período.' }),
       at('card-bills-months', 'Faturas', 'Veja cada mês, com o que falta faturar e o que já foi faturado. Clique em uma fatura para mostrar só as compras dela.'),
     ];
+  } else if (path === '/conta/financeiro/cheques') {
+    title = 'Controle de cheques';
+    help = 'controle-de-cheques';
+    steps = [
+      ...businessListTourSteps({ filters: 'Busque por número, titular, cliente ou fornecedor e filtre por situação. Marque os cheques e escolha a operação em Ações.', moreFilters: 'Abra a faixa para filtrar por tipo, banco, conta atual e período e mudar a ordem.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Cada cheque entra só na situação em que está.' }),
+      at('checks-export', 'Exportar', 'O PDF abre em outra guia e o CSV baixa a planilha. Os dois seguem os filtros da tela.'),
+      at('check-form', 'Dados do cheque', 'Escolha o tipo primeiro. No cheque próprio, banco e agência vêm da conta bancária. No de terceiro, informe os dados impressos nele.'),
+    ];
   } else if (path === '/conta/financeiro/contas') {
     title = 'Contas financeiras';
     help = 'contas-financeiras';
@@ -182,6 +190,13 @@ export function tourFor(
     steps = [
       at('document-header', 'Cabeçalho dos PDFs', 'O logo e as linhas que abrem todos os PDFs da conta. Sem personalizar, valem os dados da empresa principal.'),
       at('document-receipt', 'Texto do recibo', 'Os campos entre chaves são trocados pelos dados do recebimento. Confira o exemplo antes de salvar.'),
+    ];
+  } else if (path === '/conta/sistema/consumo') {
+    title = 'Consumo';
+    help = 'consumo';
+    steps = [
+      at('storage-usage', 'Espaço usado pela conta', 'Cada cor é uma natureza de arquivo, com o espaço que ela ocupa.'),
+      ...businessListTourSteps({ filters: 'Busque pelo nome ou escolha a natureza do arquivo.' }),
     ];
   } else if (path === '/conta/unidades-de-medida') {
     title = 'Unidades de medida';

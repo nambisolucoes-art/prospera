@@ -9,6 +9,8 @@ import { natureStyle } from './natureStyle';
 const wording: Record<string, { balance: string; credits: string; debits: string }> = {
   card_receivable: { balance: 'A receber', credits: 'Vendido', debits: 'Compensado' },
   card_payable: { balance: 'A pagar', credits: 'Pagamentos', debits: 'Compras' },
+  check_receivable: { balance: 'A compensar', credits: 'Entradas', debits: 'Saídas' },
+  check_payable: { balance: 'A compensar', credits: 'Compensados', debits: 'Emitidos' },
 };
 const standard = { balance: 'Saldo atual', credits: 'Entradas', debits: 'Saídas' };
 
@@ -17,7 +19,7 @@ export default function FinancialAccountCard({ account, to, actions, hidden, onO
   account: FinancialAccount; to: string; actions: ReactNode; hidden: boolean; onOpen?: () => void;
 }) {
   const words = wording[account.nature] ?? standard;
-  const payable = account.nature === 'card_payable';
+  const payable = ['card_payable', 'check_payable'].includes(account.nature);
   const shown = (value: string | null) => payable && value !== null && !/^-?0+\.00$/.test(value)
     ? (value.startsWith('-') ? value.slice(1) : '-' + value) : value;
   const details = [

@@ -88,11 +88,13 @@ final class HelpCatalog
                 && ($can('account.receivables') || $can('account.payables')),
             'cartoes-a-receber' => ! $user->is_saas_admin && $can('account.card-receivables'),
             'cartoes-a-pagar' => ! $user->is_saas_admin && $can('account.card-bills'),
+            'controle-de-cheques' => ! $user->is_saas_admin && $can('account.checks'),
             'contas-financeiras' => ! $user->is_saas_admin
                 && ($can('account.financial-accounts') || $can('account.financial-transfers')),
             'extrato-financeiro' => ! $user->is_saas_admin && $user->can('account.financial-statements.view')
                 && $user->can('account.financial-balances.view'),
             'recibos-e-documentos' => ! $user->is_saas_admin && $user->can('account.document-settings.view'),
+            'consumo' => ! $user->is_saas_admin && $user->can('account.storage.view'),
             'configuracao-financeira' => ! $user->is_saas_admin && $user->can('account.financial-settings.view'),
             'unidades-de-medida' => ! $user->is_saas_admin && $can('account.item-units'),
             'itens' => ! $user->is_saas_admin && $can('account.items'),

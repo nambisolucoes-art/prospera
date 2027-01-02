@@ -16,6 +16,8 @@ enum OperationKind: string
     case CardOpening = 'card_opening';
     case CardBillPayment = 'card_bill_payment';
     case CardCreditRefund = 'card_credit_refund';
+    case CheckDeposit = 'check_deposit';
+    case CheckClearing = 'check_clearing';
     case Reversal = 'reversal';
 
     public function label(): string
@@ -28,6 +30,8 @@ enum OperationKind: string
             self::CardOpening => 'Carga inicial de cartão',
             self::CardBillPayment => 'Pagamento de fatura',
             self::CardCreditRefund => 'Reembolso do emissor',
+            self::CheckDeposit => 'Depósito de cheque',
+            self::CheckClearing => 'Compensação de cheque',
             self::Reversal => 'Estorno',
         };
     }

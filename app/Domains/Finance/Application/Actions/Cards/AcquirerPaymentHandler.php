@@ -24,8 +24,14 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
         return $direction === EntryDirection::Receivable && $behavior === SettlementBehavior::Acquirer;
     }
 
-    public function account(FinanceContext $context, array $line, Money $amount, CarbonImmutable $on, string $field): int
-    {
+    public function account(
+        FinanceContext $context,
+        array $line,
+        Money $amount,
+        CarbonImmutable $on,
+        string $field,
+        EntryDirection $flow,
+    ): int {
         $sale = $this->prepare->execute($context, (array) ($line['card'] ?? []), $amount, $on, $field.'.card');
         $kind = CardKind::tryFrom((string) DB::table('payment_methods')->where('account_id', $context->accountId)
             ->where('id', $line['payment_method_id'] ?? 0)->value('card_kind'));
@@ -63,6 +69,8 @@ final readonly class AcquirerPaymentHandler implements SettlementPaymentHandler
             'fee' => $row['fee']->decimal(), 'fixed_fee' => $row['fixed']->decimal(),
         ], $sale->rows, array_keys($sale->rows)));
     }
+
+    public function ensureReversible(int $paymentId): void {}
 
     public function ensureCorrectable(int $paymentId): void
     {

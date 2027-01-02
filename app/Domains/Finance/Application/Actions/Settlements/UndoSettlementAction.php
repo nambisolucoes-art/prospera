@@ -49,8 +49,8 @@ final readonly class UndoSettlementAction
             $this->ensureReversible($entry, (int) $settlement->id, $operation->kind);
         }
         $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlement->id)->orderBy('position')->get();
-        foreach ($correcting ? $payments : [] as $payment) {
-            foreach ($this->handlers as $handler) {
+        foreach ($payments as $payment) {
+            foreach ($correcting ? $this->handlers : [] as $handler) {
                 $handler->ensureCorrectable((int) $payment->id);
             }
         }
@@ -74,8 +74,9 @@ final readonly class UndoSettlementAction
     }
 
     /**
-     * A taxa de cartão foi quitada pelo depósito e só sai junto com ele, e o pagamento da fatura só sai com o faturamento. Nas demais baixas, só uma renegociação vigente
-     * segura o estorno: ela foi calculada sobre o saldo que a baixa deixou.
+     * A taxa de cartão foi quitada pelo depósito e só sai junto com ele, e o pagamento da fatura só sai com o faturamento. Nas
+     * demais baixas, o estorno espera uma renegociação vigente, calculada sobre o saldo que a baixa deixou, e o cheque que já
+     * foi depositado, compensado ou repassado.
      */
     public function ensureReversible(FinancialEntry $entry, int $settlementId, OperationKind $kind): void
     {
@@ -91,6 +92,11 @@ final readonly class UndoSettlementAction
         }
         $entry->ensureInstallmentsFree(DB::table('financial_settlement_installments')->where('settlement_id', $settlementId)
             ->pluck('installment_id')->map(intval(...))->all());
+        foreach (DB::table('financial_settlement_payments')->where('settlement_id', $settlementId)->pluck('id') as $paymentId) {
+            foreach ($this->handlers as $handler) {
+                $handler->ensureReversible((int) $paymentId);
+            }
+        }
     }
 
     /** Grava o espelho de uma baixa na operação de estorno e devolve o saldo às parcelas. */

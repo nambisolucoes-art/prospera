@@ -45,7 +45,8 @@ export default function SettlementForm({ entry, chosen = [], replaces, submit: s
     parts: Object.fromEntries(replaces.installments.map((row) => [String(row.installment_id), row])),
     payments: replaces.payments.map((row) => ({
       key: newKey(), payment_method_id: row.payment_method_id ?? '', financial_account_id: row.financial_account_id ?? '',
-      amount: replaces.payments.length > 1 ? row.amount : undefined, effective_on: replaces.effective_on, reference: row.reference ?? '',
+      amount: replaces.payments.length > 1 || row.check ? row.amount : undefined, effective_on: replaces.effective_on, reference: row.reference ?? '',
+      check: row.check ? { chosen: row.check } : undefined,
       card: row.card ? {
         terminal_id: row.card.terminal_id, terminal_name: row.card.terminal, modality: row.card.modality, installments: row.card.installments, restored: true,
         schedule: row.card.receivables.map(({ due_on, gross }) => ({ due_on, amount: gross })),

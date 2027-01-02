@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\Entries;
 
+use App\Domains\Finance\Application\Queries\Checks\OperationChecksQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Contacts\ContactList;
@@ -97,7 +98,7 @@ final readonly class EntryDocumentQuery
                 if ($shares[$index]->isPositive()) {
                     $payments[] = [
                         'on' => $settlement['effective_on'], 'method' => $payment['method'], 'amount' => $shares[$index],
-                        'account' => $payment['account'] ?? $payment['card']['terminal'] ?? $payment['purchase']['card'] ?? '',
+                        'account' => $payment['check'] !== null ? 'Cheque '.OperationChecksQuery::text($payment['check']) : $payment['account'] ?? $payment['card']['terminal'] ?? $payment['purchase']['card'] ?? '',
                     ];
                 }
             }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Finance\Application\Queries\Statements;
 
 use App\Domains\Finance\Application\Data\Statements\StatementFilterData;
+use App\Domains\Finance\Application\Queries\Checks\OperationChecksQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchCounterpartiesQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class FinancialStatementQuery
 {
-    public function __construct(private SearchCounterpartiesQuery $people) {}
+    public function __construct(private SearchCounterpartiesQuery $people, private OperationChecksQuery $checks) {}
 
     /** @return array{rows:LengthAwarePaginator<array-key,array<string,mixed>>,days:array<string,array<string,string|int|null>>} */
     public function page(FinanceContext $context, int $financialAccountId, StatementFilterData $filters, int $total): array
@@ -38,7 +39,7 @@ final readonly class FinancialStatementQuery
         $counts = $this->visible($financialAccountId, $filters)->whereIn('movement.effective_on', $dates->all())
             ->groupBy('movement.effective_on')->get(['movement.effective_on', DB::raw('COUNT(*) as total'), DB::raw('MIN(movement.id) as first'), DB::raw('MAX(movement.id) as last')])
             ->keyBy(fn ($row): string => substr((string) $row->effective_on, 0, 10));
-        $counterparties = $this->counterparties($financialAccountId, $page->items());
+        $counterparties = $this->counterparties($context, $financialAccountId, $page->items());
         $documents = $this->documents($context, $page->items());
 
         // Baixas levam à parcela de origem. O estorno leva à da baixa que ele desfez.
@@ -70,7 +71,7 @@ final readonly class FinancialStatementQuery
     {
         $found = $this->detailed($this->visible($financialAccountId, $filters))->limit($limit)->get();
         $balances = $this->balances($financialAccountId, array_values($found->all()), $filters->showReversals);
-        $counterparties = $this->counterparties($financialAccountId, array_values($found->all()));
+        $counterparties = $this->counterparties($context, $financialAccountId, array_values($found->all()));
         $documents = $this->documents($context, array_values($found->all()));
         $rows = array_values($found->map(fn ($row): array => $this->present($row, $balances, $counterparties, $documents))->all());
 
@@ -247,7 +248,7 @@ final readonly class FinancialStatementQuery
      * @param  array<array-key,mixed>  $rows
      * @return array<int,string>
      */
-    private function counterparties(int $financialAccountId, array $rows): array
+    private function counterparties(FinanceContext $context, int $financialAccountId, array $rows): array
     {
         // O estorno tem a mesma contraparte da operação que ele desfez.
         $operations = array_values(array_unique(array_map(static function ($row): int {
@@ -278,7 +279,8 @@ final readonly class FinancialStatementQuery
                 ->map(fn ($found): string => $found->pluck('name')->unique()->implode(', '))->all() + $names;
         }
 
-        return $names;
+        // Depósito e compensação levam o nome de quem está no título que o cheque quitou.
+        return array_map(static fn (array $title): string => $title['name'], $this->checks->titles($context->companyId, $operations)) + $names;
     }
 
     /**

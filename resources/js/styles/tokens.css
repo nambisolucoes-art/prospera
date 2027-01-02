@@ -59,6 +59,7 @@
   --bold-sidebar-width: 240px;
   --bold-sidebar-small-width: 180px;
   --bold-sidebar-collapsed-width: 70px;
+  --bold-sidebar-panel-width: 230px;
 }
 
 @media (prefers-reduced-motion: reduce) { :root { --bold-sidebar-transition: 0ms; } }

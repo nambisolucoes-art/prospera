@@ -2,7 +2,7 @@
 titulo: Contas a receber e a pagar
 resumo: Lance receitas e despesas, divida em parcelas, registre recebimentos e pagamentos e corrija enganos.
 categoria: Financeiro
-palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa, parcela, vencimento, competência, baixa, recebimento, pagamento, estorno, cancelar, renegociar, desconto, juros, multa, frete, filtro, exportar, relatório, PDF, CSV, planilha, retrato, paisagem, sintético
+palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa, parcela, vencimento, competência, baixa, recebimento, pagamento, cheque, estorno, cancelar, renegociar, desconto, juros, multa, frete, filtro, exportar, relatório, PDF, CSV, planilha, retrato, paisagem, sintético
 -->
 <p><span class="dropcap text-primary">A</span>bra <strong>Financeiro</strong> e escolha <strong>Contas a receber</strong> ou <strong>Contas a pagar</strong>. As duas telas funcionam do mesmo jeito. Cada linha da listagem é uma parcela, e a <strong>Visão geral</strong>, acima da tabela, soma o filtro inteiro, em todas as páginas. Clique no título dela para recolher ou abrir.</p>
 <h2 id="filtros">Filtrar</h2>
@@ -41,7 +41,7 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 <p>Marque as parcelas, de um ou de vários clientes ou fornecedores, e escolha <strong>Ações</strong>, <strong>Quitar receita</strong> ou <strong>Pagar despesa</strong>.</p>
 <ul>
   <li><strong>Quitação rápida</strong>: quita o saldo inteiro de todas, com a mesma data, forma e conta. Cada parcela recebe a própria baixa. Se uma delas tiver impedimento, nenhuma é quitada.</li>
-  <li><strong>Quitação manual</strong>: abre um título por vez. Aceita valor parcial, cartão, mais de uma forma, desconto, juros e multa. Use <strong>Pular</strong> para passar ao próximo sem registrar nada no título atual. <mark>O que já foi salvo continua valendo se você cancelar no meio.</mark> No fim, um resumo mostra os títulos quitados, parciais, pulados e pendentes.</li>
+  <li><strong>Quitação manual</strong>: abre um título por vez. Aceita valor parcial, cartão, cheque, mais de uma forma, desconto, juros e multa. Use <strong>Pular</strong> para passar ao próximo sem registrar nada no título atual. <mark>O que já foi salvo continua valendo se você cancelar no meio.</mark> No fim, um resumo mostra os títulos quitados, parciais, pulados e pendentes.</li>
 </ul>
 <h2 id="cartao">Receber no cartão</h2>
 <p>Escolha uma forma que passe pela maquineta, a maquineta e a modalidade. No parcelado, informe a quantidade. O sistema mostra quando cada repasse deve cair, a taxa prevista e o líquido. Em <strong>Ajustar repasses</strong> você muda datas e valores antes de salvar, desde que a soma continue igual.</p>
@@ -49,6 +49,14 @@ palavras-chave: contas a receber, contas a pagar, lançamento, receita, despesa,
 <h2 id="cartao-de-credito">Pagar no cartão de crédito</h2>
 <p>Escolha uma forma configurada como cartão de crédito, o cartão e as parcelas. O fornecedor fica pago na hora, e o sistema mostra em quais faturas a compra entra. Depois de faturar em <strong>Cartões a pagar</strong>, o título da fatura aparece na listagem com o ícone de cartão. O valor dele não entra nos totais, porque a despesa já está na compra.</p>
 <p>Abra esse título como qualquer outro. Dá para anexar arquivos e incluir novos itens e parcelas, que entram normalmente nos totais. O item faturado e a parcela paga não mudam. Para desfazer, use <strong>Cartões a pagar</strong>.</p>
+<h2 id="cheque">Receber e pagar com cheque</h2>
+<p>Escolha a forma <strong>Cheque</strong>. No campo <strong>Cheque</strong>, selecione um já cadastrado ou use <strong>Cadastrar cheque</strong> para informar os dados ali mesmo. O cheque novo só é gravado quando você salva a baixa. Cada opção depende das permissões de ver e cadastrar em <strong>Controle de cheques</strong>.</p>
+<ul>
+  <li><strong>Receber</strong>: o título fica quitado e o cheque vai para a carteira. <mark>O dinheiro só entra no banco quando o cheque é compensado.</mark></li>
+  <li><strong>Pagar</strong>: use um cheque próprio ou um de terceiro que está em carteira. O próprio só sai do banco na compensação. O de terceiro deixa de estar disponível para depósito.</li>
+</ul>
+<p>O valor de um cheque já cadastrado não muda na baixa. Ele precisa caber no valor a baixar: complete a diferença com outro cheque ou outra forma. Cada cheque vira uma baixa própria no histórico, e assim a devolução de um não mexe nos outros.</p>
+<p>Para trocar um cheque por outra forma, use <strong>Corrigir</strong> na baixa dele. Se o cheque já foi depositado, compensado ou repassado, desfaça isso antes em <strong>Controle de cheques</strong>.</p>
 <h2 id="estorno">Corrigir e estornar</h2>
 <p>As baixas ficam na ficha, com responsável, data e composição. <strong>Corrigir</strong> troca o registro errado pelo certo em um passo. <strong>Estornar</strong> desfaz a baixa e deixa o valor em aberto de novo, seja por engano, desistência ou dinheiro devolvido. Os dois pedem motivo e continuam no histórico. Se você mudou algo na ficha, salve antes: eles ficam disponíveis em seguida.</p>
 <p>Para estornar várias, marque as parcelas e escolha <strong>Ações</strong>, <strong>Estornar baixa</strong>. Cada baixa é estornada na data original. A que também cobre uma parcela que você não marcou vem desmarcada, com aviso.</p>

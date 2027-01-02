@@ -22,7 +22,7 @@ export default function PlatformBanks({ rows, filters, synchronized_at: synchron
   const { query, setQuery, submit, apply } = useMainTableFilters('/saas/bancos', filters.search);
   const [updating, setUpdating] = useState(false);
 
-  return <ModuleLayout title="Bancos">
+  return <ModuleLayout title="Bancos" records="list">
     <MainTable label="Catálogo de bancos" preferenceKey="platform-banks" page={rows} rows={rows.data} rowKey={(row) => row.id}
       totalNote={synchronizedAt ? `| Atualização: ${formatTimestamp(synchronizedAt)}` : undefined}
       empty={filters.search || filters.status ? 'Nenhum banco encontrado.' : 'Atualize a lista para incluir os bancos.'}

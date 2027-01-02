@@ -10,7 +10,7 @@ export interface SidebarItem {
   label: string;
   href?: string;
   iconClass?: string;
-  children?: SidebarItem[];
+  children?: SidebarEntry[];
   labelBadge?: SidebarLabel;
   waves?: boolean;
 }

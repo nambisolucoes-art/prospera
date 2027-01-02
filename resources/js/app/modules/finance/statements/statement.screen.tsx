@@ -25,6 +25,8 @@ const between = ['transfer', 'balance_entry', 'opening_balance', 'adjustment'];
 const wording: Record<string, [string, string, string]> = {
   card_receivable: ['Vendido', 'Compensado', 'A receber'],
   card_payable: ['Pagamentos e créditos', 'Compras e reembolsos', 'A pagar'],
+  check_receivable: ['Entradas', 'Saídas', 'A compensar'],
+  check_payable: ['Compensados', 'Emitidos', 'A compensar'],
 };
 const operationOf = (line: StatementLine) => line.original_id ?? line.operation_id;
 
@@ -34,8 +36,8 @@ function Statement({ rows, days, parts, summary, accounts, filters, today, can_e
   const { props: { auth } } = useApiPage();
   const nature = accounts.find(({ value }) => value === filters.account)?.nature ?? '';
   const [credits, debits, balance] = wording[nature] ?? ['Total de créditos', 'Total de débitos', 'Saldo'];
-  // O que a empresa deve ao cartão aparece positivo, como nas contas financeiras.
-  const position = (value: string) => nature === 'card_payable' && toCents(value) !== 0 ? fromCents(-toCents(value)) : value;
+  // O que a empresa deve no cartão ou em cheques aparece positivo, como nas contas financeiras.
+  const position = (value: string) => ['card_payable', 'check_payable'].includes(nature) && toCents(value) !== 0 ? fromCents(-toCents(value)) : value;
   const [operation, setOperation] = useState<MovementRow>();
   const [deposit, setDeposit] = useState<number>();
   const seesDeposits = auth.permissions.includes('account.card-receivables.view');

@@ -15,6 +15,8 @@ use App\Domains\Finance\UI\Controllers\CardBrandController;
 use App\Domains\Finance\UI\Controllers\CardReceivableController;
 use App\Domains\Finance\UI\Controllers\CardSaleController;
 use App\Domains\Finance\UI\Controllers\CardTerminalController;
+use App\Domains\Finance\UI\Controllers\CheckController;
+use App\Domains\Finance\UI\Controllers\CheckOperationController;
 use App\Domains\Finance\UI\Controllers\CorporateCardController;
 use App\Domains\Finance\UI\Controllers\CorporatePurchaseController;
 use App\Domains\Finance\UI\Controllers\EntryAttachmentController;
@@ -38,6 +40,7 @@ use App\Domains\Organization\UI\Controllers\DocumentSettingsController;
 use App\Domains\Organization\UI\Controllers\EstablishmentContextController;
 use App\Domains\Organization\UI\Controllers\EstablishmentController;
 use App\Domains\Organization\UI\Controllers\OrganizationController;
+use App\Domains\Organization\UI\Controllers\StorageUsageController;
 use App\Domains\People\UI\Controllers\CommercialRelationController;
 use App\Domains\Platform\Domain\ValueObjects\AccountCode;
 use App\Domains\Platform\UI\Controllers\AccountInspectionController;
@@ -275,6 +278,27 @@ Route::middleware(['auth', 'verified', 'account'])
                 Route::post('{id}/agenda', [CardSaleController::class, 'reschedule'])->whereNumber('id')->name('reschedule');
             });
 
+            Route::prefix('cheques')->name('checks.')->group(function () {
+                Route::controller(CheckController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('opcoes', 'options')->name('options');
+                    Route::get('disponiveis', 'available')->name('available')->middleware('throttle:60,1');
+                    Route::get('exportar/{format}', 'export')->name('export')->whereIn('format', ['pdf', 'csv'])->middleware('throttle:30,1');
+                    Route::get('{id}', 'show')->whereNumber('id')->name('show');
+                });
+                Route::controller(CheckOperationController::class)->group(function () {
+                    Route::post('/', 'store')->name('store');
+                    Route::post('depositar', 'deposit')->name('deposit');
+                    Route::post('compensar', 'clear')->name('clear');
+                    Route::post('transferir', 'transfer')->name('transfer');
+                    Route::post('devolver', 'giveBack')->name('return');
+                    Route::post('extraviar', 'lose')->name('lose');
+                    Route::post('estornar', 'reverse')->name('reverse');
+                    Route::patch('{id}', 'update')->whereNumber('id')->name('update');
+                    Route::delete('{id}', 'delete')->whereNumber('id')->name('delete');
+                });
+            });
+
             Route::prefix('bancos')->name('banks.')->group(function () {
                 Route::get('/', [BankController::class, 'index'])->name('index');
                 Route::post('/', [BankController::class, 'store'])->name('store');
@@ -338,6 +362,9 @@ Route::middleware(['auth', 'verified', 'account'])
             ->where('slug', '[a-z0-9-]+')
             ->middleware('can:self.help.view')
             ->name('help.show');
+
+        Route::get('sistema/consumo', StorageUsageController::class)
+            ->name('storage.show');
 
         Route::get('auditoria', [AuditController::class, 'index'])
             ->name('audit.index');
