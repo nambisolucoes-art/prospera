@@ -14,6 +14,7 @@ use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\ChargeType;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
+use App\Domains\Finance\Domain\ValueObjects\EntryItem;
 use App\Domains\Finance\Domain\ValueObjects\EntryLine;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Domains\Platform\Domain\Models\Client;
@@ -70,6 +71,13 @@ final readonly class UpdateEntryAction
             } else {
                 if (count($input->items) > 100) {
                     throw ValidationException::withMessages(['items' => EntryInput::messages()['items.max']]);
+                }
+                // A fatura já foi paga com estas datas, como em qualquer título com baixa.
+                if ($bill && ! $input->issuedOn->isSameDay($entry->issued_on)) {
+                    throw ValidationException::withMessages(['issued_on' => 'A emissão de um título faturado não pode mudar.']);
+                }
+                if ($bill && $input->competence !== $entry->competence) {
+                    throw ValidationException::withMessages(['competence' => 'A competência de um título faturado não pode mudar.']);
                 }
                 $this->assertPeriodOpen->execute($context, $input->issuedOn, 'issued_on');
                 if ($input->counterpartyId !== $entry->counterpartyId()) {
@@ -172,6 +180,9 @@ final readonly class UpdateEntryAction
         foreach ($items as $index => $row) {
             $current = $saved->get((int) ($row['id'] ?? 0));
             abort_if($current === null, 404);
+            if ($current->nature === EntryItem::CARD_BILL) {
+                continue;
+            }
             $seller = isset($row['seller_id']) ? (int) $row['seller_id'] : null;
             if ($seller !== null && $seller !== (int) $current->seller_id && ! $sellers->has($seller)) {
                 throw ValidationException::withMessages(["items.{$index}.seller_id" => 'Selecione um colaborador ativo.']);

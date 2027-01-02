@@ -2,12 +2,18 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Database\Seeders\Access\PermissionCatalogSeeder;
 use Database\Seeders\Access\RoleSeeder;
 use Database\Seeders\Customers\CustomerSeeder;
 use Database\Seeders\Finance\BankCatalogSeeder;
+use Database\Seeders\Finance\CardSeeder;
+use Database\Seeders\Finance\FinancialAccountSeeder;
+use Database\Seeders\Finance\FinancialCatalogSeeder;
+use Database\Seeders\Finance\FinancialHistorySeeder;
 use Database\Seeders\Items\ChartOfAccountsSeeder;
 use Database\Seeders\Items\CostCenterSeeder;
+use Database\Seeders\Items\ItemSeeder;
 use Database\Seeders\Organization\CompanySeeder;
 use Database\Seeders\Organization\EstablishmentSeeder;
 use Database\Seeders\Platform\PlatformAdministratorSeeder;
@@ -32,6 +38,20 @@ final class DatabaseSeeder extends Seeder
             throw new RuntimeException('Os dados sintéticos de desenvolvimento não podem ser gerados em produção.');
         }
 
+        // A conta nasce no começo do histórico: cadastros e auditoria ficam anteriores aos lançamentos.
+        Carbon::setTestNow(FinancialHistorySeeder::start()->setTime(7, 0));
+
+        try {
+            $this->populate();
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        $this->printTestUsers();
+    }
+
+    private function populate(): void
+    {
         $this->call([
             PermissionCatalogSeeder::class,
             BankCatalogSeeder::class,
@@ -46,9 +66,12 @@ final class DatabaseSeeder extends Seeder
             CostCenterSeeder::class,
             CustomerSeeder::class,
             SupplierSeeder::class,
+            ItemSeeder::class,
+            FinancialCatalogSeeder::class,
+            FinancialAccountSeeder::class,
+            CardSeeder::class,
+            FinancialHistorySeeder::class,
         ]);
-
-        $this->printTestUsers();
     }
 
     private function printTestUsers(): void

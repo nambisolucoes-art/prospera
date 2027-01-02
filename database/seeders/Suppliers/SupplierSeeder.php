@@ -109,7 +109,7 @@ final class SupplierSeeder extends Seeder
             [$wholesale, [], ['Fornecedor homologado'], $this->organization(
                 'Embalagens Sertão Ltda', 'Embalagens Sertão', '71482593', 'vendas@embalagenssertao.test',
             )],
-            [SeedCatalog::GROCERY_CPF_BASE, [], [], [
+            [SeedCatalog::GROCERY_CPF_BASE, [$supermarket], [], [
                 'person_type' => 'individual',
                 'name' => 'Antônio Ferreira Gomes',
                 'trade_name' => 'Ovos do Antônio',
@@ -120,7 +120,52 @@ final class SupplierSeeder extends Seeder
                 ],
                 'address' => $this->address('Zona Rural'),
             ]],
+            ...$this->supermarketSuppliers(),
         ];
+    }
+
+    /**
+     * Mercadorias, contratos e serviços da empresa principal, usados em Contas a pagar, cartões e maquinetas.
+     *
+     * @return list<array{0: string, 1: list<string>, 2: list<string>, 3: array<string, mixed>}>
+     */
+    private function supermarketSuppliers(): array
+    {
+        $organizations = [
+            ['Frigorífico Boi Forte Ltda', 'Boi Forte', '24605958', 'vendas@boiforte.test', ['Fornecedor homologado']],
+            ['Bebidas Chapada Distribuidora Ltda', 'Bebidas Chapada', '25717069', 'pedidos@chapada.test', ['Entrega rápida']],
+            ['Moinho Trigo Bom Ltda', 'Trigo Bom', '26828170', 'comercial@trigobom.test', []],
+            ['Higiene Total Distribuidora Ltda', 'Higiene Total', '28939281', 'vendas@higienetotal.test', []],
+            ['Plastibahia Embalagens Ltda', 'Plastibahia', '29040392', 'vendas@plastibahia.test', []],
+            ['Companhia de Energia do Sudoeste S.A.', 'Energia Sudoeste', '30151403', 'contas@energiasudoeste.test', []],
+            ['Águas do Planalto S.A.', 'Águas do Planalto', '32262514', 'faturas@aguasdoplanalto.test', []],
+            ['Conecta Telecom Ltda', 'Conecta', '33373625', 'financeiro@conecta.test', []],
+            ['Imobiliária Olívia Flores Ltda', 'Olívia Flores Imóveis', '34484736', 'locacao@oliviaflores.test', []],
+            ['Prisma Assessoria Contábil Ltda', 'Prisma Contábil', '35595847', 'contato@prismacontabil.test', []],
+            ['Sentinela Vigilância Ltda', 'Sentinela', '37606958', 'contratos@sentinela.test', []],
+            ['Varejo Fácil Sistemas Ltda', 'Varejo Fácil', '38717069', 'cobranca@varejofacil.test', []],
+            ['Seguradora Planalto S.A.', 'Planalto Seguros', '39828170', 'apolices@planaltoseguros.test', []],
+            ['Rota do Sertão Transportes Ltda', 'Rota do Sertão', '40939281', 'fretes@rotadosertao.test', ['Entrega rápida']],
+            ['Posto Avenida Combustíveis Ltda', 'Posto Avenida', '41040392', 'posto@postoavenida.test', []],
+            ['Papelaria Central Ltda', 'Papelaria Central', '43151403', 'vendas@papelariacentral.test', []],
+            ['Clique Publicidade Ltda', 'Clique Publicidade', '44262514', 'atendimento@clique.test', []],
+            ['Refrigeração Polar Ltda', 'Refrigeração Polar', '45373625', 'servicos@polar.test', ['Crítico para o estoque']],
+            ['Oficina Dois Irmãos Ltda', 'Dois Irmãos', '46484736', 'oficina@doisirmaos.test', []],
+            ['Hotel Farol da Barra Ltda', 'Farol da Barra', '48595847', 'reservas@faroldabarra.test', []],
+            ['Instituto Varejo em Foco Ltda', 'Varejo em Foco', '49606958', 'cursos@varejoemfoco.test', []],
+            ['Administradora de Cartões Planalto S.A.', 'Cartões Planalto', '51717069', 'faturas@cartoesplanalto.test', []],
+            ['Passa Fácil Pagamentos S.A.', 'Passa Fácil', '52828170', 'suporte@passafacil.test', []],
+        ];
+        $rows = array_values(array_map(fn (array $row): array => [
+            SeedCatalog::SUPERMARKET_ROOT, [], $row[4], $this->organization($row[0], $row[1], $row[2], $row[3]),
+        ], $organizations));
+
+        // Folha, guias e tarifas não têm um fornecedor com CNPJ próprio no cenário.
+        foreach ([SeedCatalog::PAYROLL, SeedCatalog::TAXES, SeedCatalog::BANK_FEES, SeedCatalog::PETTY_SUPPLIER] as $name) {
+            $rows[] = [SeedCatalog::SUPERMARKET_ROOT, [], [], ['person_type' => 'company', 'name' => $name]];
+        }
+
+        return $rows;
     }
 
     /** @return array<string, mixed> */

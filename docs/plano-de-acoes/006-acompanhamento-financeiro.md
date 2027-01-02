@@ -338,6 +338,11 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o
 | 135 | Extrato | Homologador | Importante. Na composição do depósito, o estorno descontado aparecia somando | Valor com sinal de menos, como no PDF | Sim |
 | 136 | Extrato | Homologador | Importante. Com Só movimentações entre contas, o saldo saltava sem explicação | A coluna e o fechamento do dia passam a dizer Saldo real, em qualquer largura | Sim |
 | 137 | Cartões a pagar e estornos | Homologador | Acabamento: menu Ações fora do quadro; aba Parcelas apertada em 320; vírgula solta; nomes diferentes para Desfazer fechamento; botão Estornar 0 baixas; ajuda com o nome antigo | Corrigidos | Sim |
+| 138 | Faturamento de cartões | Auditor | Importante. Juros, multa ou desconto de um item incluído no título faturado iam em parte para o centro de custos do item faturado | O rateio ignora o item faturado | Por teste técnico, sem nova conferência do auditor |
+| 139 | Faturamento de cartões | Auditor | Acabamento. À noite, Faturado em mostrava o dia seguinte | Data no fuso da empresa | Por teste técnico, sem nova conferência do auditor |
+| 140 | Faturamento de cartões | Auditor | Acabamento. Com a parcela nova paga, o complemento e o responsável do item faturado ainda mudavam | Item só para consulta, na tela e no servidor | Por teste técnico, sem nova conferência do auditor |
+| 141 | Faturamento de cartões | Auditor | Acabamento. Emissão e competência de título faturado podiam mudar | Bloqueadas na tela e recusadas no servidor | Por teste técnico, sem nova conferência do auditor |
+| 142 | Faturamento de cartões | Auditor | Acabamento. Divisão de crédito no faturamento não era mais alcançada | Código removido | Por teste técnico, sem nova conferência do auditor |
 
 ## Evidências
 

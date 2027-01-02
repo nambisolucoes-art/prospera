@@ -100,7 +100,52 @@ final class CustomerSeeder extends Seeder
             [$grocery, [], [], $this->individual(
                 'Sebastião Moura', '789012346', null, '77988110011', 'Recreio',
             )],
+            ...$this->supermarketCustomers(),
         ];
+    }
+
+    /**
+     * Quem compra a prazo na empresa principal e aparece em Contas a receber.
+     *
+     * @return list<array{0: string, 1: list<string>, 2: list<string>, 3: array<string, mixed>}>
+     */
+    private function supermarketCustomers(): array
+    {
+        $organizations = [
+            ['Hotel Serra Azul Ltda', 'Hotel Serra Azul', '10482736', 'compras@serraazul.test', ['Cliente VIP']],
+            ['Escola Pequeno Saber Ltda', 'Pequeno Saber', '11593847', 'cantina@pequenosaber.test', []],
+            ['Buffet Festa Boa Ltda', 'Festa Boa', '12604958', 'cozinha@festaboa.test', ['Fidelidade']],
+            ['Construtora Planalto Baiano Ltda', 'Planalto Baiano', '13716069', 'obras@planaltobaiano.test', []],
+            ['Lanchonete Ponto Certo Ltda', 'Ponto Certo', '15827170', 'ponto@pontocerto.test', ['Fidelidade']],
+            ['Pousada Recanto das Flores Ltda', 'Recanto das Flores', '16938281', 'reservas@recanto.test', []],
+            ['Churrascaria Brasa Viva Ltda', 'Brasa Viva', '17049392', 'gerencia@brasaviva.test', ['Inadimplente']],
+            ['Creche Mundo Feliz', 'Mundo Feliz', '19150403', 'secretaria@mundofeliz.test', []],
+            ['Clínica Vida Plena Ltda', 'Vida Plena', '20261514', 'copa@vidaplena.test', []],
+            ['Condomínio Jardim Europa', 'Jardim Europa', '21372625', 'sindico@jardimeuropa.test', []],
+            ['Associação dos Feirantes do Sudoeste', 'Feirantes do Sudoeste', '22483736', 'contato@feirantes.test', []],
+            ['Academia Corpo em Movimento Ltda', 'Corpo em Movimento', '23594847', 'adm@corpoemmovimento.test', []],
+        ];
+        $individuals = [
+            ['Juliana Andrade Rocha', '901234568', 'juliana.rocha@cliente.test', 'Candeias', ['Fidelidade']],
+            ['Marcos Vinícius Teles', '112345670', 'marcos.teles@cliente.test', 'Recreio', []],
+            ['Cláudia Regina Barreto', '213456781', 'claudia.barreto@cliente.test', 'Centro', ['Fidelidade']],
+            ['Fernando Araújo Matos', '314567892', null, 'Brasil', []],
+        ];
+        $rows = [[SeedCatalog::SUPERMARKET_ROOT, [], [], [
+            'person_type' => 'individual', 'name' => SeedCatalog::COUNTER_CUSTOMER,
+        ]]];
+
+        foreach ($organizations as $index => [$name, $tradeName, $root, $email, $tags]) {
+            $phone = '77343100'.str_pad((string) ($index + 10), 2, '0', STR_PAD_LEFT);
+            $rows[] = [SeedCatalog::SUPERMARKET_ROOT, [], $tags, $this->organization($name, $tradeName, $root, $email, $phone)];
+        }
+
+        foreach ($individuals as $index => [$name, $cpfBase, $email, $neighborhood, $tags]) {
+            $phone = '779881200'.str_pad((string) ($index + 10), 2, '0', STR_PAD_LEFT);
+            $rows[] = [SeedCatalog::SUPERMARKET_ROOT, [], $tags, $this->individual($name, $cpfBase, $email, $phone, $neighborhood)];
+        }
+
+        return $rows;
     }
 
     /** @return array<string, mixed> */

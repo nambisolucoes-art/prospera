@@ -629,13 +629,18 @@ final class FinancialSettlementTest extends TestCase
         $billed = (array) DB::table('financial_entry_items')->where('entry_id', $entry)->sole();
         $line = (int) DB::table('financial_installments')->where('entry_id', $entry)->value('id');
         $item = ['id' => $billed['id'], 'item_id' => $this->item, 'quantity' => '1', 'unit_price' => '50.00', 'plan_id' => $billed['plan_id']];
-        $extra = ['item_id' => $this->item, 'quantity' => '1', 'unit_price' => '20.00', 'plan_id' => $billed['plan_id']];
+        $this->postJson($this->url.'/centros-de-custo', ['name' => 'Loja', 'analytical' => true])->assertOk();
+        $center = (int) DB::table('item_financial_references')->where('name', 'Loja')->value('id');
+        $extra = ['item_id' => $this->item, 'quantity' => '1', 'unit_price' => '20.00', 'plan_id' => $billed['plan_id'],
+            'allocation' => [['center_id' => $center, 'percent' => '100']]];
         $paid = ['id' => $line, 'due_on' => '2027-02-20', 'amount' => '50.00'];
-        $edit = fn (array $items, array $installments): TestResponse => $this->patchJson("{$side}/contas-a-pagar/{$entry}", [
+        $edit = fn (array $items, array $installments, array $more = []): TestResponse => $this->patchJson("{$side}/contas-a-pagar/{$entry}", [
             'counterparty_id' => $supplier, 'description' => 'Fatura', 'issued_on' => '2027-01-10', 'competence' => '2027-01',
-            'items' => $items, 'installments' => $installments, ...$this->submission($entry),
+            'items' => $items, 'installments' => $installments, ...$this->submission($entry), ...$more,
         ]);
 
+        $edit([$item], [$paid], ['issued_on' => '2027-01-09'])->assertJsonValidationErrors('issued_on');
+        $edit([$item], [$paid], ['competence' => '2027-05'])->assertJsonValidationErrors('competence');
         $edit([$extra], [$paid])->assertJsonValidationErrors('items');
         $edit([[...$item, 'unit_price' => '40.00']], [[...$paid, 'amount' => '40.00']])->assertJsonValidationErrors('items.0.item_id');
         $edit([[...$item, 'discount' => '5.00']], [$paid])->assertJsonValidationErrors('items.0.item_id');
@@ -651,12 +656,20 @@ final class FinancialSettlementTest extends TestCase
         // A parcela nova é paga e estornada como qualquer outra, e a baixa apropria só o item dela.
         $bill = "{$side}/cartoes-a-pagar/faturas/{$saved['bill_id']}";
         $new = (int) DB::table('financial_installments')->where('entry_id', $entry)->where('id', '<>', $line)->value('id');
+        $this->patchJson($this->url.'/configuracoes/financeiro', ['parameters' => ['interest-paid' => ['plan_id' => $this->plan('Juros pagos', 'expense')]]])->assertOk();
         $this->postJson("{$side}/contas-a-pagar/{$entry}/baixas", [...$this->submission($entry), 'settlement' => ['effective_on' => '2027-01-10',
-            'installments' => [['id' => $new, 'principal' => '20.00']], 'payments' => [$this->payment('20.00')]]])->assertOk();
+            'installments' => [['id' => $new, 'principal' => '20.00', 'interest' => '7.00']], 'payments' => [$this->payment('27.00')]]])->assertOk();
         $operation = (int) DB::table('financial_operations')->where('kind', 'settlement')->max('id');
         $shares = DB::table('financial_settlement_apportionments as part')->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
             ->where('settlement.operation_id', $operation)->pluck('part.entry_item_id')->all();
         $this->assertNotContains($billed['id'], $shares);
+        // Os juros são do item novo, no centro de custos dele. O faturado não muda nem com a parcela nova paga.
+        $interest = DB::table('financial_settlement_apportionments')->where('component', 'interest')->sole();
+        $this->assertSame([$center, 7.0], [(int) $interest->center_id, (float) $interest->amount]);
+        $positions = DB::table('financial_entry_items')->where('entry_id', $entry)->orderBy('position')->pluck('id')->all();
+        $edit([[...$item, 'complement' => 'Alterado'], [...$extra, 'id' => $positions[1]]],
+            [$paid, ['id' => $new, 'due_on' => '2027-03-05', 'amount' => '20.00']])->assertOk();
+        $this->assertNull(DB::table('financial_entry_items')->where('id', $billed['id'])->value('complement'));
         $this->postJson($bill.'/desfazer', ['reason' => 'Registro errado', 'submission_key' => 'presa', 'extras' => '20.00'])->assertJsonValidationErrors('_form');
         $this->reverse('pagar', $entry, $operation)->assertOk();
 

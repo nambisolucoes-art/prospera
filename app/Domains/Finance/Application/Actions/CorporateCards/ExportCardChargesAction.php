@@ -49,8 +49,7 @@ final readonly class ExportCardChargesAction
         if ($found->count() > self::LIMIT) {
             throw ValidationException::withMessages(['card' => 'São mais de '.number_format(self::LIMIT, 0, ',', '.').' registros. Filtre um período menor.']);
         }
-        $today = $context->today->toDateString();
-        $rows = array_values($found->map(static fn (\stdClass $row): array => ListCardChargesQuery::present($row, $today))->all());
+        $rows = array_values($found->map(static fn (\stdClass $row): array => ListCardChargesQuery::present($row, $context))->all());
         // As mesmas linhas da listagem, na mesma ordem.
         $rows = [...$this->remainders->rows($context, $filters), ...$rows];
         $name = CorporateCard::title($card->name, $card->last_digits);

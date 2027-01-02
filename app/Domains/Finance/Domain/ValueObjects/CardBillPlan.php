@@ -34,7 +34,7 @@ final readonly class CardBillPlan
     }
 
     /**
-     * Compras menos créditos. O crédito que sobra fica para a próxima fatura.
+     * Compras menos créditos. Zero quando os créditos cobrem tudo, e então não há o que faturar.
      *
      * @param  Collection<int,\stdClass>  $charges
      */

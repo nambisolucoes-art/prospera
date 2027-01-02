@@ -19,6 +19,8 @@ export default function EntryItemNotes({ entry, items, readOnly, errors, onChang
   const money = (value: string) => toCents(value) > 0 && formatMoney(value);
   const failure = (index: number) => Object.values(rowErrors(errors, `items.${index}.`))[0];
   const row = draft?.row;
+  // O item do faturamento não muda.
+  const fixed = (item: EntryItemDetails) => readOnly || item.nature === 'card_bill';
   // Um colaborador inativo continua à mostra enquanto não for trocado.
   const sellers = row?.seller_id && !options.sellers.some(({ value }) => value === row.seller_id)
     ? [{ value: row.seller_id, label: row.seller ?? 'Inativo' }, ...options.sellers] : options.sellers;
@@ -28,13 +30,13 @@ export default function EntryItemNotes({ entry, items, readOnly, errors, onChang
     ['Outras despesas', money(row.other_expenses)],
     ['Correção', money(row.correction)], ['Juros', money(row.interest)], ['Multa', money(row.fine)], ['Total', formatMoney(row.net)], ['Plano de contas', row.plan],
     ['Centro de custos', row.allocation.map((rate) => `${rate.center}, ${formatMoney(rate.amount)}`).join('; ')],
-    ['Documento', row.document_number], ['Complemento', readOnly && row.complement], [person, readOnly && row.seller],
+    ['Documento', row.document_number], ['Complemento', fixed(row) && row.complement], [person, fixed(row) && row.seller],
   ]} />;
   const close = () => setDraft(undefined);
 
   return <>
     <EditableTable label="Itens" rowInvalid={(index) => failure(index) !== undefined} rows={entry.items} rowKey={({ id }) => String(id)} rowName={({ description }) => description} readOnly empty="Nenhum item."
-      editIcon={readOnly ? 'fa-info' : 'fa-pencil'} editLabel={readOnly ? 'Ver' : 'Editar'} onEdit={(item, index) => setDraft({ row: item, state: items[index] })}
+      editIcon={readOnly ? 'fa-info' : 'fa-pencil'} editLabel={readOnly ? 'Ver' : 'Editar'} viewOnly={fixed} onEdit={(item, index) => setDraft({ row: item, state: items[index] })}
       totals={[{ label: 'Total', value: formatMoney(entry.net) }]} columns={[
         { label: 'Item', render: (item, index) => <>{item.description}
           {items[index].complement && <small className="entry-marks">{items[index].complement}</small>}
@@ -45,7 +47,7 @@ export default function EntryItemNotes({ entry, items, readOnly, errors, onChang
         { label: 'Total bruto', className: 'form-table__wide form-table__amount', render: (item) => formatMoney(item.gross) },
         { label: 'Total líquido', className: 'form-table__amount', render: (item) => formatMoney(item.net) },
       ]} />
-    {draft && (readOnly ? <Modal open bootstrap manageFocus title={draft.row.description} onClose={close}>{facts}</Modal>
+    {draft && (fixed(draft.row) ? <Modal open bootstrap manageFocus title={draft.row.description} onClose={close}>{facts}</Modal>
       : <RowDialog title={draft.row.description} onClose={close} onSave={() => {
         onChange(items.map((item) => item.key === draft.state.key ? draft.state : item));
         return true;

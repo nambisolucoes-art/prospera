@@ -285,8 +285,8 @@ export default function EntryForm({ entry, copy, billing, onBilled }: {
             placeholder={items[0]?.description || items[0]?.item?.label || 'Em branco, vale o nome do item'} onChange={(event) => { setDescription(event.target.value); corrected('description'); }} />
           <CounterpartyField value={counterparty} disabled={frozen || entry?.counterparty_locked || billing !== undefined} error={errors.counterparty_id}
             onChange={(option) => { setCounterparty(option); corrected('counterparty_id'); }} />
-          <DateField label="Emissão" required value={issued} disabled={frozen} onChange={(value) => { setIssued(value); corrected('issued_on'); }} error={errors.issued_on} />
-          <DateField label="Competência" month required value={competence} disabled={frozen} error={errors.competence}
+          <DateField label="Emissão" required value={issued} disabled={frozen || entry?.origin === 'card_bill'} onChange={(value) => { setIssued(value); corrected('issued_on'); }} error={errors.issued_on} />
+          <DateField label="Competência" month required value={competence} disabled={frozen || entry?.origin === 'card_bill'} error={errors.competence}
             onChange={(value) => { setCompetence(value); corrected('competence'); }} />
           <Field label="Documento" maxLength={60} value={document} readOnly={held} error={errors.document_number}
             onChange={(event) => { setDocument(event.target.value); corrected('document_number'); }} />

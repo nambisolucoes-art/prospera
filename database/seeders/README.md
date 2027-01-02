@@ -45,13 +45,30 @@ Conta **Grupo Horizonte** (`Grupo Horizonte Comércio Ltda`).
   além dos cargos de sistema.
 - Etiquetas comerciais de Clientes (Cliente VIP, Fidelidade, Compra no atacado, Inadimplente) e de
   Fornecedores (Fornecedor homologado, Entrega rápida, Importado, Crítico para o estoque).
-- 13 relações de cliente e 11 de fornecedor, em todas as empresas. Uma cliente atende o Supermercados e a
+- 30 relações de cliente e 39 de fornecedor, em todas as empresas, a maioria no Supermercados. Uma cliente atende o Supermercados e a
   Farma com a mesma Pessoa; o Restaurante Sabor da Serra é cliente do Supermercados e do Atacado e também
   fornecedor do Atacado, sem duplicar o cadastro central.
 
 ## Plano de contas e centros de custos
 
-A conta de demonstração recebe um plano hierárquico com quatro naturezas e uma árvore de centros com Administrativo, Comercial, Eventos e Operações. Os seeders `Database\Seeders\Items\ChartOfAccountsSeeder` e `Database\Seeders\Items\CostCenterSeeder` preenchem apenas o cadastro vazio do tipo correspondente. A aplicação opcional em outras contas é feita pelo comando documentado na [convenção contábil](../../docs/convencoes/contabil.md#modelos-iniciais-opcionais).
+A conta de demonstração recebe um plano hierárquico com quatro naturezas e uma árvore de centros com Administrativo, Comercial, Eventos e Operações. Os seeders `Database\Seeders\Items\ChartOfAccountsSeeder` e `Database\Seeders\Items\CostCenterSeeder` aplicam o modelo padrão e acrescentam, dentro dos mesmos grupos, as contas e os setores de um supermercado. As contas extras existem só neste cenário. A aplicação opcional em outras contas é feita pelo comando documentado na [convenção contábil](../../docs/convencoes/contabil.md#modelos-iniciais-opcionais).
+
+## Financeiro
+
+Tudo pertence ao Horizonte Supermercados, a empresa principal.
+
+- **Cadastros**: itens com várias unidades de medida, plano de contas e rateio; tipos de conta; nove contas
+  financeiras (caixa, cofre, bancos, carteira digital, poupança e aplicação) classificadas no ativo; formas de
+  pagamento; bandeiras; duas maquinetas com taxas; e dois cartões de crédito que usam o mesmo item comum,
+  "Cartão de crédito". Esse item só existe aqui: uma conta nova do sistema nasce sem ele.
+- **Histórico**: `Finance/FinancialHistorySeeder` vive cerca de doze meses, um dia por vez, até hoje. Cada dia fecha o
+  balcão, compensa cartões, compra, paga, transfere e fatura os cartões com o relógio naquele dia. O que vence depois
+  de hoje fica em aberto.
+- **Casos especiais**: `Finance/Scenario/Stories` guarda os acordos, estornos, cancelamentos e parciais, sempre com a
+  mesma idade em relação a hoje.
+
+Os valores não usam sorteio: a mesma data de execução gera sempre o mesmo cenário. As datas acompanham o dia em que o
+seed roda. O histórico deixa o `make seed` mais demorado, cerca de três minutos.
 
 ## Como os seeders funcionam
 

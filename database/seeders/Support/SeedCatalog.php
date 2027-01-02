@@ -52,4 +52,44 @@ final class SeedCatalog
     public const INTERNAL_AUDITOR = 'Auditor interno';
 
     public const PHARMACY_COORDINATOR = 'Coordenador farmacêutico';
+
+    /** Venda no caixa sem identificação de quem compra. */
+    public const COUNTER_CUSTOMER = 'Consumidor Final';
+
+    public const PAYROLL = 'Folha de Pagamento Horizonte';
+
+    public const TAXES = 'Guias de Impostos e Contribuições';
+
+    public const BANK_FEES = 'Tarifas Bancárias';
+
+    public const PETTY_SUPPLIER = 'Compras Miúdas da Loja';
+
+    public const PETTY_CASH = 'Fundo Fixo';
+
+    public const STORE_CASH = 'Caixa Supermercado Centro';
+
+    public const VAULT = 'Cofre da Tesouraria';
+
+    public const MAIN_BANK = 'Banco do Brasil Conta Movimento';
+
+    public const SUPPLIER_BANK = 'Itaú Pagamentos';
+
+    public const CARD_BANK = 'Sicoob Recebimento de Cartões';
+
+    public const WALLET = 'Mercado Pago Entregas';
+
+    public const SAVINGS = 'Poupança Décimo Terceiro';
+
+    public const INVESTMENT = 'CDB Reserva de Capital';
+
+    public const STORE_TERMINAL = 'Maquineta Frente de Caixa';
+
+    public const DELIVERY_TERMINAL = 'Maquineta Entregas';
+
+    public const OFFICE_CARD = 'Cartão Administrativo';
+
+    public const OPERATIONS_CARD = 'Cartão Operações';
+
+    /** Item comum de despesa, cadastrado como qualquer outro e usado no faturamento dos dois cartões. */
+    public const CARD_BILL_ITEM = 'Cartão de crédito';
 }

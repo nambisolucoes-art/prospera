@@ -8,6 +8,7 @@ use App\Domains\Finance\Application\Data\CorporateCards\ListCardChargesData;
 use App\Domains\Finance\Domain\Enums\CorporateChargeStatus;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -28,7 +29,7 @@ final readonly class ListCardChargesQuery
 
         /** @var LengthAwarePaginator<array-key,array<string,mixed>> $rows */
         $rows = $this->ordered($context, $filters)->paginate($filters->perPage)->withQueryString()
-            ->through(static fn (\stdClass $row): array => self::present($row, $today));
+            ->through(static fn (\stdClass $row): array => self::present($row, $context));
 
         return $rows;
     }
@@ -101,8 +102,9 @@ final readonly class ListCardChargesQuery
     }
 
     /** @return array<string,mixed> */
-    public static function present(\stdClass $row, string $today): array
+    public static function present(\stdClass $row, FinanceContext $context): array
     {
+        $today = $context->today->toDateString();
         $status = CorporateChargeQuery::status($row, $today);
         $credit = $row->direction === 'credit';
         $open = in_array($status, [CorporateChargeStatus::Planned, CorporateChargeStatus::Unbilled], true);
@@ -120,7 +122,8 @@ final readonly class ListCardChargesQuery
             'status' => $status->value, 'open' => $open, 'bill_id' => $row->bill_id,
             'bill' => $row->bill_reference === null ? null : CorporateChargeQuery::month($row->bill_reference),
             'bill_title' => $row->bill_id === null ? null : ($row->bill_description ?? 'Fatura '.CorporateChargeQuery::month($row->bill_reference)),
-            'billed_on' => $row->billed_at === null ? null : substr((string) $row->billed_at, 0, 10),
+            'billed_on' => $row->billed_at === null ? null
+                : CarbonImmutable::parse($row->billed_at, 'UTC')->setTimezone($context->timezone)->toDateString(),
             'entry_id' => $row->entry_id, 'installment_id' => $row->installment_id, 'remainder' => false,
             'entry_number' => $row->entry_number, 'opening_operation_id' => $row->opening_operation_id,
         ];

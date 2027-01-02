@@ -9,6 +9,7 @@ use App\Domains\Finance\Application\Queries\Entries\EntryLineBalanceQuery;
 use App\Domains\Finance\Domain\Enums\FinancialParameterKey;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\Classification;
+use App\Domains\Finance\Domain\ValueObjects\EntryItem;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -65,7 +66,11 @@ final readonly class ApportionSettlementAction
                 $centers[(int) $center->id] = new Classification((int) $center->id, $center->code, $center->name);
             }
         } else {
-            $lines = DB::table('financial_entry_lines')->where('entry_id', $entry->id)->orderBy('id')->get();
+            // O item do faturamento só liquida a dívida com o cartão: não recebe juros, multa nem desconto de outros itens.
+            $lines = DB::table('financial_entry_lines')->where('entry_id', $entry->id)
+                ->whereNotIn('entry_item_id', DB::table('financial_entry_items')->where('entry_id', $entry->id)
+                    ->where('nature', EntryItem::CARD_BILL)->select('id'))
+                ->orderBy('id')->get();
             foreach ($lines as $line) {
                 $id = (int) $line->center_id;
                 $weights[$id] = ($weights[$id] ?? 0) + Money::of($line->net_amount)->cents;

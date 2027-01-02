@@ -29,7 +29,7 @@ final readonly class CardBillDetailsQuery
             ->join('corporate_card_bill_charges as own', 'own.charge_id', '=', 'charge.id')->where('own.bill_id', $id)
             ->select([...ListCardChargesQuery::columns(), 'own.amount as billed_amount']))
             ->orderBy('purchase.purchased_on')->orderBy('charge.id')->get()
-            ->map(static fn (\stdClass $row): array => [...ListCardChargesQuery::present($row, $today), 'amount' => $row->billed_amount]);
+            ->map(static fn (\stdClass $row): array => [...ListCardChargesQuery::present($row, $context), 'amount' => $row->billed_amount]);
 
         return [
             ...ListCardBillsQuery::present($bill, $today), 'printed_total' => $bill->printed_total,

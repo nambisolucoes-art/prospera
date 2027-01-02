@@ -16,7 +16,6 @@ use App\Domains\Finance\Application\Data\Settlements\SettlementInput;
 use App\Domains\Finance\Application\Queries\Cards\SettlementAccountsQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CardBillSelectionQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\CorporateChargeQuery;
-use App\Domains\Finance\Application\Queries\CorporateCards\CorporateCycleQuery;
 use App\Domains\Finance\Application\Queries\Entries\SearchEntryItemsQuery;
 use App\Domains\Finance\Application\Queries\FindFinanceContextQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
@@ -26,7 +25,6 @@ use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\CardBillPlan;
 use App\Domains\Finance\Domain\ValueObjects\CardBillPosting;
 use App\Domains\Finance\Domain\ValueObjects\Competence;
-use App\Domains\Finance\Domain\ValueObjects\CorporateCardCycle;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -51,9 +49,7 @@ final readonly class CloseCardBillAction
         private CardBillSelectionQuery $selection,
         private SearchEntryItemsQuery $items,
         private RegisterEntryAction $register,
-        private SplitCardCreditAction $split,
         private PayCardBillAction $pay,
-        private CorporateCycleQuery $cycles,
     ) {}
 
     /**
@@ -214,12 +210,8 @@ final readonly class CloseCardBillAction
             'total' => $total->decimal(), 'entry_id' => $entry->id, 'installment_id' => $installmentId,
             'user_id' => Auth::id(), 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $purchases = $charges->where('direction', 'charge');
-        $rows = $purchases->map(static fn (\stdClass $row): array => [
-            'bill_id' => $billId, 'charge_id' => $row->id, 'amount' => $row->amount,
-        ])->values()->all();
-        $spent = Money::sum($purchases->map(static fn (\stdClass $row): Money => Money::of($row->amount))->all());
-        array_push($rows, ...$this->credits($card, $charges->where('direction', 'credit'), $spent, $billId));
+        $rows = $charges->map(static fn (\stdClass $row): array => ['bill_id' => $billId, 'charge_id' => $row->id,
+            'amount' => $row->direction === 'credit' ? Money::of($row->amount)->negated()->decimal() : $row->amount])->values()->all();
         DB::table('corporate_card_bill_charges')->insert($rows);
         AuditLog::record('card-bill', $billId, $context->accountId, 'closed',
             'Fatura '.CorporateChargeQuery::month($plan->reference).' do '.$name, [
@@ -230,32 +222,5 @@ final readonly class CloseCardBillAction
             ], $context->companyId);
 
         return $billId;
-    }
-
-    /**
-     * O crédito abate até zerar a fatura. O que sobra fica em outra linha da mesma origem, para a próxima.
-     *
-     * @param  Collection<int,\stdClass>  $credits
-     * @return list<array{bill_id:int,charge_id:int,amount:string}>
-     */
-    private function credits(\stdClass $card, Collection $credits, Money $room, int $billId): array
-    {
-        $rows = [];
-        foreach ($credits as $credit) {
-            if ($room->isZero()) {
-                break;
-            }
-            $amount = Money::of($credit->amount);
-            if ($amount->cents > $room->cents) {
-                $closing = $this->cycles->execute($card, CarbonImmutable::parse($credit->posted_on));
-                $due = (new CorporateCardCycle((int) $card->closing_day, (int) $card->due_day))->dueFor($closing);
-                $this->split->execute($credit, $room, $closing->toDateString(), $due->toDateString());
-                $amount = $room;
-            }
-            $room = $room->minus($amount);
-            $rows[] = ['bill_id' => $billId, 'charge_id' => (int) $credit->id, 'amount' => $amount->negated()->decimal()];
-        }
-
-        return $rows;
     }
 }
