@@ -50,7 +50,7 @@ final readonly class RescheduleCorporatePurchaseAction
                 throw ValidationException::withMessages(['_form' => 'Esta compra foi estornada.']);
             }
             $saved = CorporateChargeQuery::open()->where('charge.purchase_id', $purchaseId)->where('charge.direction', 'charge')
-                ->where('charge.cancelled_amount', 0)->orderBy('charge.sequence')->get(['charge.*']);
+                ->orderBy('charge.sequence')->get(['charge.*']);
             if ($saved->pluck('id')->map(intval(...))->all() !== array_map(intval(...), array_column($data->schedule, 'id'))) {
                 throw ValidationException::withMessages([
                     '_form' => 'As parcelas a faturar mudaram. Feche e abra de novo para ver a agenda atual.',

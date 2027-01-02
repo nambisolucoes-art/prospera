@@ -141,7 +141,7 @@ return new class extends Migration
             DB::statement("ALTER TABLE financial_operations ADD CONSTRAINT financial_operations_reversal_check
                 CHECK ((kind = 'reversal') = (reversal_of_id IS NOT NULL) AND (kind <> 'reversal' OR reason IS NOT NULL))");
             DB::unprepared(<<<'SQL'
-                CREATE FUNCTION refuse_financial_change() RETURNS trigger LANGUAGE plpgsql AS $$
+                CREATE OR REPLACE FUNCTION refuse_financial_change() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
                     RAISE EXCEPTION 'Registro financeiro imutável: %', TG_TABLE_NAME;
                 END $$;

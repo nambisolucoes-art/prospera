@@ -23,10 +23,4 @@ final readonly class SettlementPayment
         public ?SettlementPaymentHandler $handler = null,
         public array $line = [],
     ) {}
-
-    /** Abatimento do saldo em aberto na devolução: nenhum dinheiro se move. */
-    public static function abatement(Money $amount): self
-    {
-        return new self($amount, 'Abatimento do saldo', SettlementBehavior::Offset);
-    }
 }

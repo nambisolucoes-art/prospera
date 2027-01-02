@@ -12,9 +12,9 @@ import '@/app/modules/finance/cards/Cards.css';
 const describe = (rows: CorporatePurchase['revisions'][number]['before']) => rows.map((row) => `${formatDate(row.due_on)} ${formatMoney(row.amount)}`).join(', ');
 
 // Faturas em que uma compra entra, com créditos e histórico da agenda. Usado na ficha e em Cartões a pagar.
-export default function PurchaseCharges({ purchase, writable, listed = false, onSaved }: {
-  purchase: CorporatePurchase; writable: boolean; onSaved: () => Promise<unknown>;
-  // Já aberta em Cartões a pagar, dispensa o atalho para lá.
+export default function PurchaseCharges({ purchase, writable = false, listed = false, onSaved }: {
+  purchase: CorporatePurchase; writable?: boolean; onSaved?: () => Promise<unknown>;
+  // Já aberta em Cartões a pagar, dispensa o atalho para lá, e a agenda se ajusta na listagem.
   listed?: boolean;
 }) {
   const { props: { auth } } = useApiPage();
@@ -29,6 +29,6 @@ export default function PurchaseCharges({ purchase, writable, listed = false, on
     {purchase.revisions.length > 0 && <ul className="list-unstyled entry-changes" aria-label="Mudanças da agenda">{purchase.revisions.map((revision) => <li key={revision.id}>
       <span>Agenda ajustada por {revision.user}, {formatTimestamp(revision.at)}. De {describe(revision.before)} para {describe(revision.after)}. Motivo: {revision.reason}</span>
     </li>)}</ul>}
-    {adjusting && <PurchaseScheduleDialog purchase={purchase} onClose={() => setAdjusting(false)} onSaved={onSaved} />}
+    {adjusting && onSaved && <PurchaseScheduleDialog purchase={purchase} onClose={() => setAdjusting(false)} onSaved={onSaved} />}
   </div>;
 }

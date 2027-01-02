@@ -28,7 +28,7 @@ final readonly class CardClearingDetailsQuery
 
         return [
             ...ListCardReceivablesQuery::present($row, $context->today->toDateString()),
-            'cancelled' => $row->cancelled_amount, 'settlement_account' => $row->settlement_account, 'operator' => $row->operator,
+            'settlement_account' => $row->settlement_account, 'operator' => $row->operator,
             'entry' => $row->entry_id === null ? null : [
                 'number' => $row->entry_number, 'installment_id' => DB::table('financial_installments')
                     ->where('entry_id', $row->entry_id)->min('id'),
@@ -37,12 +37,19 @@ final readonly class CardClearingDetailsQuery
             'clearings' => $this->clearings(DB::table('card_clearing_items as item')
                 ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')->where('item.receivable_id', $id))
                 ->get(['clearing.operation_id', 'operation.number', 'clearing.effective_on', 'clearing.account_name', 'clearing.reference',
-                    'item.gross', 'item.fee', 'item.refund', 'item.net', 'item.pending', 'item.nature', 'item.note',
+                    'item.gross', 'item.fee', 'item.net', 'item.pending', 'item.nature', 'item.note',
                     'reversal.number as reversed_by'])
                 ->map(static fn (\stdClass $item): array => self::item($item) + [
                     'operation_id' => $item->operation_id, 'number' => $item->number, 'account' => $item->account_name,
                     'date' => substr((string) $item->effective_on, 0, 10), 'reference' => $item->reference,
                     'reversed_by' => $item->reversed_by,
+                ])->all(),
+            // Estorno já descontado pela operadora, e em qual depósito.
+            'discounts' => $this->clearings(DB::table('card_clearing_adjustments as item')
+                ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')->where('item.receivable_id', $id))
+                ->whereNull('reversal.id')->get(['operation.number', 'clearing.effective_on', 'item.amount'])
+                ->map(static fn (\stdClass $item): array => [
+                    'number' => $item->number, 'date' => substr((string) $item->effective_on, 0, 10), 'amount' => $item->amount,
                 ])->all(),
         ];
     }
@@ -72,13 +79,14 @@ final readonly class CardClearingDetailsQuery
             ->where('item.clearing_id', $row->id)->orderBy('receivable.due_on')->orderBy('receivable.id')
             ->get(['item.*', 'receivable.sequence', 'receivable.due_on', 'sale.installments', 'sale.receipt', 'sale.terminal_name',
                 'sale.sold_on', 'entry.number as entry_number', 'entry.document_number',
-                DB::raw(CardReceivableSourceQuery::COUNTERPARTY.' as counterparty')]);
+                DB::raw(CardReceivableSourceQuery::COUNTERPARTY.' as counterparty'),
+                DB::raw('CASE WHEN EXISTS (SELECT 1 FROM financial_settlements as undone WHERE undone.reverses_settlement_id = settlement.id) THEN 1 ELSE 0 END as sale_reversed')]);
 
         return [
             'operation_id' => $row->operation_id, 'number' => $row->number, 'date' => substr((string) $row->effective_on, 0, 10),
             'operator' => $row->operator_name, 'financial_account_id' => (string) $row->financial_account_id,
             'account' => $row->account_name, 'reference' => $row->reference, 'gross' => $row->gross, 'fee' => $row->fee,
-            'refunds' => $row->refunds, 'deposited' => $row->deposited, 'expected_fee' => $row->expected_fee,
+            'adjustments_total' => $row->adjustments, 'deposited' => $row->deposited, 'expected_fee' => $row->expected_fee,
             'fee_reason' => $row->fee_reason, 'user' => $row->user, 'registered_at' => $row->registered_at,
             'replaces' => $row->replaces, 'replaced_by' => $row->replaced_by,
             'reversal' => $row->reversed_by === null ? null : [
@@ -88,17 +96,24 @@ final readonly class CardClearingDetailsQuery
                 'number' => $row->fee_number, 'installment_id' => DB::table('financial_installments')
                     ->where('entry_id', $row->fee_entry_id)->value('id'),
             ],
-            'refund_entries' => DB::table('financial_settlements as settlement')
-                ->join('financial_entries as entry', 'entry.id', '=', 'settlement.entry_id')
-                ->join('financial_settlement_installments as part', 'part.settlement_id', '=', 'settlement.id')
-                ->where('settlement.operation_id', $operationId)->where('entry.origin', 'refund')->orderBy('entry.id')
-                ->get(['entry.id as entry_id', 'entry.number', 'part.principal as amount', 'part.installment_id'])->all(),
+            'adjustments' => DB::table('card_clearing_adjustments as item')
+                ->join('card_receivables as receivable', 'receivable.id', '=', 'item.receivable_id')
+                ->join('card_transactions as sale', 'sale.id', '=', 'receivable.transaction_id')
+                ->leftJoin('financial_settlement_payments as payment', 'payment.id', '=', 'sale.payment_id')
+                ->leftJoin('financial_settlements as settlement', 'settlement.id', '=', 'payment.settlement_id')
+                ->leftJoin('financial_entries as entry', 'entry.id', '=', 'settlement.entry_id')
+                ->leftJoin('customers', 'customers.id', '=', 'entry.customer_id')
+                ->leftJoin('people as person', 'person.id', '=', 'customers.person_id')
+                ->where('item.clearing_id', $row->id)->orderBy('item.id')
+                ->get(['item.receivable_id', 'item.amount', 'receivable.sequence', 'sale.installments', 'sale.receipt',
+                    DB::raw(CardReceivableSourceQuery::COUNTERPARTY.' as counterparty')])->all(),
             'items' => $items->map(static fn (\stdClass $item): array => self::item($item) + [
                 'receivable_id' => $item->receivable_id, 'due_on' => substr((string) $item->due_on, 0, 10),
                 'counterparty' => $item->counterparty, 'terminal' => $item->terminal_name, 'receipt' => $item->receipt,
                 'sold_on' => substr((string) $item->sold_on, 0, 10), 'entry_number' => $item->entry_number,
                 'document_number' => $item->document_number,
                 'sequence' => $item->sequence, 'installments' => $item->installments, 'nature_key' => $item->nature,
+                'sale_reversed' => (bool) $item->sale_reversed,
             ])->all(),
         ];
     }
@@ -120,7 +135,7 @@ final readonly class CardClearingDetailsQuery
     private static function item(\stdClass $item): array
     {
         return [
-            'gross' => $item->gross, 'fee' => $item->fee, 'refund' => $item->refund, 'net' => $item->net, 'pending' => $item->pending,
+            'gross' => $item->gross, 'fee' => $item->fee, 'net' => $item->net, 'pending' => $item->pending,
             'nature' => $item->nature === null ? null : CardPendingNature::from($item->nature)->label(), 'note' => $item->note,
         ];
     }

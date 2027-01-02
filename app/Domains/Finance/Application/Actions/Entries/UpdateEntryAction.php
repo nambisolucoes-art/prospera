@@ -55,7 +55,7 @@ final readonly class UpdateEntryAction
             if ($closed && ! $data->restricted) {
                 $this->assertPeriodOpen->execute($context, $entry->issued_on, '_form');
             }
-            if ($closed || $entry->origin === 'refund' || $entry->origin === 'card_fee' || $entry->hasStandingRefund()
+            if ($closed || $entry->origin === 'card_fee'
                 || ($deal && ! $entry->hasOpenBalance())) {
                 $entry->fill(['notes' => $input->notes]);
                 $this->syncInstallments->dueDates($entry, $input->installments);
@@ -143,7 +143,7 @@ final readonly class UpdateEntryAction
             $this->authorize->execute(EntryDirection::Payable, 'cancel', $node);
             $this->assertPeriodOpen->execute($context, $linked->issued_on, 'freight_entry_action');
             $linked->ensureNotRenegotiated('freight_entry_action');
-            if ($linked->hasSettledAmount() || $linked->hasStandingRefund()) {
+            if ($linked->hasSettledAmount()) {
                 throw ValidationException::withMessages([
                     'freight_entry_action' => 'A despesa de frete '.$linked->number.' tem baixa. Estorne antes ou escolha manter.',
                 ]);

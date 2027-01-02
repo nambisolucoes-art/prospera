@@ -4,7 +4,7 @@ Situação: **planejamento encerrado em 01/01/2027 (F0)**. A execução está em
 
 > **Complementado pelo [plano 005](005-quitacoes-contas-e-cartoes.md)**, que inclui quitações, contas financeiras, cartões, compensações e extratos. Onde houver divergência, vale o 005. As seções alteradas trazem este aviso.
 >
-> **Segunda revisão, 01/01/2027:** o financeiro é do tenant, sem estabelecimento. Onde este texto fala em estabelecimento, unidade, fuso da unidade ou `todos`, vale a seção 2.2 do 005. Entraram também competência, reparcelamento e devolução.
+> **Segunda revisão, 01/01/2027:** o financeiro é do tenant, sem estabelecimento. Onde este texto fala em estabelecimento, unidade, fuso da unidade ou `todos`, vale a seção 2.2 do 005. Entraram também competência e renegociação. Toda reversão de baixa é estorno (005, 6.10).
 
 Como ler: as origens das regras estão marcadas.
 

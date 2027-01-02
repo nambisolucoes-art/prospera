@@ -161,10 +161,6 @@ Route::middleware(['auth', 'verified', 'account'])
                             ->defaults('direction', $direction);
                         Route::post('{id}/baixas/{operation}/estornar', 'reverse')->whereNumber(['id', 'operation'])
                             ->name('reverse')->defaults('direction', $direction);
-                        Route::post('{id}/devolucoes', 'refund')->whereNumber('id')->name('refund')
-                            ->defaults('direction', $direction);
-                        Route::post('{id}/devolucoes/{operation}/estornar', 'reverseRefund')->whereNumber(['id', 'operation'])
-                            ->name('reverse-refund')->defaults('direction', $direction);
                     });
                 Route::prefix($segment.'/{id}/anexos')->name($direction.'s.attachments.')->whereNumber(['id', 'attachment'])
                     ->controller(EntryAttachmentController::class)->group(function () use ($direction): void {
@@ -177,6 +173,8 @@ Route::middleware(['auth', 'verified', 'account'])
             Route::prefix('contas')->name('accounts.')->group(function () {
                 Route::get('/', [FinancialAccountController::class, 'index'])->name('index');
                 Route::get('opcoes', [FinancialAccountController::class, 'options'])->name('options');
+                Route::get('exportar/{format}', [FinancialAccountController::class, 'export'])->name('export')
+                    ->whereIn('format', ['pdf', 'csv'])->middleware('throttle:30,1');
                 Route::get('{id}/saldo', [FinancialAccountController::class, 'balance'])
                     ->whereNumber('id')->name('balance');
                 Route::post('/', [FinancialAccountController::class, 'store'])->name('store');

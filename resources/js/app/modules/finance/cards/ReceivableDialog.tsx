@@ -10,6 +10,7 @@ import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatMoney, toCents } from '@/utils/money';
+import DueDate from '@/app/modules/finance/shared/DueDate';
 import DepositDialog from './DepositDialog';
 import { receivableName, receivableStatuses, receivablesPath, type ReceivableDetailsData } from './CardClearing.types';
 
@@ -36,15 +37,16 @@ export default function ReceivableDialog({ id, onClose }: {
     {!row && !failure && <p role="status">Carregando...</p>}
     {row && <>
       <FactList facts={[
-        ['Situação', <TableLabel tone={row.overdue ? 'danger' : tone}>{row.overdue ? 'Atrasado' : label}</TableLabel>],
-        ['Previsto para', formatDate(row.due_on)],
+        ['Situação', <TableLabel tone={tone}>{label}</TableLabel>],
+        ['Previsto para', <DueDate on={row.due_on} late={row.overdue} />],
         ['Origem', row.entry ? auth.permissions.includes('account.receivables.view')
           ? <Link href={resolve(`@/financeiro/contas-a-receber?status=all&parcela=${row.entry.installment_id}`)}>Conta a receber, lançamento {row.entry.number}</Link>
           : `Lançamento ${row.entry.number}` : 'Anterior ao sistema'],
         ['Venda', `${formatDate(row.sold_on)}, ${row.sale.modality_label}, maquineta ${row.terminal}${row.receipt ? `, recibo ${row.receipt}` : ''}`],
         ['Operadora', row.operator], ['Conta de depósito', row.settlement_account],
         ['Valor', formatMoney(row.gross)], ['Taxa prevista', formatMoney(row.fee)], ['Taxa já cobrada', toCents(row.charged) > 0 && formatMoney(row.charged)],
-        ['Cancelado na operadora', toCents(row.cancelled) > 0 && formatMoney(row.cancelled)],
+        ['Já descontado', row.discounts.map(({ number, date, amount }) => `${formatMoney(amount)} no depósito ${number}, em ${formatDate(date)}`).join('; ')],
+        ['A operadora vai descontar', toCents(row.adjustment) > 0 && formatMoney(row.adjustment)],
         ['Falta receber', open && formatMoney(row.open)],
       ]} />
       <FormTable label="Depósitos deste recebível" title="Depósitos" columnCount={5} header={<>

@@ -24,8 +24,7 @@ final readonly class ListCardChargesQuery
         $date = ['due' => 'COALESCE(bill.due_on, charge.due_on)', 'closing' => 'COALESCE(bill.closed_on, charge.closing_on)',
             'purchase' => 'purchase.purchased_on'][$filters->dateType];
         $paid = CorporateChargeQuery::PAID.' >= bill.total';
-        $open = "bill.id IS NULL AND purchase.reversal_operation_id IS NULL AND charge.reversal_operation_id IS NULL
-            AND (charge.direction = 'credit' OR charge.amount > charge.cancelled_amount) AND NOT ".CorporateChargeQuery::REFUNDED;
+        $open = 'bill.id IS NULL AND charge.reversal_operation_id IS NULL AND NOT '.CorporateChargeQuery::REFUNDED;
         $query = self::withOrigin(CorporateChargeQuery::base())->where('charge.company_id', $context->companyId)
             ->when($filters->search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->whereLike('people.name', $needle)->orWhereLike('purchase.receipt', $needle)
@@ -36,16 +35,14 @@ final readonly class ListCardChargesQuery
             ->when($filters->reference !== null, fn (Builder $query) => $query->where('bill.reference_month', $filters->reference))
             ->when($filters->from !== null, fn (Builder $query) => $query->whereRaw($date.' >= ?', [$filters->from?->toDateString()]))
             ->when($filters->to !== null, fn (Builder $query) => $query->whereRaw($date.' <= ?', [$filters->to?->toDateString()]))
-            ->when($filters->status === '', fn (Builder $query) => $query
+            ->when($filters->status === 'pending', fn (Builder $query) => $query
                 ->whereRaw("(({$open}) OR (bill.id IS NOT NULL AND NOT {$paid}))"))
             ->when($filters->status === 'planned', fn (Builder $query) => $query->whereRaw($open)->where('charge.closing_on', '>', $today))
             ->when($filters->status === 'unbilled', fn (Builder $query) => $query->whereRaw($open)->where('charge.closing_on', '<=', $today))
             ->when($filters->status === 'billed', fn (Builder $query) => $query->whereNotNull('bill.id')->whereRaw("NOT {$paid}"))
             ->when($filters->status === 'paid', fn (Builder $query) => $query->whereNotNull('bill.id')->whereRaw($paid))
             ->when($filters->status === 'credit', fn (Builder $query) => $query->where('charge.direction', 'credit'))
-            ->when($filters->status === 'cancelled', fn (Builder $query) => $query->where(fn (Builder $gone) => $gone
-                ->whereNotNull('purchase.reversal_operation_id')->orWhereNotNull('charge.reversal_operation_id')
-                ->orWhere('charge.cancelled_amount', '>', 0)));
+            ->when($filters->status === 'cancelled', fn (Builder $query) => $query->whereNotNull('charge.reversal_operation_id'));
 
         /** @var LengthAwarePaginator<array-key,array<string,mixed>> $rows */
         $rows = CorporateChargeQuery::withStatus($query->select(self::columns()))
@@ -84,7 +81,7 @@ final readonly class ListCardChargesQuery
         $status = CorporateChargeQuery::status($row, $today);
         $credit = $row->direction === 'credit';
         $open = in_array($status, [CorporateChargeStatus::Planned, CorporateChargeStatus::Unbilled], true);
-        $net = Money::of($row->amount)->minus(Money::of($row->cancelled_amount));
+        $amount = Money::of($row->amount);
 
         return [
             'id' => $row->id, 'purchase_id' => $row->purchase_id, 'card_id' => (string) $row->card_id, 'card' => $row->card_name,
@@ -93,7 +90,7 @@ final readonly class ListCardChargesQuery
             'installments' => $row->installments, 'closing_on' => substr((string) $row->closing_on, 0, 10),
             'due_on' => substr((string) ($row->bill_due_on ?? $row->due_on), 0, 10),
             'closed_on' => $row->bill_closed_on === null ? null : substr((string) $row->bill_closed_on, 0, 10),
-            'amount' => ($credit ? $net->negated() : $net)->decimal(), 'original' => $row->amount, 'cancelled' => $row->cancelled_amount,
+            'amount' => ($credit ? $amount->negated() : $amount)->decimal(),
             'status' => $status->value, 'open' => $open, 'bill_id' => $row->bill_id,
             'bill' => $row->bill_reference === null ? null : CorporateChargeQuery::month($row->bill_reference),
             'entry_id' => $row->entry_id, 'installment_id' => $row->installment_id, 'refund_operation_id' => $row->refund_operation_id,

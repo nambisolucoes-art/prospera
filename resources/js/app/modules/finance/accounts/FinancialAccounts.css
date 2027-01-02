@@ -1,65 +1,73 @@
 .financial-accounts__filters { align-items: center; }
 .financial-accounts__filters > .checkbox { flex: 1 1 auto; margin: 0; }
 
-.financial-accounts__totals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  margin: 0 0 20px;
-  border: 1px solid var(--bold-color-border);
-  background: var(--bold-color-surface);
-}
+/* O fundo cinza é o da página do tema: sem ele, o cartão branco some na aba branca. */
+.financial-accounts__board { margin-top: 20px; padding: 15px; border: 1px solid var(--bold-color-border); border-radius: var(--bold-radius); background: var(--bold-color-surface-alt); }
 
-.financial-accounts__totals > div { padding: 10px 14px; border-inline-end: 1px solid var(--bold-color-border); }
-.financial-accounts__totals > div:last-child { border-inline-end: 0; }
-.financial-accounts__totals dt { font-size: 12px; font-weight: 400; }
-.financial-accounts__totals dd { margin: 0; color: var(--bold-color-heading); font-size: 16px; font-weight: 600; }
+.financial-accounts__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.financial-accounts__bar > .business-list__toolbar { flex: none; margin-inline-start: auto; }
 
 .financial-accounts__grid {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 16px;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 15px;
 }
 
-.financial-account.card-box { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; margin: 0; padding: 14px 16px; }
-.financial-account--inactive { opacity: .65; }
-.financial-account__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.financial-account__header > div { min-width: 0; }
-.financial-account__header h2 {
-  overflow: hidden;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.financial-account {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border-radius: 3px;
+  background: var(--bold-color-surface);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
 }
+.financial-account[hidden]:not([data-leaving]) { display: none; }
+.financial-account[data-leaving] { z-index: 0; pointer-events: none; }
+.financial-account[data-inactive="true"] .financial-account__main { opacity: 0.6; }
+.financial-account__main { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 
-.financial-account__header p { margin: 0; font-size: 12px; }
-.financial-account__details {
-  overflow: hidden;
-  min-height: 18px;
-  margin: 4px 0 0;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.financial-account__balance { display: flex; flex-direction: column; align-items: center; padding: 34px 15px 22px; }
+.financial-account__balance > i { margin-bottom: 10px; font-size: 38px; line-height: 1; }
+.financial-account__balance > [data-tone="primary"] { color: var(--bold-color-primary); }
+.financial-account__balance > [data-tone="custom"] { color: var(--bold-color-custom); }
+.financial-account__balance > [data-tone="pink"] { color: var(--bold-color-pink); }
+.financial-account__balance > [data-tone="purple"] { color: var(--bold-color-purple); }
+.financial-account__balance > [data-tone="warning"] { color: var(--bold-color-warning); }
+.financial-account__balance > .tableLabel { position: absolute; top: 10px; left: 10px; }
+.financial-account__balance > span:not(.tableLabel) { color: var(--bold-color-legacy-muted); font-size: 13px; }
+.financial-account__balance > strong { color: var(--bold-color-heading); font-size: 22px; font-weight: 600; }
+
+.financial-account__detail { display: flex; flex: 1; flex-direction: column; padding: 15px 18px; border-radius: 0 0 3px 3px; background: #f4f8fb; }
+.financial-account__detail h2,
+.financial-account__detail p { margin: 0; overflow-wrap: anywhere; }
+.financial-account__detail h2 { color: var(--bold-color-legacy-text); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.financial-account__detail p { font-size: 12px; line-height: 1.6; }
+.financial-account__detail dl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: auto 0 0; padding-top: 10px; }
+.financial-account__detail dt { color: var(--bold-color-legacy-text); font-size: 11px; font-weight: 400; }
+.financial-account__detail dd { margin: 0; font-size: 13px; font-weight: 600; }
+.financial-account__detail [data-tone="in"] { color: #2f7d32; }
+.financial-account__detail [data-tone="out"] { color: #c62828; }
+
+.financial-account__actions { position: absolute; top: 10px; right: 10px; }
+
+/* Com mouse, as ações aparecem ao passar por cima, como no tema. No toque e no teclado, ficam à vista.
+   O foco deixado pelo clique não conta, senão elas não somem quando o mouse sai. */
+@media (hover: hover) {
+  .financial-account__actions { opacity: 0; transition: opacity 0.15s ease-out; }
+  .financial-account:is(:hover, :has(:focus-visible)) .financial-account__actions { opacity: 1; }
 }
-
-.financial-account__balance { margin: 12px 0; }
-.financial-account__balance dt { font-size: 12px; font-weight: 400; }
-.financial-account__balance dd { margin: 0; color: var(--bold-color-heading); font-size: 20px; font-weight: 600; }
-.financial-account__period { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding-top: 8px; border-top: 1px dashed var(--bold-color-border); }
-.financial-account__period dt { font-size: 11px; font-weight: 400; }
-.financial-account__period dd { margin: 0; font-size: 12px; font-weight: 600; }
-.financial-account__actions { flex-wrap: wrap; gap: 4px; margin-top: 12px; }
-.financial-account__icons { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: 4px; }
 
 @media (max-width: 560px) {
-  .financial-account__actions > .button { flex: 1 1 0; }
-  .financial-account__actions .button { min-height: 40px; white-space: normal; }
-  .financial-account__icons { gap: 12px; }
-  .financial-account__icons > .button { min-width: 40px; }
-  .financial-accounts__totals { display: flex; flex-wrap: wrap; }
-  .financial-accounts__totals > div { flex: 1 1 40%; }
-  .financial-accounts__totals > [data-empty="true"] { display: none; }
+  .financial-accounts__board { padding: 10px; }
 }
+
+@media (hover: none) {
+  .financial-account__actions { gap: 8px; }
+  .financial-account__actions .button { min-width: 40px; min-height: 40px; }
+  .financial-account__balance { padding-top: 62px; }
+}
+
 .financial-account__digit { width: 64px; }

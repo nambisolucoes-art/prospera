@@ -16,11 +16,10 @@ use Illuminate\Support\Facades\DB;
 final readonly class EntryFilterLabelsQuery
 {
     private const STATUSES = [
-        'open' => 'A vencer', 'overdue' => 'Vencidas', 'partial' => 'Parciais', 'partial_overdue' => 'Parciais vencidas',
-        'settled' => 'Quitadas', 'renegotiated' => 'Renegociadas', 'canceled' => 'Canceladas',
+        'open' => 'Em aberto', 'partial' => 'Parciais', 'settled' => 'Quitadas', 'renegotiated' => 'Renegociadas', 'canceled' => 'Canceladas',
     ];
 
-    private const MARKS = ['generated' => 'Geradas por renegociação', 'refunded' => 'Com devolução', 'reversed' => 'Com baixa estornada'];
+    private const MARKS = ['generated' => 'Geradas por renegociação', 'reversed' => 'Com baixa estornada'];
 
     /** @return array{counterparty:?array{value:string,label:string},item:?array{value:string,label:string}} */
     public function selected(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): array
@@ -51,6 +50,7 @@ final readonly class EntryFilterLabelsQuery
         $entries = [
             'Período de '.$period => $this->range($filters->from?->format('d/m/Y'), $filters->to?->format('d/m/Y')),
             'Situação' => $names(self::STATUSES, $filters->statuses) ?: 'Todas',
+            'Prazo' => ['overdue' => 'Só vencidas', 'upcoming' => 'Só a vencer'][$filters->due] ?? null,
             'Ocorrência' => $names(self::MARKS, $filters->marks),
             'Competência' => $this->range($this->month($filters->competenceFrom), $this->month($filters->competenceTo)),
             'Busca' => $filters->search,

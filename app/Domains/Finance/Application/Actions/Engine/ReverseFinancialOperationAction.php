@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Espelho exato de uma operação, na data original. Serve só para erro de registro: devolver dinheiro é devolução.
+ * Espelho exato de uma operação, na data original. É o único jeito de desfazer uma operação,
+ * seja qual for o motivo: o texto do motivo vai para a auditoria e não muda o resultado.
  *
  * Interna ao motor: quem chama autoriza, trava o que depende da operação e desfaz os próprios vínculos.
  */

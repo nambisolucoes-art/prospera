@@ -1,0 +1,36 @@
+/* Ícone, valor e rótulo nas medidas do widget em linha do tema, com menos altura. */
+.inline-metrics.card-box { container-type: inline-size; margin-bottom: 20px; padding: 10px 0; }
+.inline-metrics dl { display: flex; flex-wrap: wrap; overflow: hidden; margin: 0; }
+/* A linha fica à esquerda de cada coluna; a primeira de cada fileira sai pela borda do card. */
+.inline-metrics dl > div {
+  display: flex;
+  flex: 1 1 190px;
+  flex-direction: column-reverse;
+  margin-inline-start: -1px;
+  padding: 12px 10px;
+  border-inline-start: 1px solid #e3e8f1;
+  text-align: center;
+}
+.inline-metrics dt { margin: 4px 0 0; color: var(--bold-color-legacy-muted); font: 500 18px/22px var(--bold-font-ui); }
+.inline-metrics dd { margin: 0; color: var(--bold-color-heading); font: 600 24px/30px var(--bold-font-ui); white-space: nowrap; }
+.inline-metrics dd > i { font-size: 32px; line-height: 1; vertical-align: middle; }
+.inline-metrics [data-tone="primary"] i { color: var(--bold-color-primary); }
+.inline-metrics [data-tone="custom"] i { color: var(--bold-color-custom); }
+.inline-metrics [data-tone="pink"] i { color: var(--bold-color-pink); }
+.inline-metrics [data-tone="purple"] i { color: var(--bold-color-purple); }
+.inline-metrics [data-tone="warning"] i { color: var(--bold-color-warning); }
+
+@container (max-width: 1080px) {
+  .inline-metrics dl > div { padding-block: 8px; }
+  .inline-metrics dt { font-size: 16px; }
+  .inline-metrics dd { font-size: 20px; }
+  .inline-metrics dd > i { font-size: 26px; }
+}
+
+@container (max-width: 560px) {
+  .inline-metrics dl > div { flex-basis: 140px; padding: 4px; }
+  .inline-metrics dl > [data-empty="true"] { display: none; }
+  .inline-metrics dt { font-size: 14px; }
+  .inline-metrics dd { font-size: 17px; }
+  .inline-metrics dd > i { font-size: 22px; }
+}

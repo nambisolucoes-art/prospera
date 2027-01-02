@@ -32,7 +32,6 @@ final readonly class EntryReportQuery
     /** @return Generator<int,EntryReportRow> */
     public function rows(FinanceContext $context, EntryDirection $direction, ListEntriesData $filters): Generator
     {
-        $today = $context->today->toDateString();
         $query = $this->source->filtered($context, $direction, $filters)
             ->orderBy('person.name')->orderBy('person.id')->orderBy('installment.due_on')->orderBy('installment.id')
             ->select([
@@ -59,7 +58,6 @@ final readonly class EntryReportQuery
                 $settled = Money::of($row->settled_amount);
                 $renegotiated = Money::of($row->renegotiated_amount);
                 $balance = $canceled ? Money::zero() : $amount->minus($settled)->minus($renegotiated);
-                $due = substr((string) $row->due_on, 0, 10);
                 $contacts = json_decode((string) ($phones[$row->person_id] ?? ''), true);
                 $document = (string) $row->document;
 
@@ -74,7 +72,7 @@ final readonly class EntryReportQuery
                     document: (string) ($row->installment_document ?? $row->document_number),
                     issuedOn: substr((string) $row->issued_on, 0, 10),
                     competence: Competence::text((int) $row->competence),
-                    dueOn: $due,
+                    dueOn: substr((string) $row->due_on, 0, 10),
                     settledOn: $sum?->last_on === null ? null : substr((string) $sum->last_on, 0, 10),
                     accounts: $accounts->get($row->id)?->pluck('label')->unique()->implode(', ') ?? '',
                     method: (string) $row->method,
@@ -86,7 +84,6 @@ final readonly class EntryReportQuery
                     balance: $balance,
                     canceled: $canceled,
                     status: ListEntriesQuery::status($canceled, $amount, $settled, $renegotiated),
-                    overdue: $balance->isPositive() && $due < $today,
                 );
             }
         }
@@ -104,7 +101,7 @@ final readonly class EntryReportQuery
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'part.settlement_id')
             ->join('financial_settlement_payments as payment', 'payment.settlement_id', '=', 'settlement.id')
             ->leftJoin('financial_accounts as account', 'account.id', '=', 'payment.financial_account_id')
-            ->whereIn('part.installment_id', $ids)->whereRaw(EntryInstallmentSource::CASH)
+            ->whereIn('part.installment_id', $ids)->where('settlement.purpose', 'settlement')
             ->whereNotNull('payment.account_name')
             ->whereNotExists(fn (Builder $reversal) => $reversal->from('financial_settlements as reversal')
                 ->whereColumn('reversal.reverses_settlement_id', 'settlement.id'))

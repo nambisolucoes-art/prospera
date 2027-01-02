@@ -89,8 +89,6 @@ a.dashboardTwoStatCard:focus-visible {
 .dashboardTwoStatCard__progress > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
 .dashboardTwoStatCard__bar { display: flex; height: 5px; margin-top: 10px; overflow: hidden; border-radius: 4px; background: var(--bold-color-surface-alt); }
 .dashboardTwoStatCard__bar > i { background: var(--stat-tone); transition: width .6s ease; }
-.dashboardTwoStatCard__spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
 @starting-style {
   .dashboardTwoStatCard__bar > i { width: 0 !important; }
 }

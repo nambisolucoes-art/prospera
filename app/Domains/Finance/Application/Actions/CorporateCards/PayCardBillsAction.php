@@ -69,7 +69,12 @@ final readonly class PayCardBillsAction
                     $names[] = CorporateChargeQuery::month($bill->reference_month).' do '.$bill->card_name;
                 }
                 ksort($shares);
-                $label = mb_substr((count($names) === 1 ? 'Fatura ' : 'Faturas ').implode(', ', $names), 0, 200);
+                // Só nomes inteiros, e o resto como quantidade: a composição lista todas.
+                $shown = $names;
+                do {
+                    $rest = count($names) - count($shown);
+                    $label = (count($names) === 1 ? 'Fatura ' : 'Faturas ').implode(', ', $shown).($rest > 0 ? " e mais {$rest}" : '');
+                } while (mb_strlen($label) > 200 && array_pop($shown) !== null);
                 $movements = [new MovementDraft($data->financialAccountId, $total->negated(), $label)];
                 foreach ($shares as $card => $amounts) {
                     $movements[] = new MovementDraft($card, Money::sum($amounts), $label);

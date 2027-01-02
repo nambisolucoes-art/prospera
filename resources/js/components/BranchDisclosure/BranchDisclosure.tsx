@@ -1,6 +1,8 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
+import '@/components/MainTable/MainTable.css';
 
-export default function FinancialBranchDisclosure({ open, children }: { open: boolean; children: ReactNode }) {
+// Conteúdo de um grupo que abre e recolhe com animação.
+export default function BranchDisclosure({ open, children }: { open: boolean; children: ReactNode }) {
   const [retained, setRetained] = useState(open);
 
   useLayoutEffect(() => {

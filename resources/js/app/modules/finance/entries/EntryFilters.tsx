@@ -15,7 +15,7 @@ import { personColumns } from '@/app/modules/finance/shared/selectColumns';
 import { wording, type CounterpartyOption, type EntriesPage, type EntryFilters as Filters } from './Entry.types';
 
 const advanced: (keyof Filters)[] = ['competence_from', 'competence_to', 'method', 'plan', 'center', 'description', 'counterparty',
-  'counterparty_status', 'tag', 'item', 'seller', 'paid_method', 'account', 'value_from', 'value_to', 'mark'];
+  'counterparty_status', 'tag', 'item', 'seller', 'paid_method', 'account', 'due', 'value_from', 'value_to', 'mark'];
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return <fieldset className="entry-filters__group"><legend>{title}</legend><div>{children}</div></fieldset>;
@@ -41,8 +41,7 @@ export default function EntryFilters({ page, list: { query, setQuery, submit, ap
     <MainTableSearch label={`Buscar em ${text.title}`} placeholder="Descrição, contraparte, CPF, CNPJ ou documento" value={query} onChange={setQuery}
       onSubmit={submit} maxLength={120} />
     <ChecklistFilter label="Situação" placeholder="Todas as situações" all="Todas" value={filters.status} onChange={(status) => apply({ status })} options={[
-      { value: 'open', label: 'A vencer' }, { value: 'overdue', label: 'Vencidas' }, { value: 'partial', label: 'Parciais' },
-      { value: 'partial_overdue', label: 'Parciais vencidas' }, { value: 'settled', label: 'Quitadas' },
+      { value: 'open', label: 'Em aberto' }, { value: 'partial', label: 'Parciais' }, { value: 'settled', label: 'Quitadas' },
       { value: 'renegotiated', label: 'Renegociadas' }, { value: 'canceled', label: 'Canceladas' },
     ]} />
     <SelectControl id="entries-date" label="Data de" value={filters.date_type} onChange={changeDate} options={[
@@ -87,6 +86,8 @@ export function EntryMoreFilters({ page, list: { apply } }: Props) {
           options={[{ value: '', label: 'Etiqueta' }, ...options.tags]} />
       </Group>
       <Group title={receiving ? 'Recebimento' : 'Pagamento'}>
+        <SelectControl id="entries-due" label="Prazo" value={filters.due} onChange={(due) => apply({ due })}
+          options={[{ value: '', label: 'Vencidas e a vencer' }, { value: 'overdue', label: 'Só vencidas' }, { value: 'upcoming', label: 'Só a vencer' }]} />
         <SelectControl id="entries-method" label="Forma prevista" searchable value={filters.method} onChange={(method) => apply({ method })}
           options={[{ value: '', label: 'Forma prevista' }, ...options.methods]} />
         <SelectControl id="entries-paid-method" label={`Forma do ${text.settlement}`} searchable value={filters.paid_method} onChange={(paid_method) => apply({ paid_method })}
@@ -108,7 +109,7 @@ export function EntryMoreFilters({ page, list: { apply } }: Props) {
       </Group>
       <Group title="Lançamento">
         <ChecklistFilter label="Ocorrência" placeholder="Ocorrência" value={filters.mark} onChange={(mark) => apply({ mark })} options={[
-          { value: 'generated', label: 'Geradas por renegociação' }, { value: 'refunded', label: 'Com devolução' }, { value: 'reversed', label: 'Com baixa estornada' },
+          { value: 'generated', label: 'Geradas por renegociação' }, { value: 'reversed', label: 'Com baixa estornada' },
         ]} />
         <Committed onCommit={() => commit({ description: description.trim() })}><TextInput id="entries-description" aria-label="Descrição do lançamento, da parcela ou do item" placeholder="Descrição"
           maxLength={120} value={description} onChange={(event) => setDescription(event.target.value)} /></Committed>

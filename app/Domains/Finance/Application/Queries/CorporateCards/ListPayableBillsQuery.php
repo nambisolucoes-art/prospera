@@ -30,11 +30,13 @@ final readonly class ListPayableBillsQuery
         $query = ListCardBillsQuery::source($context->companyId)->whereNull('reopened_at')
             ->when($filters->search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->whereLike('card_name', $needle)->orWhereLike('description', $needle)))
-            ->when($filters->statuses !== [], fn (Builder $query) => $query->where(function (Builder $match) use ($filters, $today): void {
+            ->when($filters->statuses !== [], fn (Builder $query) => $query->where(function (Builder $match) use ($filters): void {
                 foreach (array_diff($filters->statuses, ['canceled']) as $status) {
-                    $match->orWhere(fn (Builder $one) => self::situation($one, $status, $today));
+                    $match->orWhere(fn (Builder $one) => self::situation($one, $status));
                 }
             }))
+            ->when($filters->due !== '', fn (Builder $query) => $query->whereRaw(self::PENDING)
+                ->where('due_on', $filters->due === 'overdue' ? '<' : '>=', $today))
             ->when($filters->from !== null, fn (Builder $query) => $query->where('due_on', '>=', $filters->from?->toDateString()))
             ->when($filters->to !== null, fn (Builder $query) => $query->where('due_on', '<=', $filters->to?->toDateString()));
         $sums = (clone $query)->selectRaw('COUNT(*) as quantity, SUM(CASE WHEN '.self::PENDING.' THEN 1 ELSE 0 END) as pending,
@@ -51,15 +53,14 @@ final readonly class ListPayableBillsQuery
         ];
     }
 
-    /** As mesmas situações das parcelas. Ciclo ainda sem fatura conta como a vencer. */
-    private static function situation(Builder $query, string $status, string $today): Builder
+    /** As mesmas situações das parcelas. Ciclo ainda sem fatura conta como em aberto. */
+    private static function situation(Builder $query, string $status): Builder
     {
         if ($status === 'settled') {
             return $query->whereNotNull('bill_id')->whereColumn('paid', '>=', 'total');
         }
         $bill = static fn (Builder $one): Builder => $one->whereNotNull('bill_id')->whereColumn('paid', '<', 'total')
-            ->where('paid', str_starts_with($status, 'partial') ? '>' : '=', 0)
-            ->where('due_on', str_ends_with($status, 'overdue') ? '<' : '>=', $today);
+            ->where('paid', $status === 'partial' ? '>' : '=', 0);
 
         return $status === 'open' ? $query->where(fn (Builder $open) => $open->whereNull('bill_id')->orWhere($bill)) : $query->where($bill);
     }

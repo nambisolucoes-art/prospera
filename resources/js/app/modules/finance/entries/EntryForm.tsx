@@ -22,10 +22,8 @@ import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import DepositDialog from '@/app/modules/finance/cards/DepositDialog';
 import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
 import { useSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
-import CancelEntryDialog from './CancelEntryDialog';
 import CounterpartyField from './CounterpartyField';
 import InstallmentChanges from './InstallmentChanges';
-import RefundDialog from './RefundDialog';
 import EntryItemNotes from './EntryItemNotes';
 import EntryAttachments from './EntryAttachments';
 import EntryCharges, { type FreightState } from './EntryCharges';
@@ -34,14 +32,14 @@ import EntryItems from './EntryItems';
 import { RenegotiationDialog, dealsOf } from './RenegotiationDetails';
 import SettlementEditor from './SettlementEditor';
 import SettlementHistory from './SettlementHistory';
-import { undoneBy, statusLabels, useEntryScope, wording, type CardCharge, type CounterpartyOption, type EntryDetails } from './Entry.types';
+import { statusLabels, useEntryScope, wording, type CardCharge, type CounterpartyOption, type EntryDetails } from './Entry.types';
 import {
   composeEntry, emptyInstallment, itemPayload, newKey, type ChargeKey, type InstallmentState, type ItemState, type Totals,
 } from './entryMath';
 import { newPayment, paymentChoices, settlementPayload, startSettlement, type Payable, type SettlementState } from './settlementMath';
 import './Entries.css';
 
-const relationLabels = { freight: 'Despesa de frete', purchase: 'Compra de origem', refund: 'Devolução', refunded: 'Lançamento devolvido' };
+const relationLabels = { freight: 'Despesa de frete', purchase: 'Compra de origem' };
 
 function itemsOf(entry: EntryDetails): ItemState[] {
   return entry.items.map((row) => ({
@@ -107,7 +105,7 @@ export default function EntryForm({ entry, charge, copy }: {
     ...startSettlement(charge.bill?.on ?? options.today, [], [], options, direction),
     payments: [{ ...newPayment(options.methods.find(({ behavior }) => behavior === 'corporate_card')?.value), purchase: { corporate_card_id: charge.card_id, first_on: charge.bill?.cycle } }],
   });
-  const [dialog, setDialog] = useState<'cancel' | 'refund' | 'renegotiation'>();
+  const [dialog, setDialog] = useState<'renegotiation'>();
   const [duplicates, setDuplicates] = useState<number[]>([]);
   const [touched, setTouched] = useState(false);
   // Parcela criada ao marcar a baixa no cadastro. Desmarcar tira.
@@ -125,8 +123,8 @@ export default function EntryForm({ entry, charge, copy }: {
   const readOnly = canceled || !writable || (entry ? !abilities.update : !abilities.create);
   const superseded = entry?.status === 'renegotiated';
   const closed = Boolean(entry?.closed_through);
-  // Período fechado, devolução valendo, título renegociado ou lançamento nascido de outra operação: só vencimento e observações mudam.
-  const held = readOnly || superseded || closed || Boolean(entry?.refunded) || entry?.origin === 'refund' || entry?.origin === 'card_fee';
+  // Período fechado, título renegociado ou lançamento nascido de outra operação: só vencimento e observações mudam.
+  const held = readOnly || superseded || closed || entry?.origin === 'card_fee';
   const frozen = readOnly || closed || Boolean(entry?.locked);
   const net = entry?.locked ? toCents(entry.net) : composition.net;
   // A parcela única lançada pelo total acompanha o líquido.
@@ -141,14 +139,10 @@ export default function EntryForm({ entry, charge, copy }: {
   const settleNow = now && !now.selected.length && receivable.length ? { ...now, selected: [receivable[0].ref] } : now;
   const open = entry?.installments.some(({ status }) => status === 'open' || status === 'partial') ?? false;
   const linked = entry?.related.find((row) => row.relation === 'freight' && !row.canceled);
-  const settledAmount = entry?.installments.some((row) => toCents(row.settled) > 0) ?? false;
-  const cancelable = entry && writable && !canceled && !entry.renegotiated && entry.origin !== 'renegotiated' && abilities.cancel && entry.origin !== 'refund' && entry.origin !== 'card_fee';
-  const undone = entry && undoneBy(entry);
   const { navigate, props: { auth } } = useApiPage();
   const [depositOpened, setDepositOpened] = useState(false);
   const feeDeposit = entry?.origin === 'card_fee' && auth.permissions.includes('account.card-receivables.view')
     ? entry.settlements.find(({ kind }) => kind === 'card_clearing') : undefined;
-  const refundable = entry && writable && abilities.refund && !canceled && !entry.renegotiated && entry.origin !== 'refund' && entry.origin !== 'card_fee' && toCents(entry.refundable) > 0;
   const title = entry ? `${readOnly ? 'Visualizar' : 'Editar'} ${text.entry} ${entry.number}` : `Cadastrar ${text.entry}`;
 
   // Corrigida a linha, o aviso do último Salvar sai.
@@ -264,18 +258,7 @@ export default function EntryForm({ entry, charge, copy }: {
           {entry.origin === 'renegotiated' && <strong>Gerado por renegociação</strong>}
           {dealsOf(entry).length > 0 && <CompactButton icon="fa-exchange" aria-haspopup="dialog" disabled={touched} title={touched ? 'Salve as alterações antes.' : undefined}
             onClick={() => setDialog('renegotiation')}>Informações da renegociação</CompactButton>}
-          {undone && <strong>{payable ? 'Compra' : 'Venda'} cancelada, com devolução de {formatCents(undone.payments
-            .filter(({ behavior }) => behavior !== 'offset').reduce((sum, { amount }) => sum + toCents(amount), toCents(undone.withheld)))}</strong>}
           {feeDeposit && <CompactButton icon="fa-info" aria-haspopup="dialog" disabled={touched} title={touched ? 'Salve as alterações antes.' : undefined} onClick={() => setDepositOpened(true)}>Taxa do depósito {feeDeposit.number}</CompactButton>}
-          {cancelable && !undone && <span className="entry-status__action">
-            {(settledAmount || entry.refunded) && <span className="formField__hint">{refundable
-              ? `Já houve ${text.settlement}. Se o dinheiro voltou, registre a devolução. Se foi engano, estorne.`
-              : entry.refunded ? 'Estorne a devolução para poder cancelar.' : 'Estorne as baixas para poder cancelar.'}</span>}
-            {refundable && <CompactButton icon="fa-reply" aria-haspopup="dialog" disabled={touched} title={touched ? 'Salve as alterações antes.' : undefined}
-              onClick={() => setDialog('refund')}>Registrar devolução</CompactButton>}
-            <Button tone="danger" size="sm" aria-haspopup="dialog" disabled={touched || settledAmount || entry.refunded}
-              title={touched ? 'Salve as alterações antes.' : undefined} onClick={() => setDialog('cancel')}>Cancelar lançamento</Button>
-          </span>}
         </div>}
         {copy && <p className="entry-dialog__subject" role="status">Cópia do lançamento {copy.number}. Revise a emissão, a competência e os vencimentos: as datas são as do original.</p>}
         {failures > 1 && <p role="alert" className="formField__error entry-failures">Confira os {failures} campos indicados.</p>}
@@ -324,7 +307,7 @@ export default function EntryForm({ entry, charge, copy }: {
         </ToggleSection>}
 
         {entry && <section className="business-form__section entry-history" data-tour="entry-history">
-          <SettlementHistory entry={entry} touched={touched} onRefund={refundable && !touched ? () => setDialog('refund') : undefined} onSaved={refresh} />
+          <SettlementHistory entry={entry} touched={touched} onSaved={refresh} />
         </section>}
 
         {entry && <EntryAttachments entry={entry} readOnly={canceled || !writable || !abilities.update} />}
@@ -348,8 +331,6 @@ export default function EntryForm({ entry, charge, copy }: {
       </form>
       {depositOpened && feeDeposit && <DepositDialog operation={feeDeposit.operation_id} onClose={() => setDepositOpened(false)} />}
       {entry && dialog === 'renegotiation' && <RenegotiationDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
-      {entry && dialog === 'refund' && <RefundDialog entry={entry} onSaved={refresh} onClose={() => setDialog(undefined)} />}
-      {entry && dialog === 'cancel' && <CancelEntryDialog entry={entry} linked={linked} onSaved={refresh} onClose={() => setDialog(undefined)} />}
     </CardBox>
   </section>;
 }

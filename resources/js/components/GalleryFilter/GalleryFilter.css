@@ -1,0 +1,4 @@
+.galleryFilter { display: inline-flex; flex-wrap: wrap; max-width: 100%; overflow: hidden; border-radius: var(--bold-radius); background: var(--bold-color-inverse); }
+.galleryFilter .button { border-radius: 0; }
+.galleryFilter .button[aria-pressed="true"] { box-shadow: var(--bold-button-pressed-shadow); }
+.galleryFilter .button:focus-visible { outline-color: #fff !important; outline-offset: -4px; }

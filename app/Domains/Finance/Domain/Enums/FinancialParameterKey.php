@@ -11,12 +11,10 @@ enum FinancialParameterKey: string
     case FinancialDiscountGranted = 'financial-discount-granted';
     case InterestReceived = 'interest-received';
     case FineReceived = 'fine-received';
-    case CustomerRefund = 'customer-refund';
     case CommercialDiscountObtained = 'commercial-discount-obtained';
     case FinancialDiscountObtained = 'financial-discount-obtained';
     case InterestPaid = 'interest-paid';
     case FinePaid = 'fine-paid';
-    case SupplierRefund = 'supplier-refund';
     case Freight = 'freight';
     case OtherCosts = 'other-costs';
     case OtherExpenses = 'other-expenses';
@@ -28,12 +26,10 @@ enum FinancialParameterKey: string
             self::FinancialDiscountGranted => 'Desconto financeiro concedido',
             self::InterestReceived => 'Juros recebidos',
             self::FineReceived => 'Multas recebidas',
-            self::CustomerRefund => 'Devoluções a clientes',
             self::CommercialDiscountObtained => 'Desconto comercial obtido',
             self::FinancialDiscountObtained => 'Desconto financeiro obtido',
             self::InterestPaid => 'Juros pagos',
             self::FinePaid => 'Multas pagas',
-            self::SupplierRefund => 'Devoluções de fornecedores',
             self::Freight => 'Frete',
             self::OtherCosts => 'Outros custos',
             self::OtherExpenses => 'Outras despesas',
@@ -44,7 +40,7 @@ enum FinancialParameterKey: string
     {
         return match ($this) {
             self::CommercialDiscountGranted, self::FinancialDiscountGranted, self::InterestReceived,
-            self::FineReceived, self::CustomerRefund => 'receivable',
+            self::FineReceived => 'receivable',
             self::Freight, self::OtherCosts, self::OtherExpenses => 'charges',
             default => 'payable',
         };
@@ -56,8 +52,7 @@ enum FinancialParameterKey: string
         return match ($this) {
             self::CommercialDiscountGranted, self::FinancialDiscountGranted => ['revenue', 'expense'],
             self::InterestReceived, self::FineReceived => ['revenue'],
-            self::CommercialDiscountObtained, self::FinancialDiscountObtained,
-            self::CustomerRefund, self::SupplierRefund => ['revenue', 'expense', 'cost'],
+            self::CommercialDiscountObtained, self::FinancialDiscountObtained => ['revenue', 'expense', 'cost'],
             default => ['expense', 'cost'],
         };
     }

@@ -60,7 +60,9 @@ final readonly class ClearCardReceivablesAction
                         '_form' => 'A correção só aceita recebíveis que já estavam neste depósito.',
                     ]);
                 }
-                $receivables = [...$original, ...$requested];
+                // A venda estornada que entra como desconto é travada junto.
+                $receivables = [...$original, ...$requested,
+                    ...array_merge(...array_map(static fn (array $deposit): array => array_keys($deposit['adjustments']), $data->deposits))];
                 $sales = DB::table('card_receivables')->where('company_id', $context->companyId)->whereIn('id', $receivables)
                     ->distinct()->pluck('transaction_id')->map(intval(...))->all();
                 DB::table('card_terminals')->where('company_id', $context->companyId)
@@ -74,10 +76,7 @@ final readonly class ClearCardReceivablesAction
                     ->whereIn('id', DB::table('card_transactions')->whereIn('id', $sales)->select('terminal_id'))
                     ->pluck('settlement_account_id')->map(intval(...))->all();
 
-                $entries = array_merge(
-                    $operation === null ? [] : $this->undo->entryIds($operation->id),
-                    ...array_map(static fn (array $deposit): array => array_keys($deposit['refunds']), $data->deposits),
-                );
+                $entries = $operation === null ? [] : $this->undo->entryIds($operation->id);
                 FinancialEntry::query()->where('company_id', $context->companyId)->whereIn('id', $entries)->orderBy('id')
                     ->lockForUpdate()->pluck('id');
                 $this->lock->execute(
@@ -114,6 +113,9 @@ final readonly class ClearCardReceivablesAction
                     );
                     $posted[] = $new->id;
                     $numbers[] = $new->number;
+                }
+                if ($operation !== null) {
+                    $this->undo->ensureAdjustmentsCovered(array_values($original));
                 }
                 // Uma conferência por lote: a cada depósito, ela somaria de novo toda a agenda da maquineta.
                 $this->position->ensure(array_values(DB::table('card_transactions')->whereIn('id', $sales)->distinct()

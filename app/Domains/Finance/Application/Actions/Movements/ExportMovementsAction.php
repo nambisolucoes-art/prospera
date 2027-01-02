@@ -62,6 +62,7 @@ final readonly class ExportMovementsAction
             $filters,
             $report['period'],
             $report['accounts'],
+            $report['omitted'],
             $balance,
             $userName,
         );

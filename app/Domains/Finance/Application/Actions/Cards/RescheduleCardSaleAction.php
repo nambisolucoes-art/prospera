@@ -41,7 +41,7 @@ final readonly class RescheduleCardSaleAction
             }
 
             $saved = DB::table('card_receivables')->where('transaction_id', $saleId)->where('cleared_amount', 0)
-                ->where('cancelled_amount', 0)->orderBy('sequence')->lockForUpdate()->get();
+                ->orderBy('sequence')->lockForUpdate()->get();
             if ($saved->pluck('id')->map(intval(...))->all() !== array_map(intval(...), array_column($data->schedule, 'id'))) {
                 throw ValidationException::withMessages(['_form' => 'Os repasses em aberto mudaram depois que você abriu a agenda. Feche e abra de novo para continuar.']);
             }

@@ -7,7 +7,6 @@ namespace App\Domains\Finance\Application\Queries;
 use App\Domains\Finance\Application\Queries\Cards\CardPositionQuery;
 use App\Domains\Finance\Application\Queries\Cards\ListCardViolationsQuery;
 use App\Domains\Finance\Application\Queries\CorporateCards\ListCorporateViolationsQuery;
-use App\Domains\Finance\Application\Queries\Entries\RefundableAmountQuery;
 use App\Domains\Finance\Domain\Models\FinancialEntryAttachment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 /** Conferências do motor (plano 005, seção 4.3), somente leitura. */
 final readonly class ListFinancialViolationsQuery
 {
-    public function __construct(private RefundableAmountQuery $refundable, private CardPositionQuery $cards, private ListCardViolationsQuery $clearings, private ListCorporateViolationsQuery $corporate) {}
+    public function __construct(private CardPositionQuery $cards, private ListCardViolationsQuery $clearings, private ListCorporateViolationsQuery $corporate) {}
 
     /** @return list<string> */
     public function execute(): array
@@ -73,8 +72,7 @@ final readonly class ListFinancialViolationsQuery
             $found[] = "Operação #{$id}: movimento com data diferente.";
         }
 
-        // Devolução toda por conta da operadora só movimenta dinheiro no depósito.
-        $empty = DB::table('financial_operations')->whereNotIn('kind', ['opening_balance', 'reversal', 'refund'])
+        $empty = DB::table('financial_operations')->whereNotIn('kind', ['opening_balance', 'reversal'])
             ->whereNotExists(fn ($query) => $query->from('financial_movements')
                 ->whereColumn('financial_movements.operation_id', 'financial_operations.id'))->pluck('id');
         foreach ($empty as $id) {
@@ -136,7 +134,7 @@ final readonly class ListFinancialViolationsQuery
             $found[] = "Baixa #{$id}: formas, parcelas e apropriação não conferem.";
         }
 
-        // O caixa precisa contar a mesma história das formas, com o sinal do lado. Abatimento não movimenta.
+        // O caixa precisa contar a mesma história das formas, com o sinal do lado.
         $payments = DB::table('financial_settlement_payments as payment')
             ->join('financial_settlements as settlement', 'settlement.id', '=', 'payment.settlement_id')
             ->leftJoin('financial_movements as movement', 'movement.id', '=', 'payment.movement_id')
@@ -192,28 +190,6 @@ final readonly class ListFinancialViolationsQuery
 
         foreach ($this->renegotiations() as $message) {
             $found[] = $message;
-        }
-
-        $refunds = DB::table('financial_entries as refund')->where('refund.origin', 'refund')
-            ->whereRaw("(refund.canceled_at IS NULL) <> EXISTS (SELECT 1 FROM financial_settlements settlement
-                WHERE settlement.entry_id = refund.id AND settlement.purpose = 'refund' AND NOT EXISTS (
-                    SELECT 1 FROM financial_settlements reversal WHERE reversal.reverses_settlement_id = settlement.id))")
-            ->pluck('refund.id');
-        foreach ($refunds as $id) {
-            $found[] = "Devolução #{$id}: a situação não confere com a operação.";
-        }
-
-        foreach (DB::table('financial_entries')->whereNull('refund_of_entry_id')
-            ->whereExists(fn ($query) => $query->from('financial_operations')
-                ->join('financial_settlements', 'financial_settlements.operation_id', '=', 'financial_operations.id')
-                ->where('financial_operations.kind', 'refund')
-                ->where(fn ($match) => $match->whereColumn('financial_settlements.entry_id', 'financial_entries.id')
-                    ->orWhereIn('financial_settlements.entry_id', fn ($refund) => $refund->from('financial_entries as refund')
-                        ->select('refund.id')->whereColumn('refund.refund_of_entry_id', 'financial_entries.id'))))
-            ->pluck('id') as $id) {
-            if ($this->refundable->total((int) $id)->isNegative()) {
-                $found[] = "Lançamento #{$id}: devolvido mais do que o recebido ou pago.";
-            }
         }
 
         return $found;

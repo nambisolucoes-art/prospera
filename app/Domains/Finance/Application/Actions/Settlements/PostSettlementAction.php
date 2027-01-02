@@ -51,15 +51,7 @@ final readonly class PostSettlementAction
     ): FinancialOperation {
         $direction = $entry->direction;
         if ($input->hasCharges()) {
-            if ($entry->origin === 'refund') {
-                throw ValidationException::withMessages(['_form' => 'A devolução é paga pelo valor exato, sem desconto, juros ou multa.']);
-            }
             $this->authorize->execute($direction, 'adjust-charges', AccessNode::tenant($context->accountId));
-        }
-        if ($entry->origin === 'refund' && $input->effectiveOn->lessThan($entry->issued_on)) {
-            throw ValidationException::withMessages([
-                'settlement.effective_on' => 'O pagamento não pode ser anterior à devolução, de '.$entry->issued_on->format('d/m/Y').'.',
-            ]);
         }
 
         $installments = DB::table('financial_installments')->where('entry_id', $entry->id)->get()->keyBy('id');
@@ -130,7 +122,7 @@ final readonly class PostSettlementAction
         if ($checkBalances) {
             $this->ensureBalances->execute([$operation->id], 'settlement.payments', 'settlement.effective_on');
         }
-        $this->store->execute($context, $entry, $operation, 'settlement', 1, $rows, $payments, $parts, $input->notes);
+        $this->store->execute($context, $entry, $operation, $rows, $payments, $parts, $input->notes);
 
         $entry->sequence_locked_at ??= CarbonImmutable::now();
         $entry->version++;

@@ -171,7 +171,7 @@ export function accountNavigation(
   ];
   const financialRecords: SidebarEntry[] = [
     ...navigationEntryForPermissions(permissions, 'payment-methods', {
-      key: 'payment-methods', label: 'Formas de pagamento', href: '@/financeiro/formas-de-pagamento', iconClass: 'ti-wallet',
+      key: 'payment-methods', label: 'Pagamento e recebimento', href: '@/financeiro/formas-de-pagamento', iconClass: 'ti-wallet',
     }),
     ...navigationEntryForPermissions(permissions, 'card-terminals', {
       key: 'card-terminals', label: 'Maquinetas', href: '@/financeiro/maquinetas', iconClass: 'ti-credit-card',

@@ -17,7 +17,7 @@ final readonly class MovementReportQuery
 
     /**
      * @param  list<array<string,mixed>>  $operations  Operações da listagem.
-     * @return array{period:StatementFilterData,accounts:list<array<string,mixed>>}|null Nulo quando passa do limite de linhas.
+     * @return array{period:StatementFilterData,accounts:list<array<string,mixed>>,omitted:int}|null Nulo quando passa do limite de linhas.
      */
     public function execute(FinanceContext $context, ListMovementsData $filters, array $operations, int $limit): ?array
     {
@@ -30,6 +30,7 @@ final readonly class MovementReportQuery
         $listed = array_flip(array_column($operations, 'id'));
         $accounts = [];
         $lines = 0;
+        $omitted = 0;
         $found = DB::table('financial_accounts')->where('company_id', $context->companyId)->where('system_managed', false)
             ->when($filters->accountIds !== [], fn ($query) => $query->whereIn('id', $filters->accountIds))
             ->when(! $filters->withInactive, fn ($query) => $query->where('active', true))
@@ -42,7 +43,7 @@ final readonly class MovementReportQuery
             }
             // O extrato não conhece a busca nem o tipo: ficam só as linhas das operações listadas e os estornos delas.
             $rows = array_values(array_filter(
-                $this->statement->all((int) $account->id, $period, $limit)['rows'],
+                $this->statement->all($context, (int) $account->id, $period, $limit)['rows'],
                 static fn (array $row): bool => isset($listed[$row['original_id'] ?? $row['operation_id']]),
             ));
             if ($rows !== [] || $filters->accountIds !== []) {
@@ -51,9 +52,11 @@ final readonly class MovementReportQuery
                     'closing' => $summary['closing'], 'rows' => $rows,
                     'hidden' => (int) $summary['visible'] + (int) $summary['hidden'] - count($rows),
                 ];
+            } else {
+                $omitted++;
             }
         }
 
-        return ['period' => $period, 'accounts' => $accounts];
+        return ['period' => $period, 'accounts' => $accounts, 'omitted' => $omitted];
     }
 }

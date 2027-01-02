@@ -104,27 +104,28 @@ export function tourFor(
       at('entry-items', 'Itens', 'Use + para abrir a janela e escolher o item. Valor, plano de contas e centros de custos vêm do cadastro dele, e podem mudar só aqui.'),
       at('entry-installments', 'Parcelas', 'Use + para adicionar uma parcela ou o raio para gerar várias com simulação. O lápis edita a parcela, inclusive o vencimento.'),
       at('entry-settle', receiving ? 'Recebimento' : 'Pagamento', 'Marque para dar baixa junto com o cadastro, no todo ou em parte. Cada forma tem a própria data.'),
-      at('entry-history', 'Baixas registradas', 'Abra uma linha para ver a composição. Corrigir, Estornar e Registrar devolução mantêm o histórico.'),
+      at('entry-history', 'Baixas registradas', 'Abra uma linha para ver a composição. Corrigir e Estornar mantêm o histórico.'),
       at('entry-attachments', 'Anexos', 'Guarde nota, boleto ou comprovante. O envio vale na hora, sem precisar salvar a ficha.'),
     ];
   } else if (path === '/conta/financeiro/cartoes-a-receber') {
     title = 'Cartões a receber';
     help = 'cartoes-a-receber';
-    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo ou documento e filtre por situação. Marque os recebíveis e use Compensar, à direita. Se o banco mostra outro valor, use Conciliar depósito em Ações.', moreFilters: 'Abra a faixa para filtrar por maquineta, conta e período e mudar a ordem.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' });
+    steps = businessListTourSteps({ filters: 'Busque por cliente, recibo ou documento e filtre por situação. Marque os recebíveis e use Compensar, à direita. Se o banco mostra outro valor, use Conciliar depósito em Ações.', moreFilters: 'Abra a faixa para filtrar por prazo, maquineta, conta e período e mudar a ordem.', overview: 'Veja os totais do filtro inteiro, em todas as páginas. Clique no título para recolher ou abrir.' });
   } else if (path === '/conta/financeiro/cartoes-a-pagar') {
     title = 'Cartões a pagar';
     help = 'cartoes-a-pagar';
     steps = [
       at('card-bills-tabs', 'Faturas e parcelas', 'Faturas reúne o que fechar e pagar em cada cartão. Parcelas mostra cada compra e crédito.'),
-      ...businessListTourSteps({ filters: 'Filtre por situação, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco.' }),
+      ...businessListTourSteps({ filters: 'Filtre por situação, prazo, cartão e vencimento. Marque faturas fechadas para pagar várias com uma só saída do banco.' }),
     ];
   } else if (path === '/conta/financeiro/contas') {
     title = 'Contas financeiras';
     help = 'contas-financeiras';
     steps = [
       at('financial-accounts-totals', 'Totais separados', 'Cada total responde a uma pergunta diferente, por isso eles não são somados. Só o disponível pode ser usado hoje.'),
-      at('financial-accounts', 'Contas', 'Cada cartão mostra o saldo e o movimento do período. Use os botões para abrir o extrato ou transferir.'),
-      at('financial-account-form', 'Cadastro da conta', 'Informe o nome e o tipo. Banco, agência e número aparecem quando o tipo pede.'),
+      at('financial-accounts', 'Contas', 'Cada cartão mostra o saldo e o movimento do período. Passe o mouse para ver os botões de extrato, transferência e edição.'),
+      at('financial-accounts-export', 'Exportar', 'O PDF abre em outra guia e o CSV baixa a planilha. Os dois seguem o período, o tipo e as inativas da tela.'),
+      at('financial-account-form', 'Cadastro da conta', 'Informe o nome e o tipo. Banco, agência e número aparecem quando o tipo pede. O plano de contas segue a exigência de Configurações, Contábil.'),
     ];
   } else if (path === '/conta/financeiro/movimentacoes') {
     title = 'Movimentações entre contas';
@@ -140,10 +141,12 @@ export function tourFor(
     steps = [
       at('business-filters', 'Conta e período', 'Escolha a conta e as datas. Os arquivos exportados seguem os mesmos filtros.'),
       at('business-overview', 'Visão geral', 'Saldo anterior, créditos, débitos e saldo final são sempre os reais da conta, mesmo com linhas ocultas.'),
+      at('statement-expand', 'Expandir ou recolher tudo', 'Abra todos os dias de uma vez ou recolha para comparar só os saldos.'),
+      at('statement-tree', 'Movimentações por dia', 'Cada dia mostra as movimentações dentro e termina com o saldo do dia. C é crédito e D é débito.'),
       at('statement-export', 'Exportar', 'O botão de PDF abre o menu com Retrato e Paisagem. O de CSV baixa a planilha. Todos seguem os filtros da tela.'),
     ];
   } else if (path === '/conta/financeiro/formas-de-pagamento') {
-    title = 'Formas de pagamento';
+    title = 'Formas de pagamento e recebimento';
     help = 'cadastros-financeiros';
     steps = businessListTourSteps({ filters: 'Busque pelo nome. Comece pelas sugestões quando a lista estiver vazia.' });
   } else if (path === '/conta/financeiro/maquinetas') {

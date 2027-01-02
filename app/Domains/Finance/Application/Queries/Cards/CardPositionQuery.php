@@ -9,7 +9,8 @@ use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Saldo das contas de cartão contra a agenda, que precisam ser iguais (plano 005, 8.1 e 9.1). A receber: repasses em aberto.
+ * Saldo das contas de cartão contra a agenda, que precisam ser iguais (plano 005, 8.1 e 9.1). A receber: repasses em aberto, menos o
+ * que a operadora vai descontar de vendas estornadas.
  * A pagar: parcelas a faturar mais o saldo das faturas, com os créditos abatidos.
  */
 final readonly class CardPositionQuery
@@ -29,9 +30,10 @@ final readonly class CardPositionQuery
             ->pluck('total', 'financial_account_id');
         $open = DB::table('card_receivables as receivable')
             ->join('card_transactions as sale', 'sale.id', '=', 'receivable.transaction_id')
-            ->whereIn('sale.financial_account_id', $terminals->pluck('id'))->whereNull('sale.reversal_operation_id')
+            ->whereIn('sale.financial_account_id', $terminals->pluck('id'))
             ->groupBy('sale.financial_account_id')->selectRaw('sale.financial_account_id, '
-                .'SUM(receivable.gross - receivable.cleared_amount - receivable.cancelled_amount) as total')
+                .'SUM(CASE WHEN sale.reversal_operation_id IS NULL THEN receivable.gross - receivable.cleared_amount
+                    ELSE receivable.adjusted_amount - receivable.cleared_amount END) as total')
             ->pluck('total', 'financial_account_id');
 
         $receivable = array_values($terminals->filter(static fn (\stdClass $row): bool => Money::of($balances->get($row->id))->cents

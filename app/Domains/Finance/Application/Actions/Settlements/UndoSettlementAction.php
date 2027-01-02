@@ -6,9 +6,7 @@ namespace App\Domains\Finance\Application\Actions\Settlements;
 
 use App\Domains\Audit\Application\Actions\AuditLog;
 use App\Domains\Finance\Application\Actions\Engine\ReverseFinancialOperationAction;
-use App\Domains\Finance\Application\Data\Settlements\CreateRefundData;
 use App\Domains\Finance\Application\Queries\Cards\CardPositionQuery;
-use App\Domains\Finance\Application\Queries\Entries\RefundableAmountQuery;
 use App\Domains\Finance\Domain\Contracts\SettlementPaymentHandler;
 use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
@@ -16,7 +14,6 @@ use App\Domains\Finance\Domain\Models\FinancialOperation;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
 use Illuminate\Container\Attributes\Tag;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,7 +25,6 @@ final readonly class UndoSettlementAction
     /** @param iterable<SettlementPaymentHandler> $handlers */
     public function __construct(
         private ReverseFinancialOperationAction $reverse,
-        private RefundableAmountQuery $refundable,
         private CardPositionQuery $position,
         #[Tag('finance.payment-handler')] private iterable $handlers,
     ) {}
@@ -41,18 +37,25 @@ final readonly class UndoSettlementAction
         bool $acknowledged,
         bool $checkBalances,
         int $submissionId,
+        bool $correcting = false,
     ): FinancialOperation {
         $operation = FinancialOperation::query()->where('company_id', $context->companyId)
-            ->where('kind', OperationKind::Settlement)->findOrFail($operationId);
+            ->whereIn('kind', [OperationKind::Settlement, OperationKind::CardClearing])->findOrFail($operationId);
         $settlement = DB::table('financial_settlements')->where('operation_id', $operation->id)
             ->where('entry_id', $entry->id)->first();
         abort_if($settlement === null, 404);
-        $payments = $this->ensureReversible($entry, (int) $settlement->id);
+        $this->ensureReversible($entry, (int) $settlement->id, $operation->kind);
+        $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlement->id)->orderBy('position')->get();
+        foreach ($correcting ? $payments : [] as $payment) {
+            foreach ($this->handlers as $handler) {
+                $handler->ensureCorrectable((int) $payment->id);
+            }
+        }
         $reversal = $this->reverse->execute($context, $operation, $reason, $acknowledged, $checkBalances, $submissionId);
         $this->mirror($settlement, $reversal, $reason);
         foreach ($payments as $payment) {
             foreach ($this->handlers as $handler) {
-                $handler->reversed((int) $payment->id, $reversal->id);
+                $handler->reversed($context, (int) $payment->id, $reversal->id);
             }
         }
         $this->position->ensure(array_values($payments->pluck('financial_account_id')->filter()->map(intval(...))->all()));
@@ -68,60 +71,18 @@ final readonly class UndoSettlementAction
     }
 
     /**
-     * O que impede o estorno antes de gravar: renegociação, cancelamento integral e o que nasceu no cartão.
-     *
-     * @return Collection<int,\stdClass> Formas da baixa
+     * A taxa de cartão foi quitada pelo depósito e só sai junto com ele. Nas demais baixas, só uma renegociação vigente
+     * segura o estorno: ela foi calculada sobre o saldo que a baixa deixou.
      */
-    public function ensureReversible(FinancialEntry $entry, int $settlementId): Collection
+    public function ensureReversible(FinancialEntry $entry, int $settlementId, OperationKind $kind): void
     {
+        if ($kind !== OperationKind::Settlement) {
+            throw ValidationException::withMessages([
+                '_form' => 'Esta taxa foi paga no depósito do cartão. Desfaça a compensação em Cartões a receber.',
+            ]);
+        }
         $entry->ensureInstallmentsFree(DB::table('financial_settlement_installments')->where('settlement_id', $settlementId)
             ->pluck('installment_id')->map(intval(...))->all());
-        $this->ensureNotUndone($entry->id);
-
-        $payments = DB::table('financial_settlement_payments')->where('settlement_id', $settlementId)->orderBy('position')->get();
-        foreach ($payments as $payment) {
-            foreach ($this->handlers as $handler) {
-                $handler->ensureReversible((int) $payment->id);
-            }
-        }
-
-        return $payments;
-    }
-
-    /**
-     * O cancelamento integral foi calculado sobre as operações anteriores: enquanto vale, ele sai primeiro.
-     *
-     * @param  array<array-key,mixed>  $reversing  Lançamentos de devolução estornados agora
-     */
-    public function ensureNotUndone(int $entryId, array $reversing = []): void
-    {
-        $number = DB::table('financial_entries')->where('refund_of_entry_id', $entryId)->whereNull('canceled_at')
-            ->where('refund_scope', CreateRefundData::FULL)->whereNotIn('id', $reversing)->value('number');
-        if ($number !== null) {
-            throw ValidationException::withMessages([
-                '_form' => "O cancelamento integral, lançamento {$number}, ainda vale. Estorne-o antes.",
-            ]);
-        }
-    }
-
-    /** Depois de estornar ou corrigir uma baixa, o que já foi devolvido precisa continuar coberto. */
-    public function ensureRefundsCovered(FinancialEntry $entry): void
-    {
-        // O próprio lançamento de devolução não tem devolução sobre ele: a liquidação dele é a devolução.
-        if ($entry->origin === 'refund') {
-            return;
-        }
-        if ($this->refundable->total($entry->id)->isNegative()) {
-            throw ValidationException::withMessages([
-                '_form' => 'Há devolução sobre este valor. Estorne a devolução antes.',
-            ]);
-        }
-        $refunded = $this->refundable->firstRefundOn($entry->id);
-        if ($refunded !== null && $refunded < ($this->refundable->firstSettlementOn($entry->id) ?? $refunded)) {
-            throw ValidationException::withMessages([
-                '_form' => 'A baixa ficaria depois de uma devolução já registrada. Estorne a devolução antes.',
-            ]);
-        }
     }
 
     /** Grava o espelho de uma baixa na operação de estorno e devolve o saldo às parcelas. */

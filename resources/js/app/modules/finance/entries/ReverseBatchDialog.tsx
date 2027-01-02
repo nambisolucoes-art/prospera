@@ -42,10 +42,9 @@ export default function ReverseBatchDialog({ installments, onClose, onSaved }: {
   const chosen = rows.filter(({ operation_id: operation }) => marked.includes(operation));
   const total = chosen.reduce((sum, row) => sum + toCents(row.total), 0);
   return <ReverseDialog size="large" title="Estornar baixas" action={`${text.path}/lote/estorno`}
-    submit={chosen.length === 1 ? 'Estornar 1 baixa' : `Estornar ${chosen.length} baixas`} submitDisabled={!chosen.length} onClose={onClose}
+    submit={chosen.length === 0 ? 'Estornar' : chosen.length === 1 ? 'Estornar 1 baixa' : `Estornar ${chosen.length} baixas`} submitDisabled={!chosen.length} onClose={onClose}
     onSaved={async () => { await onSaved(); onClose(); }}>
     {(errors) => <>
-      <p className="entry-dialog__subject">Cada baixa é estornada na data original dela. Os títulos voltam a ficar em aberto.</p>
       <FormTable label="Baixas que serão estornadas" title="Baixas que serão estornadas" striped columnCount={columnCount}
         footer={<div className="form-table__totals"><span>{chosen.length} de {rows.length}</span><span>Total: {formatCents(total)}</span></div>} header={<>
           <th scope="col" className="form-table__selection"><ChoiceControl type="checkbox" tone="primary" single id={id} aria-label="Selecionar todas as baixas"

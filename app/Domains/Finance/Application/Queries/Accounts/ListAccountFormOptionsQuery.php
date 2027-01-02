@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\Finance\Application\Queries\Accounts;
 
+use App\Domains\Accounting\Domain\Enums\AccountingModule;
 use App\Domains\Finance\Domain\Enums\FinancialAccountNature;
+use App\Domains\Platform\Domain\Models\Client;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ListAccountFormOptionsQuery
@@ -13,6 +15,8 @@ final readonly class ListAccountFormOptionsQuery
     public function execute(int $accountId): array
     {
         return [
+            'plan_required' => Client::query()->findOrFail($accountId)
+                ->accountingRequirements(AccountingModule::FinancialAccounts)->planRequired,
             'types' => DB::table('financial_account_types')->where('account_id', $accountId)->where('active', true)
                 ->whereIn('nature', array_column(FinancialAccountNature::selectable(), 'value'))
                 ->orderBy('name')->get(['id', 'name', 'nature', 'requires_branch', 'requires_number'])->all(),

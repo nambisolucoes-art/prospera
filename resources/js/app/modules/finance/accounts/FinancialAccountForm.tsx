@@ -3,6 +3,7 @@ import FormField from '@/components/FormField/FormField';
 import MainForm, { MainFormActions, MainFormSection } from '@/components/MainForm/MainForm';
 import { Field, Select } from '@/components/MainForm/FormFields';
 import YesNoControl from '@/components/YesNoControl/YesNoControl';
+import type { SelectColumn } from '@/components/SelectControl/SelectControl';
 import RecordDialog from '@/app/shared/RecordDialog';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { apiRequest } from '@/utils/apiRequest';
@@ -10,10 +11,17 @@ import AcknowledgeField from '@/app/modules/finance/shared/AcknowledgeField';
 import type { FinancialAccount } from './FinancialAccount.types';
 
 type Options = {
+  plan_required: boolean;
   types: { id: number; name: string; nature: string; requires_branch: boolean; requires_number: boolean }[];
   banks: { id: number; code: string | null; name: string; short_name: string | null }[];
   plans: { id: number; code: string; name: string; nature: string; pass_through: boolean }[];
 };
+
+type BankOption = { value: string; label: string; code?: string; name?: string };
+const bankColumns: SelectColumn<BankOption>[] = [
+  { label: 'Código', width: '60px', render: ({ code }) => code },
+  { label: 'Descrição', width: 'minmax(0, 1fr)', render: ({ name, label }) => name ?? label },
+];
 
 export default function FinancialAccountForm({ account, onClose }: { account?: FinancialAccount; onClose: () => void }) {
   const id = useId();
@@ -51,10 +59,11 @@ export default function FinancialAccountForm({ account, onClose }: { account?: F
             options={keep([{ value: '', label: 'Selecione' }, ...(options?.types ?? []).map((option) =>
               ({ value: String(option.id), label: option.name }))], account?.type_id, account?.type)} />
           {banked && <>
-            <Select label="Banco" name="bank_id" required searchable maxVisible={50} loadingMenu={!options} error={errors.bank_id}
+            <Select<BankOption> label="Banco" name="bank_id" required searchable maxVisible={50} columns={bankColumns} loadingMenu={!options} error={errors.bank_id}
               defaultValue={String(account?.bank_id ?? '')}
               options={keep([{ value: '', label: 'Selecione' }, ...(options?.banks ?? []).map((bank) => ({
                 value: String(bank.id), label: [bank.code, bank.short_name ?? bank.name].filter(Boolean).join(' '), searchText: bank.name,
+                code: bank.code ?? '', name: bank.name,
               }))], account?.bank_id, account?.bank)} />
             <Field label="Agência" name="branch" compact inputMode="numeric" maxLength={10} required={selected?.requires_branch}
               defaultValue={account?.branch ?? ''} error={errors.branch ?? errors.branch_digit}
@@ -67,9 +76,9 @@ export default function FinancialAccountForm({ account, onClose }: { account?: F
             error={errors.bank_reason} onFocus={() => setCorrecting(true)} />}
           {nature === 'transit' && <Field label="Finalidade" name="purpose" required maxLength={160} defaultValue={account?.purpose ?? ''}
             placeholder="Ex.: depósitos a identificar" error={errors.purpose} />}
-          <Select label="Plano de contas" name="plan_id" searchable loadingMenu={!options} error={errors.plan_id}
-            value={plan} onChange={setPlan} info="Classificação patrimonial desta conta. Mudar vale para os próximos movimentos."
-            options={keep([{ value: '', label: 'Não definido' }, ...(options?.plans ?? [])
+          <Select label="Plano de contas" name="plan_id" required={options?.plan_required} searchable loadingMenu={!options} error={errors.plan_id}
+            value={plan} onChange={setPlan} info="Onde o saldo desta conta aparece no plano de contas, por exemplo Bancos Conta Movimento. Mudar vale para os próximos movimentos."
+            options={keep([{ value: '', label: options?.plan_required ? 'Selecione' : 'Não definido' }, ...(options?.plans ?? [])
               .filter((plan) => plan.nature === 'asset' || nature === 'transit')
               .map((plan) => ({ value: String(plan.id), label: `${plan.code} ${plan.name}` }))], account?.plan_id, account?.plan)} />
           {passThrough && <p className="formField__hint business-form__control-start">

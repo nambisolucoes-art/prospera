@@ -4,11 +4,11 @@ import CompactButton from '@/components/CompactButton/CompactButton';
 import { DateField, Field, MoneyField, Select } from '@/components/MainForm/FormFields';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
-import { formatCents, formatMoney, fromCents } from '@/utils/money';
+import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
 import { receivableName, receivableOrigin, type ClearingData } from './CardClearing.types';
-import { depositNumbers, shareFee, withoutRefunds, type DepositState } from './clearingMath';
+import { depositNumbers, shareFee, type DepositState } from './clearingMath';
 
-// Um depósito como está no banco: o que caiu, a taxa do demonstrativo, as devoluções descontadas e o que continua a receber.
+// Um depósito como está no banco: o que caiu, a taxa do demonstrativo, os estornos descontados e o que continua a receber.
 export default function ClearingDeposit({ state, data, account, field, errors, onChange, onRemove }: {
   state: DepositState; data: ClearingData; account: string; field: string; errors: ApiErrors;
   onChange: (state: DepositState) => void; onRemove?: (receivable: number) => void;
@@ -21,20 +21,19 @@ export default function ClearingDeposit({ state, data, account, field, errors, o
   const itemErrors = Object.keys(errors).some((key) => key.startsWith(`${field}.items.`));
   const listed = !single && (opened || difference !== 0 || numbers.pending > 0 || itemErrors);
   const name = single && first ? receivableName(first) : `${rows.length} recebíveis`;
-  const refunds = data.refunds.filter(({ operator_key }) => operator_key === first?.operator_key);
+  const adjustments = data.adjustments
+    .filter((row) => row.operator_key === first?.operator_key && !rows.some(({ id: receivable }) => receivable === row.receivable_id));
   const type = (receivable: number, typed: Partial<DepositState['typed'][number]>) =>
     onChange({ ...state, typed: { ...state.typed, [receivable]: { ...state.typed[receivable], ...typed } } });
   const change = (next: Partial<DepositState>) => onChange({ ...state, ...next });
   const feeChanged = numbers.fee !== numbers.expected;
 
-  function choose(entry: number, open: string, checked: boolean) {
-    const { [entry]: _, ...others } = state.refunds;
-    setRefunds(checked ? { ...others, [entry]: open } : others);
-  }
-
-  // Mudar as devoluções distribui de novo os valores pelos recebíveis.
-  function setRefunds(next: DepositState['refunds']) {
-    change({ typed: withoutRefunds(state.typed), refunds: next });
+  function choose(receivable: number, open: string, checked: boolean) {
+    const { [receivable]: _, ...others } = state.adjustments;
+    // A operadora desconta até o que tinha a depositar. O resto fica para o próximo depósito.
+    const taken = Object.values(others).reduce((sum, amount) => sum + toCents(amount), 0);
+    const room = Math.max(0, numbers.open - numbers.fee - numbers.pending - taken);
+    change({ adjustments: checked ? { ...others, [receivable]: fromCents(Math.min(toCents(open), room)) } : others });
   }
 
   // Os demais ficam com o que já mostram, e este acompanha o depósito.
@@ -69,21 +68,21 @@ export default function ClearingDeposit({ state, data, account, field, errors, o
       <Field label="Motivo da taxa diferente" layout="stacked" required maxLength={500} value={state.reason} error={errors[`${field}.fee_reason`]}
         onChange={(event) => change({ reason: event.target.value })} />
     </div>}
-    {refunds.length > 0 && <fieldset className="clearing__refunds"><legend>Devoluções descontadas pela operadora</legend>
-      {refunds.map((refund) => <div key={refund.entry_id} className="clearing__refund">
-        <ChoiceControl type="checkbox" tone="primary" id={`${id}refund${refund.entry_id}`} checked={refund.entry_id in state.refunds}
-          label={`${refund.counterparty ?? 'Devolução'}, lançamento ${refund.number} de ${formatDate(refund.issued_on)}, ${formatMoney(refund.open)}`}
-          onChange={(checked) => choose(refund.entry_id, refund.open, checked)} />
-        {refund.entry_id in state.refunds && <MoneyField label="Descontado" layout="stacked" value={state.refunds[refund.entry_id]}
-          onValueChange={(amount) => setRefunds({ ...state.refunds, [refund.entry_id]: amount })} />}
+    {adjustments.length > 0 && <fieldset className="clearing__adjustments"><legend>Estornos descontados pela operadora</legend>
+      {adjustments.map((row) => <div key={row.receivable_id} className="clearing__adjustment">
+        <ChoiceControl type="checkbox" tone="primary" id={`${id}adjustment${row.receivable_id}`} checked={row.receivable_id in state.adjustments}
+          label={`${receivableName(row)}, ${receivableOrigin(row)}, ${formatMoney(row.open)}`}
+          onChange={(checked) => choose(row.receivable_id, row.open, checked)} />
+        {row.receivable_id in state.adjustments && <MoneyField label="Descontado" layout="stacked" value={state.adjustments[row.receivable_id]}
+          onValueChange={(amount) => change({ adjustments: { ...state.adjustments, [row.receivable_id]: amount } })} />}
       </div>)}
-      {errors[`${field}.refunds`] && <p role="alert" className="formField__error">{errors[`${field}.refunds`]}</p>}
+      {errors[`${field}.adjustments`] && <p role="alert" className="formField__error">{errors[`${field}.adjustments`]}</p>}
     </fieldset>}
     {single && rows[0].pending > 0 && <>
       <p className="clearing__notice" role="status">{formatCents(rows[0].pending)} continuam a receber deste recebível. Se foi taxa, corrija a Taxa cobrada.</p>
       <div className="clearing__fields">{pendingFields(rows[0], 0)}</div>
     </>}
-    {single && ['receivable_id', 'refund', 'pending'].map((name) => errors[`${field}.items.0.${name}`] && <p key={name} role="alert" className="formField__error">
+    {single && ['receivable_id', 'pending'].map((name) => errors[`${field}.items.0.${name}`] && <p key={name} role="alert" className="formField__error">
       {errors[`${field}.items.0.${name}`]}</p>)}
     {difference !== 0 && <p className="formField__error" role="status">{difference > 0
       ? `Faltam ${formatCents(difference)} no depósito. Se foi taxa, corrija a Taxa cobrada. Se não, indique abaixo em qual recebível falta.`
@@ -97,11 +96,9 @@ export default function ClearingDeposit({ state, data, account, field, errors, o
       const prefix = `${field}.items.${index}.`;
       return <div key={row.id} className="clearing__row">
         <p><strong>{receivableName(row.row)}</strong> Previsto para {formatDate(row.row.due_on)}, {receivableOrigin(row.row)}.
-          {' '}{formatCents(row.open)}, entra {formatCents(row.open - row.fee - row.refund - row.pending)}</p>
+          {' '}{formatCents(row.open)}, entra {formatCents(row.open - row.fee - row.pending)}</p>
         <div className="clearing__fields">
           <MoneyField label="Taxa" layout="stacked" value={fromCents(row.fee)} error={errors[prefix + 'fee']} onValueChange={(fee) => type(row.id, { fee })} />
-          {numbers.refunded > 0 && <MoneyField label="Devolução" layout="stacked" value={fromCents(row.refund)} error={errors[prefix + 'refund']}
-            onValueChange={(refund) => type(row.id, { refund })} />}
           <MoneyField label="Continua a receber" layout="stacked" value={fromCents(row.pending)} error={errors[prefix + 'pending']}
             onValueChange={(pending) => change({ rest: undefined, typed: { ...state.typed, [row.id]: { ...state.typed[row.id], pending } } })} />
           {row.pending > 0 && pendingFields(row, index)}
@@ -116,7 +113,7 @@ export default function ClearingDeposit({ state, data, account, field, errors, o
       <div><dt>Recebíveis</dt><dd>{rows.length}</dd></div>
       <div><dt>Valor bruto</dt><dd>{formatCents(numbers.open)}</dd></div>
       <div><dt>{feeChanged ? 'Taxa cobrada' : 'Taxas previstas'}</dt><dd>{formatCents(numbers.fee)}</dd></div>
-      {numbers.refunded > 0 && <div><dt>Devoluções</dt><dd>{formatCents(numbers.refunded)}</dd></div>}
+      {numbers.discounted > 0 && <div><dt>Estornos</dt><dd>{formatCents(numbers.discounted)}</dd></div>}
       {numbers.pending > 0 && <div><dt>Continua a receber</dt><dd>{formatCents(numbers.pending)}</dd></div>}
       <div><dt>Depositado</dt><dd>{formatCents(numbers.amount)}</dd></div>
     </dl>

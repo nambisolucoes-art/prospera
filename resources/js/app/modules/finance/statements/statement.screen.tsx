@@ -1,18 +1,15 @@
-import { useState, type ReactNode } from 'react';
-import Link from '@/components/AppLink/AppLink';
+import { useState } from 'react';
+import CardBox from '@/components/CardBox/CardBox';
 import ChoiceControl from '@/components/ChoiceControl/ChoiceControl';
 import ExportActions from '@/components/ExportActions/ExportActions';
-import MainTable from '@/components/MainTable/MainTable';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
-import MaskedAmount from '@/components/MaskedAmount/MaskedAmount';
 import Overview, { percentOf } from '@/components/Overview/Overview';
 import PeriodFilter from '@/components/PeriodFilter/PeriodFilter';
-import RowToggle from '@/components/RowToggle/RowToggle';
 import SelectControl from '@/components/SelectControl/SelectControl';
 import { useContextUrl } from '@/hooks/useContextUrl';
 import { useApiPage } from '@/hooks/useApiPage';
 import { apiRequest } from '@/utils/apiRequest';
-import { formatDate } from '@/utils/businessDates';
+import { addDays, formatDate } from '@/utils/businessDates';
 import { formatMoney, fromCents, toCents } from '@/utils/money';
 import { warn } from '@/utils/toast';
 import ModuleLayout from '@/app/navigation/ModuleLayout';
@@ -23,8 +20,9 @@ import BillDialog from '@/app/modules/finance/corporate/BillDialog';
 import { billsPath } from '@/app/modules/finance/corporate/CorporateCard.types';
 import DepositDialog from '@/app/modules/finance/cards/DepositDialog';
 import { receivableName, receivablesPath, type Deposit } from '@/app/modules/finance/cards/CardClearing.types';
-import type { StatementLine, StatementNode, StatementPage, StatementPart } from './Statement.types';
-import './Statement.css';
+import type { StatementLine, StatementPage, StatementPart } from './Statement.types';
+import StatementTree from './StatementTree';
+import '@/components/MainTable/MainTable.css';
 
 type BillPart = { id: number; card: string; reference: string; due_on: string; amount: string };
 const between = ['transfer', 'balance_entry', 'opening_balance', 'adjustment'];
@@ -45,14 +43,11 @@ function Statement({ rows, days, summary, accounts, filters, today, can_export: 
   const [operation, setOperation] = useState<MovementRow>();
   const [deposit, setDeposit] = useState<number>();
   const [bill, setBill] = useState<number>();
-  const [closed, setClosed] = useState<string[]>([]);
-  const [opened, setOpened] = useState<number[]>([]);
-  // Composição de cada operação já aberta. Um texto é a falha da leitura.
-  const [parts, setParts] = useState<Record<number, StatementPart[] | string>>({});
+  const [revision, setRevision] = useState(0);
   const seesBills = auth.permissions.includes('account.card-bills.view');
   const seesDeposits = auth.permissions.includes('account.card-receivables.view');
   const composed = (line: StatementLine) => (line.kind === 'card_clearing' && seesDeposits) || (line.kind === 'card_bill_payment' && seesBills);
-  const reload = async () => { setParts({}); setOpened([]); await navigate(url, { replace: true, preserveScroll: true }); };
+  const reload = async () => { await navigate(url, { replace: true, preserveScroll: true }); setRevision((value) => value + 1); };
 
   // O estorno abre a operação original, que mostra os dois registros.
   const openMovement = (line: StatementLine) => apiRequest<MovementRow>(
@@ -61,11 +56,13 @@ function Statement({ rows, days, summary, accounts, filters, today, can_export: 
   async function readParts(line: StatementLine): Promise<StatementPart[]> {
     const sign = toCents(line.amount) < 0 ? '-' : '';
     if (line.kind === 'card_clearing') {
-      const { items } = await apiRequest<Deposit>(resolve(`${receivablesPath}/depositos/${operationOf(line)}`));
-      return items.map((item) => ({
+      const { items, adjustments } = await apiRequest<Deposit>(resolve(`${receivablesPath}/depositos/${operationOf(line)}`));
+      return [...items.map((item) => ({
         id: item.receivable_id, name: receivableName(item), amount: sign + item.net,
-        note: [`Bruto ${formatMoney(item.gross)}`, `taxa ${formatMoney(item.fee)}`, toCents(item.refund) > 0 && `devolução ${formatMoney(item.refund)}`].filter(Boolean).join(', '),
-      }));
+        note: [`Bruto ${formatMoney(item.gross)}`, `taxa ${formatMoney(item.fee)}`].join(', '),
+      })), ...adjustments.map((row) => ({
+        id: -row.receivable_id, name: `Estorno descontado, ${receivableName(row)}`, note: '', amount: sign ? row.amount : `-${row.amount}`,
+      }))];
     }
     const { bills } = await apiRequest<{ bills: BillPart[] }>(resolve(`${billsPath}/pagamentos/${operationOf(line)}`));
     return bills.map((row) => ({
@@ -73,59 +70,18 @@ function Statement({ rows, days, summary, accounts, filters, today, can_export: 
     }));
   }
 
-  function toggleLine(line: StatementLine) {
-    if (opened.includes(line.id)) return setOpened(opened.filter((id) => id !== line.id));
-    setOpened([...opened, line.id]);
-    if (Array.isArray(parts[line.id])) return;
-    void readParts(line).then((found) => found, (error: Error) => error.message).then((found) => setParts((current) => ({ ...current, [line.id]: found })));
+  function opener(line: StatementLine) {
+    if (line.kind === 'card_clearing') return seesDeposits ? () => setDeposit(operationOf(line)) : undefined;
+    return between.includes(line.kind) ? () => void openMovement(line) : undefined;
   }
 
-  const dates = [...new Set(rows.data.map(({ date }) => date))];
-  const nodes: StatementNode[] = dates.map((date, index) => ({
-    level: 'day', key: date, date, day: days[date], continued: index === 0 && rows.data.filter((line) => line.date === date).length < days[date].count && rows.current_page > 1,
-  }));
-  const inside = (line: StatementLine): StatementNode[] => {
-    if (!opened.includes(line.id)) return [];
-    const found = parts[line.id];
-    return Array.isArray(found) ? found.map((part) => ({ level: 'part', key: `${line.id}-${part.id}`, part }))
-      : [{ level: 'note', key: `${line.id}-note`, text: found ?? 'Carregando...' }];
-  };
-  const branch = (node: StatementNode) => node.level !== 'day' || closed.includes(node.date) ? undefined
-    : { rows: rows.data.filter((line) => line.date === node.date).flatMap((line): StatementNode[] => [{ level: 'line', key: String(line.id), line }, ...inside(line)]) };
-
-  function origin(line: StatementLine): ReactNode {
-    const name = `${line.type} ${line.number}`;
-    const action = line.kind === 'card_clearing' ? seesDeposits && (() => setDeposit(operationOf(line)))
-      : between.includes(line.kind) && (() => void openMovement(line));
-    if (action) return <button type="button" className="statement__origin" aria-haspopup="dialog" onClick={action}>{name}</button>;
-    if (!line.origin || !auth.permissions.includes(`account.${line.origin.direction}s.view`)) return <strong>{name}</strong>;
-    return <Link className="statement__origin" href={resolve(`@/financeiro/${line.origin.direction === 'receivable' ? 'contas-a-receber' : 'contas-a-pagar'}?status=all&parcela=${line.origin.installment_id}`)}>{name}</Link>;
-  }
-
-  function description(node: StatementNode): ReactNode {
-    if (node.level === 'day') return <><strong>{formatDate(node.date)}</strong>
-      <small className="statement__note">{node.day.count} {node.day.count === 1 ? 'movimento' : 'movimentos'}{node.day.hidden > 0 && ` e ${node.day.hidden} ${node.day.hidden === 1 ? 'oculto' : 'ocultos'}`}{node.continued && ', continuação'}</small></>;
-    if (node.level === 'note') return <span className="statement__part" role="status">{node.text}</span>;
-    if (node.level === 'part') return <div className="statement__part">{node.part.bill ? <button type="button" className="statement__origin" aria-haspopup="dialog"
-      onClick={() => setBill(node.part.bill)}>{node.part.name}</button> : node.part.name}<small className="statement__note">{node.part.note}</small></div>;
-    const { line } = node;
-    const notes = [line.reason && `Motivo: ${line.reason}`, line.reversed_by && `Estornada pela operação ${line.reversed_by}`,
-      line.registered_on && `Registrado em ${formatDate(line.registered_on)}`].filter(Boolean).join('. ');
-    // O nome já está na coluna Contraparte e só volta à descrição quando ela não cabe.
-    const repeated = Boolean(line.counterparty && line.description?.startsWith(`${line.counterparty}, `));
-    return <>{origin(line)}{line.description && <small className="statement__note" title={line.description}>{repeated ? <><span className="statement__party">{line.counterparty}, </span>{line.description.slice(line.counterparty!.length + 2)}</> : line.description}</small>}
-      {notes && <small className="statement__note" title={notes}>{notes}</small>}</>;
-  }
-
-  const ofLine = (render: (line: StatementLine) => ReactNode) => (node: StatementNode) => node.level === 'line' ? render(node.line) : '';
   const [into, out] = [toCents(summary.credits), Math.abs(toCents(summary.debits))];
   const address = (format: string) => resolve(`@/financeiro/extrato/${format}?${new URLSearchParams(filters)}`);
 
   return <ModuleLayout tenant title="Extrato" records="list">
-    <div className="statement"><MainTable label="Extrato" preferenceKey="financial-statement" page={rows} rows={nodes} rowKey={({ key }) => key} empty={summary.hidden > 0 ? 'Os movimentos deste período estão ocultos.' : 'Nenhum movimento no período.'}
-      expandRow={branch} totalNote={summary.hidden > 0 ? `e ${summary.hidden} ${summary.hidden === 1 ? 'oculto, que conta' : 'ocultos, que contam'} no saldo` : undefined}
-      filters={<>
-        <SelectControl id="statement-account" label="Conta financeira" searchable value={filters.account} options={accounts}
+    <CardBox className="business-list">
+      <div className="business-list__filters" data-tour="business-filters">
+        <SelectControl id="statement-account" label="Conta financeira" searchable value={filters.account} options={[{ value: '', label: 'Selecione a conta' }, ...accounts]}
           onChange={(account) => apply({ account })} />
         <PeriodFilter id="statement" from={filters.from} to={filters.to} onChange={apply} />
         <div className="statement__options">
@@ -134,8 +90,8 @@ function Statement({ rows, days, summary, accounts, filters, today, can_export: 
           <ChoiceControl type="checkbox" tone="primary" inline id="statement-transfers" label="Só movimentações entre contas"
             checked={filters.transfers === '1'} onChange={(checked) => apply({ transfers: checked ? '1' : '' })} />
         </div>
-      </>}
-      overview={<Overview preferenceKey="financial-statement" cards={[
+      </div>
+      <div className="business-list__panels"><Overview preferenceKey="financial-statement" cards={[
         { title: `${balance} anterior`, cents: toCents(position(summary.opening)), iconClass: 'md md-history', tone: 'info',
           progress: { label: 'Antes de', note: formatDate(filters.from), parts: [{ percent: 100, tone: 'info' }] } },
         { title: credits, cents: toCents(summary.credits), iconClass: 'md md-trending-up', tone: 'success',
@@ -144,31 +100,13 @@ function Statement({ rows, days, summary, accounts, filters, today, can_export: 
           progress: { label: 'Do movimentado', parts: [{ percent: percentOf(out, into + out), tone: 'danger' }] } },
         { title: `${balance} final`, cents: toCents(position(summary.closing)), iconClass: 'md md-account-balance-wallet', tone: 'primary',
           progress: { label: 'Em', note: formatDate(filters.to), parts: [{ percent: 100, tone: 'primary' }] } },
-      ]} details={summary.hidden > 0 ? [{ label: 'Soma do que está à mostra', value: formatMoney(summary.visible_total) }] : []} />}
-      toolbarActions={canExport && summary.visible > 0 && <ExportActions tourTarget="statement-export" pdf={[{ label: 'Retrato', href: address('retrato') }, { label: 'Paisagem', href: address('paisagem') }]} csv={address('csv')}
-        fileName="extrato.csv" total={summary.visible} limits={{ pdf: limit, csv: limit }} onFailure={(message) => { if (message) warn(message); }} />}
-      columns={[
-        { id: 'toggle', label: 'Expandir', width: 40, compactWidth: 32, locked: true,
-          heading: dates.length > 0 && <RowToggle expanded={closed.length === 0} label="todos os dias" onToggle={() => setClosed(closed.length ? [] : dates)} />,
-          render: (node) => node.level === 'day' ? <RowToggle expanded={!closed.includes(node.date)} label={formatDate(node.date)}
-            onToggle={() => setClosed(closed.includes(node.date) ? closed.filter((date) => date !== node.date) : [...closed, node.date])} />
-            : node.level === 'line' && composed(node.line) && <RowToggle expanded={opened.includes(node.line.id)} label={`${node.line.type} ${node.line.number}`} onToggle={() => toggleLine(node.line)} /> },
-        { id: 'operation', label: 'Movimentação', width: 320, compact: true, compactWidth: 120, render: description },
-        { id: 'counterparty', label: 'Contraparte', width: 190, hideBelow: 900, render: ofLine((line) => <span title={line.counterparty ?? undefined}>{line.counterparty}</span>) },
-        { id: 'document', label: 'Documento', width: 120, hideBelow: 760, render: ofLine((line) => <span title={line.document ?? undefined}>{line.document}</span>) },
-        { id: 'plan', label: 'Plano de contas', width: 170, optional: true, render: ofLine((line) => line.plan) },
-        { id: 'user', label: 'Registrado por', width: 150, optional: true, render: ofLine((line) => line.user) },
-        { id: 'amount', label: 'Valor', width: 140, compact: true, compactWidth: 118, fixed: true, render: (node) => node.level === 'day' ? <>
-          {toCents(node.day.credits) !== 0 && <div><MaskedAmount value={node.day.credits} signed /></div>}
-          {toCents(node.day.debits) !== 0 && <div><MaskedAmount value={node.day.debits} signed /></div>}
-          <small className="compact-note">{balance} <b>{formatMoney(position(node.day.closing))}</b></small></>
-          : node.level === 'line' ? <><MaskedAmount value={node.line.amount} signed /><small className="compact-note">{balance} {formatMoney(position(node.line.balance))}</small></>
-            : node.level === 'part' && formatMoney(node.part.amount) },
-        { id: 'balance', label: balance, width: 140, fixed: true, render: (node) => node.level === 'day' ? <><strong>{formatMoney(position(node.day.closing))}</strong>
-          <small className="statement__note">{balance} do dia</small></> : node.level === 'line' && formatMoney(position(node.line.balance)) },
       ]} /></div>
-    {bill && <BillDialog id={bill} accounts={accounts.filter((account) => ['cash', 'institution'].includes(account.nature))} today={today} onClose={() => setBill(undefined)}
-      onSaved={reload} />}
+      <StatementTree selected={filters.account !== ''} key={`${filters.account}-${revision}`} rows={rows} days={days} summary={summary} balance={balance} real={filters.transfers === '1'} position={position} previous={addDays(filters.from, -1)}
+        composed={composed} readParts={readParts} onBill={setBill} opener={opener}
+        actions={canExport && summary.visible > 0 && <ExportActions tourTarget="statement-export" pdf={[{ label: 'Retrato', href: address('retrato') }, { label: 'Paisagem', href: address('paisagem') }]} csv={address('csv')}
+          fileName="extrato.csv" total={summary.visible} limits={{ pdf: limit, csv: limit }} onFailure={(message) => { if (message) warn(message); }} />} />
+    </CardBox>
+    {bill && <BillDialog id={bill} onClose={() => setBill(undefined)} />}
     {deposit && <DepositDialog operation={deposit} onClose={() => setDeposit(undefined)} />}
     {operation && <MovementDetails row={operation} onClose={() => setOperation(undefined)} />}
   </ModuleLayout>;

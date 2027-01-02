@@ -17,6 +17,7 @@ import { useApiForm } from '@/hooks/useApiForm';
 import { addMonths, formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, percentCents, percentValue, toCents } from '@/utils/money';
 import { useSubmissionKey } from '@/app/modules/finance/shared/useSubmissionKey';
+import DueDate from '@/app/modules/finance/shared/DueDate';
 import EntryInstallments from './EntryInstallments';
 import EntryItems from './EntryItems';
 import { statusLabels, useEntryScope, type RenegotiationPage } from './Entry.types';
@@ -118,10 +119,10 @@ export default function RenegotiationForm({ entry, installment_ids: chosen, carr
             <th scope="col" className="form-table__wide entry-cell--sequence">Parcela</th><th scope="col">Vencimento</th><th scope="col" className="form-table__wide form-table__short">Situação</th>
             <th scope="col" className="form-table__wide form-table__amount">Valor</th><th scope="col" className="form-table__wide form-table__amount">{text.paid}</th><th scope="col" className="form-table__amount">A renegociar</th></>}>
             {leaving.map((row) => {
-              const label = <TableLabel tone={row.overdue ? 'danger' : statusLabels[row.status].tone}>{row.overdue ? 'Vencida' : statusLabels[row.status].label}</TableLabel>;
+              const label = <TableLabel tone={statusLabels[row.status].tone}>{statusLabels[row.status].label}</TableLabel>;
               return <tr key={row.id}><td className="form-table__wide entry-cell--sequence">{row.sequence}/{entry.last_sequence}</td>
-                <td><small className="form-table__narrow entry-marks">Parcela {row.sequence}/{entry.last_sequence}, {formatMoney(row.amount)}</small>{formatDate(row.due_on)}<span className="form-table__narrow">{label}</span></td><td className="form-table__wide form-table__short">{label}</td>
-                <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__wide form-table__amount">{formatCents(toCents(row.settled) - toCents(row.reduced))}{toCents(row.reduced) > 0 && <small className="entry-marks">Abatido {formatMoney(row.reduced)}</small>}</td>
+                <td><small className="form-table__narrow entry-marks">Parcela {row.sequence}/{entry.last_sequence}, {formatMoney(row.amount)}</small><DueDate on={row.due_on} late={row.overdue} /><span className="form-table__narrow">{label}</span></td><td className="form-table__wide form-table__short">{label}</td>
+                <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__wide form-table__amount">{formatCents(toCents(row.settled) - toCents(row.reduced))}{toCents(row.reduced) > 0 && <small className="entry-marks">Desconto {formatMoney(row.reduced)}</small>}</td>
                 <td className="form-table__amount"><strong>{formatMoney(row.balance)}</strong></td></tr>;
             })}
           </FormTable>

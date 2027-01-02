@@ -9,11 +9,12 @@ use Illuminate\Support\Facades\Validator;
 
 final readonly class ListCardBillsData
 {
-    public const STATUSES = ['', 'cycle', 'closed', 'partial', 'overdue', 'paid', 'reopened', 'all'];
+    public const STATUSES = ['', 'pending', 'cycle', 'closed', 'partial', 'paid', 'reopened', 'all'];
 
     private function __construct(
         public string $search,
         public string $status,
+        public string $due,
         public ?CarbonImmutable $from,
         public ?CarbonImmutable $to,
         public ?int $cardId,
@@ -26,6 +27,7 @@ final readonly class ListCardBillsData
         $values = Validator::make($input, [
             'search' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', 'in:'.implode(',', array_filter(self::STATUSES))],
+            'due' => ['nullable', 'in:overdue,upcoming'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
             'card' => ['nullable', 'integer', 'min:1'],
@@ -34,7 +36,8 @@ final readonly class ListCardBillsData
 
         return new self(
             trim((string) ($values['search'] ?? '')),
-            $values['status'] ?? '',
+            ($values['status'] ?? '') === 'all' ? '' : $values['status'] ?? '',
+            $values['due'] ?? '',
             isset($values['from']) ? CarbonImmutable::parse($values['from']) : null,
             isset($values['to']) ? CarbonImmutable::parse($values['to']) : null,
             isset($values['card']) ? (int) $values['card'] : null,
@@ -46,7 +49,7 @@ final readonly class ListCardBillsData
     public function filters(): array
     {
         return [
-            'search' => $this->search, 'status' => $this->status, 'from' => (string) $this->from?->toDateString(),
+            'search' => $this->search, 'status' => $this->status, 'due' => $this->due, 'from' => (string) $this->from?->toDateString(),
             'to' => (string) $this->to?->toDateString(), 'card' => (string) $this->cardId,
         ];
     }

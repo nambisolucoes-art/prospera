@@ -33,9 +33,11 @@ final class FinancialMovementExportTest extends TestCase
         $this->company($this->account, 'Guanambi', '11222333');
         $this->actingAs($this->administrator($this->account));
         $this->url = '/contas/'.$this->account->code.'/financeiro';
+        $this->postJson('/contas/'.$this->account->code.'/plano-de-contas', ['name' => 'Disponibilidades', 'analytical' => true, 'nature' => 'asset'])->assertOk();
+        $plan = DB::table('item_financial_references')->where('name', 'Disponibilidades')->value('id');
         foreach (['Caixa', 'Cofre', 'Reserva'] as $name) {
             $this->postJson($this->url.'/contas', [
-                'name' => $name, 'allows_negative' => true,
+                'name' => $name, 'allows_negative' => true, 'plan_id' => $plan,
                 'type_id' => DB::table('financial_account_types')->where('technical_key', 'cash')->value('id'),
             ])->assertOk();
             $this->accounts[$name] = (int) DB::table('financial_accounts')->where('name', $name)->value('id');
@@ -108,11 +110,14 @@ final class FinancialMovementExportTest extends TestCase
                 $this->assertStringContainsString($expected, $text, $layout);
             }
             $this->assertStringNotContainsString('movimentos que não estão', $text);
+            $this->assertStringNotContainsString('OUTROS MOVIMENTOS', $text);
         }
         // A busca esconde linhas, e o saldo continua o real.
         $text = $this->file('padrao', 'search=Malote');
         $this->assertStringContainsString('inclui 5 movimentos que não estão', $text);
         $this->assertStringNotContainsString('Troco', $text);
+        // A diferença aparece numa linha, e a conta fecha no papel.
+        $this->assertStringContainsString('OUTROS MOVIMENTOS DA CONTA', $text);
         $this->assertStringContainsString('Nenhuma movimentação encontrada.', $this->file('sintetico', 'search=inexistente'));
         $this->getJson($this->url.'/movimentacoes/exportar/outro')->assertNotFound();
 
@@ -146,6 +151,34 @@ final class FinancialMovementExportTest extends TestCase
         $this->actingAs($this->administrator($other))->getJson($url.'csv')->assertNotFound();
     }
 
+    public function test_accounts_file_follows_the_type_period_and_permissions(): void
+    {
+        $url = $this->url.'/contas/exportar/';
+        $cash = DB::table('financial_accounts')->where('name', 'Caixa')->value('type_id');
+        $csv = (string) $this->get($url.'csv?from=2027-01-05&to=2027-01-05&type='.$cash)->assertOk()->getContent();
+        $this->assertStringContainsString('"Saldo em 05/01/2027";"Saldo atual"', $csv);
+        $this->assertStringContainsString('Disponível;Caixa;Caixa;;', $csv);
+        $this->assertStringContainsString(';Ativa;0,00;120,00;380,00;380,00', $csv);
+        $this->assertStringNotContainsString('Cofre', (string) $this->get($url.'csv?type=999999')->assertOk()->getContent());
+        $text = $this->text((string) $this->get($url.'pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent());
+        foreach (['Contas Financeiras', 'Tipo: todos', 'Disponível', 'Cofre', '380,00', '500,00'] as $expected) {
+            $this->assertStringContainsString($expected, $text);
+        }
+
+        $operator = fn (string $name, string ...$slugs) => $this->operator($this->account, [
+            [$this->role($this->account, $name, ['account.financial-accounts.list', ...$slugs]), AccessNode::tenant($this->account->id)],
+        ]);
+        $this->actingAs($operator('Lista contas'))->getJson($url.'csv')->assertForbidden();
+        $this->actingAs($operator('Exporta contas', 'account.financial-accounts.export'));
+        foreach (['csv', 'pdf'] as $format) {
+            $content = (string) $this->get($url.$format)->assertOk()->getContent();
+            $content = $format === 'pdf' ? $this->text($content) : $content;
+            $this->assertStringContainsString('Cofre', $content);
+            $this->assertDoesNotMatchRegularExpression('/saldo|380,00|500,00/i', $content);
+        }
+        $this->actingAs($this->administrator($this->account('Conta alheia')))->getJson($url.'csv')->assertNotFound();
+    }
+
     private function transfer(string $source, string $target, string $amount, string $date, string $description): int
     {
         $this->postJson($this->url.'/movimentacoes/transferencias', [
@@ -164,7 +197,12 @@ final class FinancialMovementExportTest extends TestCase
             return $response->streamedContent();
         }
         $response->assertHeader('Content-Type', 'application/pdf');
-        $pdf = (string) $response->getContent();
+
+        return $this->text((string) $response->getContent());
+    }
+
+    private function text(string $pdf): string
+    {
         $text = '';
         preg_match_all('/Length (\d+)>>\nstream\n/', $pdf, $matches, PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as $index => $match) {

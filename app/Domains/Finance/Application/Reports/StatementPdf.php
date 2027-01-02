@@ -116,12 +116,12 @@ final readonly class StatementPdf
                 self::plain(Money::of($item['unit_price'])), self::plain(Money::of($item['gross'])),
             ], $entry['items']));
         if ($single === null) {
-            // Abatimento não é dinheiro recebido: ganha coluna própria quando existe.
+            // Desconto não é dinheiro recebido: ganha coluna própria quando existe.
             $reduced = Money::sum(array_map(static fn (array $row): Money => Money::of($row['reduced']), $entry['installments']))->isPositive();
             $canvas->table([['Parcela', .1, false], ['Vencimento', $reduced ? .15 : .22, false], ['Situação', $reduced ? .17 : .22, false], ['Valor', .145, true],
-                ['Quitado', .145, true], ...($reduced ? [['Abatido', .13, true]] : []), ['Saldo', $reduced ? .16 : .17, true]],
+                ['Quitado', .145, true], ...($reduced ? [['Desconto', .13, true]] : []), ['Saldo', $reduced ? .16 : .17, true]],
                 array_map(static fn (array $row): array => [
-                    $row['sequence'].'/'.$entry['last_sequence'], ReceiptPdf::date($row['due_on']), $row['overdue'] ? 'Vencida' : self::STATUS[$row['status']],
+                    $row['sequence'].'/'.$entry['last_sequence'], ReceiptPdf::date($row['due_on']), self::STATUS[$row['status']],
                     self::plain(Money::of($row['amount'])), self::plain(Money::of($row['settled'])->minus(Money::of($row['reduced']))),
                     ...($reduced ? [self::plain(Money::of($row['reduced']))] : []),
                     self::plain($row['status'] === 'canceled' ? Money::zero() : Money::of($row['balance'])),
@@ -187,7 +187,7 @@ final readonly class StatementPdf
     }
 
     /**
-     * Valor total = recebido + renegociado + cancelado + saldo, menos o que foi devolvido com a dívida mantida. As partes só
+     * Valor total = recebido + renegociado + cancelado + saldo. As partes só
      * aparecem quando o título não está todo em aberto nem todo quitado.
      *
      * @param  array<string,mixed>  $title
@@ -209,16 +209,9 @@ final readonly class StatementPdf
             }
         }
         $reduced = $sum('reduced');
-        // Devolução com a dívida mantida reabre a parcela, que já vem sem ela. O recebido volta a mostrar tudo o que entrou.
-        $reopened = Money::zero();
-        foreach ($entry['settlements'] as $settlement) {
-            if ($settlement['purpose'] === 'refund' && $settlement['reversal'] === null && $settlement['refund_entry'] === null) {
-                $reopened = $reopened->plus(Money::sum(array_map(static fn (array $part): Money => Money::of($part['principal']), $settlement['installments'])));
-            }
-        }
-        $settled = $sum('settled')->minus($reduced)->plus($added)->plus($reopened);
+        $settled = $sum('settled')->minus($reduced)->plus($added);
         $balance = $entry['canceled'] === null ? $sum('balance') : Money::zero();
-        $split = $settled->isPositive() && $balance->isPositive() || $entry['canceled'] !== null || ! $sum('renegotiated')->isZero() || ! $title['refunded']->isZero() || ! $title['refund_due']->isZero();
+        $split = $settled->isPositive() && $balance->isPositive() || $entry['canceled'] !== null || ! $sum('renegotiated')->isZero();
 
         $total = Money::of($entry['net'])->plus($added)->minus($reduced);
 
@@ -230,22 +223,20 @@ final readonly class StatementPdf
             'VALOR TOTAL:' => $total,
             ...($split ? [($entry['direction'] === 'receivable' ? 'Recebido:' : 'Pago:') => $settled] : []),
             ...($sum('renegotiated')->isZero() ? [] : ['Renegociado:' => $sum('renegotiated')]),
-            ...($title['refunded']->isZero() ? [] : ['Devolvido:' => $title['refunded']]),
-            ...($title['refund_due']->isZero() ? [] : ['A devolver:' => $title['refund_due']]),
             ...($entry['canceled'] === null ? [] : ['Cancelado:' => $total->minus($settled)]),
             ...($split ? ['SALDO:' => $balance] : []),
         ];
     }
 
     /**
-     * Baixas em vigor, sem as estornadas nem as de devolução.
+     * Baixas em vigor, sem as estornadas.
      *
      * @param  array<string,mixed>  $entry
      * @return list<array<string,mixed>>
      */
     private function standing(array $entry): array
     {
-        return array_values(array_filter($entry['settlements'], static fn (array $row): bool => $row['purpose'] === 'settlement' && $row['reversal'] === null));
+        return array_values(array_filter($entry['settlements'], static fn (array $row): bool => $row['reversal'] === null));
     }
 
     private function pair(DocumentCanvas $canvas, float $x, string $label, string $value): void

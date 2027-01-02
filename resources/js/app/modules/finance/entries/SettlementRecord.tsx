@@ -15,6 +15,7 @@ import { askToLeave } from '@/utils/leaveGuard';
 import { apiRequest } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, toCents } from '@/utils/money';
+import DueDate from '@/app/modules/finance/shared/DueDate';
 import SettlementForm, { type SettledResult } from './SettlementForm';
 import { statusLabels, useEntryScope, type Direction, type EntryDetails } from './Entry.types';
 import './Entries.css';
@@ -68,8 +69,7 @@ function Step({ step, submit, onSettled, onSkip, onReady }: {
           <th scope="col" className="entry-cell--sequence">Parcela</th><th scope="col">Vencimento</th><th scope="col" className="form-table__wide form-table__short">Situação</th>
           <th scope="col" className="form-table__wide form-table__amount">Valor</th><th scope="col" className="form-table__wide form-table__amount">Já quitado</th><th scope="col" className="form-table__amount">Saldo</th></>}>
           {entry.installments.filter(({ id }) => selected.includes(String(id))).map((row) => <tr key={row.id}><td className="entry-cell--sequence">{row.sequence}/{entry.last_sequence}</td>
-            <td>{formatDate(row.due_on)}</td><td className="form-table__wide form-table__short"><TableLabel tone={row.overdue ? 'danger' : statusLabels[row.status].tone}>{row.overdue
-              ? 'Vencida' : statusLabels[row.status].label}</TableLabel></td>
+            <td><DueDate on={row.due_on} late={row.overdue} /></td><td className="form-table__wide form-table__short"><TableLabel tone={statusLabels[row.status].tone}>{statusLabels[row.status].label}</TableLabel></td>
             <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__wide form-table__amount">{formatMoney(row.settled)}</td>
             <td className="form-table__amount"><strong>{formatMoney(row.balance)}</strong></td></tr>)}
           {!selected.length && <tr><td colSpan={columnCount}>Marque ao menos uma parcela.</td></tr>}

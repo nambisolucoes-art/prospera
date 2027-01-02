@@ -10,7 +10,7 @@ use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
-/** O que a janela de compensação precisa: saldo e taxa de cada repasse, impedimentos e devoluções a descontar. */
+/** O que a janela de compensação precisa: saldo e taxa de cada repasse, impedimentos e estornos a descontar. */
 final readonly class PrepareCardClearingQuery
 {
     public function __construct(private CardReceivableSourceQuery $source) {}
@@ -49,8 +49,8 @@ final readonly class PrepareCardClearingQuery
                 'operator' => $row->operator ?? $row->terminal_name,
                 'account' => $row->settlement_account, 'account_id' => (int) $row->settlement_account_id,
                 'impediment' => match (true) {
-                    $row->reversal_operation_id !== null => 'A venda foi estornada.',
-                    ! $balance->open->isPositive() => 'Já foi compensado ou cancelado.',
+                    $restored === null && $row->reversal_operation_id !== null => 'A venda foi estornada.',
+                    ! $balance->open->isPositive() => 'Já foi compensado.',
                     // A correção fica na conta original, e quem a confere é a gravação.
                     $restored === null && ! $row->settlement_active => 'A conta '.$row->settlement_account.' está inativa. Troque a conta de '
                         .'depósito da maquineta '.$row->terminal_name.', em Maquinetas.',
@@ -61,45 +61,37 @@ final readonly class PrepareCardClearingQuery
 
         return [
             'receivables' => $receivables->all(),
-            'refunds' => $this->refunds($context, array_values($receivables->pluck('operator_key')->unique()->all()), $correcting),
+            'adjustments' => $this->adjustments($context, array_values($receivables->pluck('operator_key')->unique()->all()), $correcting),
             'natures' => CardPendingNature::options(), 'today' => $context->today->toDateString(),
         ];
     }
 
     /**
-     * Devoluções marcadas como "A descontar pela operadora" das operadoras escolhidas.
+     * Vendas estornadas que as operadoras escolhidas já pagaram e ainda vão descontar.
      *
      * @param  list<string>  $operators
      * @return list<array<string,mixed>>
      */
-    private function refunds(FinanceContext $context, array $operators, ?int $correcting): array
+    private function adjustments(FinanceContext $context, array $operators, ?int $correcting): array
     {
-        $restored = $correcting === null ? collect() : DB::table('financial_settlements as settlement')
-            ->join('financial_settlement_installments as part', 'part.settlement_id', '=', 'settlement.id')
-            ->where('settlement.operation_id', $correcting)->pluck('part.principal', 'settlement.entry_id');
-        $rows = DB::table('financial_entries as refund')
-            ->join('financial_installments as installment', 'installment.entry_id', '=', 'refund.id')
-            ->join('card_transactions as sale', 'sale.id', '=', 'refund.card_transaction_id')
-            ->join('card_terminals as terminal', 'terminal.id', '=', 'sale.terminal_id')
-            ->leftJoin('customers', 'customers.id', '=', 'refund.customer_id')
-            ->leftJoin('people', 'people.id', '=', 'customers.person_id')
-            ->where('refund.company_id', $context->companyId)->whereNull('refund.canceled_at')
-            ->where(fn ($query) => $query->whereColumn('installment.settled_amount', '<', 'installment.amount')
-                ->orWhereIn('refund.id', $restored->keys()))
-            ->orderBy('refund.issued_on')->orderBy('refund.id')
-            ->get(['refund.id', 'refund.number', 'refund.issued_on', 'people.name', 'sale.receipt', 'sale.terminal_id',
-                'sale.terminal_name', DB::raw(CardReceivableSourceQuery::SUPPLIER.' as supplier_id'),
-                DB::raw('installment.amount - installment.settled_amount as open')]);
+        $restored = $correcting === null ? collect() : DB::table('card_clearing_adjustments as item')
+            ->join('card_clearings as clearing', 'clearing.id', '=', 'item.clearing_id')
+            ->where('clearing.operation_id', $correcting)->pluck('item.amount', 'item.receivable_id');
+        $rows = $this->source->execute($context->companyId)->whereNotNull('sale.reversal_operation_id')
+            ->where(fn ($query) => $query->whereColumn('receivable.adjusted_amount', '<', 'receivable.cleared_amount')
+                ->orWhereIn('receivable.id', $restored->keys()))
+            ->orderBy('sale.sold_on')->orderBy('receivable.id')->get(CardReceivableSourceQuery::columns());
 
         return array_values($rows->filter(static fn (\stdClass $row): bool => in_array(
             CardReceivableSourceQuery::operatorKey($row),
             $operators,
             true,
         ))->map(static fn (\stdClass $row): array => [
-            'entry_id' => $row->id, 'number' => $row->number, 'issued_on' => substr((string) $row->issued_on, 0, 10),
-            'counterparty' => $row->name, 'receipt' => $row->receipt, 'terminal' => $row->terminal_name,
+            'receivable_id' => $row->id, 'sold_on' => substr((string) $row->sold_on, 0, 10), 'counterparty' => $row->counterparty,
+            'receipt' => $row->receipt, 'terminal' => $row->terminal_name, 'sequence' => $row->sequence, 'installments' => $row->installments,
+            'entry_number' => $row->entry_number, 'document_number' => $row->document_number,
             'operator_key' => CardReceivableSourceQuery::operatorKey($row),
-            'open' => Money::of($row->open)->plus(Money::of($restored->get($row->id)))->decimal(),
+            'open' => CardReceivableBalance::adjustment($row)->plus(Money::of($restored->get($row->id)))->decimal(),
         ])->all());
     }
 }

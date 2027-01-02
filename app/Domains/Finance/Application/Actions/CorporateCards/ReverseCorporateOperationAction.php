@@ -33,6 +33,7 @@ final readonly class ReverseCorporateOperationAction
         private ReverseLaterAdjustmentsAction $reverseAdjustments,
         private EnsureFinancialBalancesAction $ensureBalances,
         private CardPositionQuery $position,
+        private UndoCorporatePurchaseAction $undo,
     ) {}
 
     /** @return array<string,mixed> */
@@ -63,8 +64,9 @@ final readonly class ReverseCorporateOperationAction
                     submissionId: $submissionId,
                 );
                 if ($kind === OperationKind::CardOpening) {
-                    DB::table('corporate_card_purchases')->where('operation_id', $operation->id)
-                        ->update(['reversal_operation_id' => $reversal->id, 'updated_at' => now()]);
+                    foreach (DB::table('corporate_card_purchases')->where('operation_id', $operation->id)->orderBy('id')->get() as $purchase) {
+                        $this->undo->execute($context, $purchase, $reversal->id);
+                    }
                 }
                 $adjustments = $data->withAdjustments
                     ? $this->reverseAdjustments->execute($context, $reversal, $data->reason, $submissionId) : [];

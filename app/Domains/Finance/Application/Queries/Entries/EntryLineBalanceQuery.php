@@ -62,7 +62,7 @@ final readonly class EntryLineBalanceQuery
     }
 
     /**
-     * Baixas e devoluções seguidas podem levar uma linha um centavo além do que ela vale. As outras absorvem a diferença,
+     * Baixas seguidas podem levar uma linha um centavo além do que ela vale. As outras absorvem a diferença,
      * e a soma das linhas continua igual ao saldo do título.
      *
      * @param  array<int,int>  $cents

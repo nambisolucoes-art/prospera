@@ -80,7 +80,7 @@ final readonly class SearchCounterpartiesQuery
         return strlen((string) $document) === 11 ? '***'.substr($formatted, 3, 8).'-**' : substr($formatted, 0, 10).'/****-**';
     }
 
-    private static function format(?string $document): ?string
+    public static function format(?string $document): ?string
     {
         return $document === null || $document === '' ? null
             : (TaxDocument::cpf($document) ?? TaxDocument::cnpj($document))?->formatted();

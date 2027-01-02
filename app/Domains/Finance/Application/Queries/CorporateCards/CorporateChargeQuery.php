@@ -22,7 +22,7 @@ final class CorporateChargeQuery
         AND NOT EXISTS (SELECT 1 FROM financial_operations reversal WHERE reversal.reversal_of_id = refund.operation_id))';
 
     /** Valor que a parcela ainda soma à dívida: a cobrança aumenta, o crédito reduz. */
-    public const NET = "CASE WHEN charge.direction = 'credit' THEN -charge.amount ELSE charge.amount - charge.cancelled_amount END";
+    public const NET = "CASE WHEN charge.direction = 'credit' THEN -charge.amount ELSE charge.amount END";
 
     /** Todas as parcelas e créditos, com a fatura vigente de cada um. */
     public static function base(): Builder
@@ -34,26 +34,23 @@ final class CorporateChargeQuery
             ->leftJoin('corporate_card_bills as bill', 'bill.id', '=', 'billed.bill_id');
     }
 
-    /** As de compras e créditos que não foram estornados. */
+    /** As que ainda valem. Estornar a compra tira só o que não foi faturado: o resto sai pelo crédito. */
     public static function active(): Builder
     {
-        return self::base()
-            ->whereNull('purchase.reversal_operation_id')->whereNull('charge.reversal_operation_id');
+        return self::base()->whereNull('charge.reversal_operation_id');
     }
 
     /** As que ainda podem entrar em uma fatura. */
     public static function open(): Builder
     {
-        return self::active()->whereNull('bill.id')
-            ->whereRaw("(charge.direction = 'credit' OR charge.amount > charge.cancelled_amount)")->whereRaw('NOT '.self::REFUNDED);
+        return self::active()->whereNull('bill.id')->whereRaw('NOT '.self::REFUNDED);
     }
 
     /** Colunas que `status()` precisa. */
     public static function withStatus(Builder $query): Builder
     {
         return $query->selectRaw('CASE WHEN '.self::REFUNDED.' THEN 1 ELSE 0 END as refunded')->selectRaw(self::PAID.' as bill_paid')
-            ->selectRaw('CASE WHEN purchase.reversal_operation_id IS NOT NULL OR charge.reversal_operation_id IS NOT NULL
-                THEN 1 ELSE 0 END as reversed')
+            ->selectRaw('CASE WHEN charge.reversal_operation_id IS NOT NULL THEN 1 ELSE 0 END as reversed')
             ->addSelect(['bill.id as bill_id', 'bill.total as bill_total', 'bill.reference_month as bill_reference',
                 'bill.closed_on as bill_closed_on']);
     }
@@ -63,8 +60,7 @@ final class CorporateChargeQuery
         $paid = $row->bill_id !== null && Money::of($row->bill_paid)->cents >= Money::of($row->bill_total)->cents;
 
         return match (true) {
-            $row->reversed || ($row->direction === 'charge'
-                && Money::of($row->amount)->cents === Money::of($row->cancelled_amount)->cents) => CorporateChargeStatus::Cancelled,
+            (bool) $row->reversed => CorporateChargeStatus::Cancelled,
             (bool) $row->refunded => CorporateChargeStatus::Refunded,
             $paid => CorporateChargeStatus::Paid,
             $row->bill_id !== null => CorporateChargeStatus::Billed,

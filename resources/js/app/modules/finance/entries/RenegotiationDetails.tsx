@@ -70,7 +70,7 @@ export default function RenegotiationDetails({ entry, role, installment, undoing
       <FactList facts={[
         ['Título original', title(deal.original, deal.installments[0]?.installment_id)], ['Novo título', title(deal.generated)], ['Data', formatDate(deal.on)], ['Motivo', deal.reason],
         ['Registrado por', `${deal.user}, ${formatTimestamp(deal.at)}`],
-        [`Já ${text.paid.toLowerCase()} no original`, formatMoney(deal.settled)], ['Abatido ou descontado', plus(deal.reduced) && formatMoney(deal.reduced)], ['Saldo transferido', formatMoney(deal.carried)],
+        [`Já ${text.paid.toLowerCase()} no original`, formatMoney(deal.settled)], ['Descontado na baixa', plus(deal.reduced) && formatMoney(deal.reduced)], ['Saldo transferido', formatMoney(deal.carried)],
         ['Correção', plus(deal.correction) && plus(deal.correction) + rate(deal.correction_percent)], ['Juros', plus(deal.interest)], ['Multa', plus(deal.fine)],
         ['Desconto', toCents(deal.discount) > 0 && `- ${formatMoney(deal.discount)}${rate(deal.discount_percent)}`], ['Novos itens', plus(deal.items)],
         ['Total do novo título', <strong key="total">{formatMoney(deal.total)}</strong>],
@@ -80,7 +80,7 @@ export default function RenegotiationDetails({ entry, role, installment, undoing
         <th scope="col">Vencimento</th><th scope="col" className="form-table__wide form-table__amount">Valor</th><th scope="col" className="form-table__amount">{text.paid}</th>
         <th scope="col" className="form-table__amount">Transferido</th></>}>
         {deal.installments.map((row) => <tr key={row.id}><td>{formatDate(row.due_on)}<small className="entry-marks">Parcela {row.sequence}</small></td>
-          <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__amount">{formatMoney(row.settled)}{toCents(row.reduced) > 0 && <small className="entry-marks">Abatido {formatMoney(row.reduced)}</small>}</td><td className="form-table__amount">{formatMoney(row.carried)}</td></tr>)}
+          <td className="form-table__wide form-table__amount">{formatMoney(row.amount)}</td><td className="form-table__amount">{formatMoney(row.settled)}{toCents(row.reduced) > 0 && <small className="entry-marks">Desconto {formatMoney(row.reduced)}</small>}</td><td className="form-table__amount">{formatMoney(row.carried)}</td></tr>)}
       </FormTable>
       {writable && abilities.reschedule && !deal.undone && (deal.impediment ? <p className="formField__hint">Para estornar: {deal.impediment}</p>
         : undoing === deal.id ? <UndoForm deal={deal} onCancel={giveUp} onSaved={async () => { await onSaved(); onClose(); }} />

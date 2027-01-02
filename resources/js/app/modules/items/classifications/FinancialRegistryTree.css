@@ -17,22 +17,6 @@
 
 .financial-tree__toolbar .textInput { height: 32px; font-size: var(--bold-form-label-size); }
 
-.financial-tree__toolbar-actions {
-  display: flex;
-  flex: none;
-  gap: 3px;
-}
-
-.financial-tree__toolbar-actions .button {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  padding: 0;
-}
-
-.financial-tree__toolbar-actions .fa-plus-circle { color: #9cdef0; }
-.financial-tree__toolbar-actions .fa-minus-circle { color: #ffdda7; }
-
 .financial-tree__branch {
   margin: 0;
   padding: 0;

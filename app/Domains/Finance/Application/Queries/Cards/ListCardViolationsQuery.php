@@ -9,41 +9,43 @@ use Illuminate\Support\Facades\DB;
 /** Conferências dos depósitos da operadora (plano 005, seção 8.4), somente leitura. */
 final readonly class ListCardViolationsQuery
 {
+    private const SETTLED = "(SELECT COALESCE(SUM(payment.amount), 0) FROM financial_settlement_payments payment
+        JOIN financial_settlements settlement ON settlement.id = payment.settlement_id
+        WHERE settlement.operation_id = clearing.operation_id AND settlement.purpose = 'settlement')";
+
     /** @return list<string> */
     public function execute(): array
     {
         $found = [];
         $clearings = DB::table('card_clearings as clearing')
             ->whereRaw('ROUND('.self::movements('=').' - clearing.deposited, 2) <> 0')
-            ->orWhereRaw('ROUND('.self::movements('<>').' + clearing.gross, 2) <> 0')
+            ->orWhereRaw('ROUND('.self::movements('<>').' + clearing.gross - clearing.adjustments, 2) <> 0')
             ->orWhereRaw('ROUND('.self::items('gross').' - clearing.gross, 2) <> 0')
             ->orWhereRaw('ROUND('.self::items('fee').' - clearing.fee, 2) <> 0')
-            ->orWhereRaw('ROUND('.self::items('refund').' - clearing.refunds, 2) <> 0')
-            ->orWhereRaw('ROUND('.self::items('net').' - clearing.deposited, 2) <> 0')
-            ->orWhereRaw('ROUND('.self::settled('settlement').' - clearing.fee, 2) <> 0')
-            ->orWhereRaw('ROUND('.self::settled('refund').' - clearing.refunds, 2) <> 0')
+            ->orWhereRaw('ROUND('.self::items('amount', 'card_clearing_adjustments').' - clearing.adjustments, 2) <> 0')
+            ->orWhereRaw('ROUND('.self::items('net').' - clearing.adjustments - clearing.deposited, 2) <> 0')
+            ->orWhereRaw('ROUND('.self::SETTLED.' - clearing.fee, 2) <> 0')
             ->pluck('clearing.operation_id');
         foreach ($clearings as $id) {
-            $found[] = "Depósito #{$id}: composição, movimentos, taxa e devoluções não conferem.";
+            $found[] = "Depósito #{$id}: composição, movimentos, taxa e estornos não conferem.";
         }
 
         $standing = ListCardReceivablesQuery::standing()->groupBy('item.receivable_id')->select('item.receivable_id')
             ->selectRaw('SUM(item.gross) as gross, SUM(item.fee) as fee');
-        $cancelled = DB::table('card_receivable_cancellations as part')
-            ->join('financial_settlement_payments as payment', 'payment.id', '=', 'part.payment_id')
-            ->whereNotExists(fn ($query) => $query->from('financial_settlements as reversal')
-                ->whereColumn('reversal.reverses_settlement_id', 'payment.settlement_id'))
-            ->groupBy('part.receivable_id')->select('part.receivable_id')->selectRaw('SUM(part.amount) as amount');
+        $adjusted = ListCardReceivablesQuery::standing('card_clearing_adjustments')->groupBy('item.receivable_id')
+            ->select('item.receivable_id')->selectRaw('SUM(item.amount) as amount');
         $receivables = DB::table('card_receivables as receivable')
             ->leftJoinSub($standing, 'standing', 'standing.receivable_id', '=', 'receivable.id')
-            ->leftJoinSub($cancelled, 'cancelled', 'cancelled.receivable_id', '=', 'receivable.id')
+            ->join('card_transactions as sale', 'sale.id', '=', 'receivable.transaction_id')
+            ->leftJoinSub($adjusted, 'adjusted', 'adjusted.receivable_id', '=', 'receivable.id')
             ->whereRaw('ROUND(receivable.cleared_amount - COALESCE(standing.gross, 0), 2) <> 0')
-            ->orWhereRaw('ROUND(receivable.cleared_amount + receivable.cancelled_amount - receivable.gross, 2) > 0')
+            ->orWhereRaw('ROUND(receivable.cleared_amount - receivable.gross, 2) > 0')
             ->orWhereRaw('ROUND(receivable.cleared_fee - COALESCE(standing.fee, 0), 2) <> 0')
-            ->orWhereRaw('ROUND(receivable.cancelled_amount - COALESCE(cancelled.amount, 0), 2) <> 0')
+            ->orWhereRaw('ROUND(receivable.adjusted_amount - COALESCE(adjusted.amount, 0), 2) <> 0')
+            ->orWhereRaw('receivable.adjusted_amount > (CASE WHEN sale.reversal_operation_id IS NULL THEN 0 ELSE receivable.cleared_amount END)')
             ->pluck('receivable.id');
         foreach ($receivables as $id) {
-            $found[] = "Repasse #{$id}: o valor compensado ou cancelado não confere com os registros.";
+            $found[] = "Repasse #{$id}: o valor compensado ou descontado não confere com os registros.";
         }
 
         $fees = DB::table('financial_entries as entry')->where('entry.origin', 'card_fee')
@@ -71,21 +73,11 @@ final readonly class ListCardViolationsQuery
 
     /**
      * @param  literal-string  $column
+     * @param  literal-string  $table
      * @return literal-string
      */
-    private static function items(string $column): string
+    private static function items(string $column, string $table = 'card_clearing_items'): string
     {
-        return '(SELECT COALESCE(SUM(item.'.$column.'), 0) FROM card_clearing_items item WHERE item.clearing_id = clearing.id)';
-    }
-
-    /**
-     * @param  literal-string  $purpose
-     * @return literal-string
-     */
-    private static function settled(string $purpose): string
-    {
-        return "(SELECT COALESCE(SUM(payment.amount), 0) FROM financial_settlement_payments payment
-            JOIN financial_settlements settlement ON settlement.id = payment.settlement_id
-            WHERE settlement.operation_id = clearing.operation_id AND settlement.purpose = '".$purpose."')";
+        return '(SELECT COALESCE(SUM(item.'.$column.'), 0) FROM '.$table.' item WHERE item.clearing_id = clearing.id)';
     }
 }

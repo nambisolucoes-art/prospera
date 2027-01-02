@@ -51,6 +51,7 @@ export default function CardTerminalFields({ errors, entry, options }: { errors:
 
   return <>
     {entry && <input type="hidden" name="revision" value={revision} />}
+    {entry && entry.missing.length > 0 && <p className="card-guidance" role="note"><strong>Cadastro incompleto.</strong> Informe {entry.missing.join(', ')}. Até lá, a maquineta continua funcionando.</p>}
     <Field label="Nome" name="name" required maxLength={50} defaultValue={entry?.name} error={errors.name} placeholder="Ex.: Stone do balcão" />
     <Field label="Código de identificação" name="number" required compact maxLength={40} defaultValue={entry?.number ?? ''} error={errors.number}
       info="Número de série da maquineta. Em link de pagamento ou maquineta virtual, o código que a operadora informa." />

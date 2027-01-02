@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
+import BranchDisclosure from '@/components/BranchDisclosure/BranchDisclosure';
 import Button from '@/components/Button/Button';
+import ExpandActions from '@/components/ExpandActions/ExpandActions';
 import RowToggle from '@/components/RowToggle/RowToggle';
 import CardBox from '@/components/CardBox/CardBox';
 import Label from '@/components/Label/Label';
 import MainTableSearch from '@/components/MainTable/MainTableSearch';
 import { useMainTableFilters } from '@/components/MainTable/useMainTableFilters';
 import { natureLabels, registryTypeLabel, resultLabels } from './FinancialRegistryFields';
-import FinancialBranchDisclosure from './FinancialBranchDisclosure';
 import FinancialRegistryExport from './FinancialRegistryExport';
 import NestableRow from '@/components/NestableRow/NestableRow';
 import { useContextUrl } from '@/hooks/useContextUrl';
@@ -173,11 +174,11 @@ function BranchRows({ depth, entries, filtered, ...branch }: BranchProps & {
               aria-label={'Excluir ' + entry.name} onClick={(event) => edit(event.currentTarget, { base, kind, entry, remove: true })} />}
           </div>
         </NestableRow>
-        {canExpand && <FinancialBranchDisclosure open={open}>
+        {canExpand && <BranchDisclosure open={open}>
           {filtered
             ? <BranchRows {...branch} entries={children ?? []} filtered={filtered} depth={depth + 1} />
             : <Branch {...branch} parent={entry.id} depth={depth + 1} />}
-        </FinancialBranchDisclosure>}
+        </BranchDisclosure>}
       </li>;
     })}
   </ul>;
@@ -248,16 +249,9 @@ function RegistryTree({ base, kind, title, abilities, search }: {
       <div className="financial-tree__toolbar">
         <MainTableSearch label={'Buscar em ' + title.toLowerCase()} placeholder="Buscar por código ou nome"
           value={query} onChange={setQuery} onSubmit={submit} maxLength={120} tour="financial-registry-search" />
-        <div className="financial-tree__toolbar-actions" data-tour="financial-registry-expand">
-          <Button tone="inverse" size="sm" iconOnly leftIconClass="fa fa-plus-circle"
-            title="Expandir tudo" aria-label="Expandir tudo"
-            disabled={expansion.all && expansion.exceptions.size === 0}
-            onClick={() => setExpansion({ all: true, exceptions: new Set() })} />
-          <Button tone="inverse" size="sm" iconOnly leftIconClass="fa fa-minus-circle"
-            title="Recolher tudo" aria-label="Recolher tudo"
-            disabled={!expansion.all && expansion.exceptions.size === 0}
-            onClick={() => setExpansion({ all: false, exceptions: new Set() })} />
-        </div>
+        <ExpandActions tourTarget="financial-registry-expand" expanded={expansion.all && expansion.exceptions.size === 0}
+          collapsed={!expansion.all && expansion.exceptions.size === 0}
+          onExpand={() => setExpansion({ all: true, exceptions: new Set() })} onCollapse={() => setExpansion({ all: false, exceptions: new Set() })} />
         <FinancialRegistryExport base={base} search={search} onFailure={setExportFailure} />
       </div>
       {exportFailure && <p role="alert" className="organization-tree__empty">{exportFailure}</p>}

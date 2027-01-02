@@ -39,7 +39,7 @@ final readonly class DirectPaymentHandler implements SettlementPaymentHandler
 
     public function registered(FinanceContext $context, int $paymentId, array $line, Money $amount, CarbonImmutable $on): void {}
 
-    public function ensureReversible(int $paymentId): void {}
+    public function ensureCorrectable(int $paymentId): void {}
 
-    public function reversed(int $paymentId, int $operationId): void {}
+    public function reversed(FinanceContext $context, int $paymentId, int $operationId): void {}
 }

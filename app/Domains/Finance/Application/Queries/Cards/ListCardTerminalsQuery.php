@@ -38,7 +38,7 @@ final readonly class ListCardTerminalsQuery
             ->paginate($filters->perPage, [
                 'terminal.*', 'settlement.name as settlement_account', 'account.plan_id', 'plan.code as plan_code',
                 'plan.name as plan_name', 'people.name as supplier', 'fee_plan.id as charge_plan_id',
-                'fee_plan.code as charge_plan_code', 'fee_plan.name as charge_plan_name', 'fee_center.code as center_code',
+                'fee_plan.code as charge_plan_code', 'fee_plan.name as charge_plan_name', 'fee_plan.result_classification as charge_plan_class', 'fee_center.code as center_code',
                 'fee_center.name as center_name',
             ])->withQueryString();
         $pending = $detailed ? self::pending(array_values($page->pluck('id')->all()))->pluck('pending', 'terminal_id') : collect();
@@ -80,7 +80,7 @@ final readonly class ListCardTerminalsQuery
             'next_count' => $row->next_count, 'fees_enabled' => (bool) $row->fees_enabled, 'fixed_fee' => $row->fixed_fee,
             'plan_id' => $row->plan_id, 'plan' => $row->plan_id === null ? null : $row->plan_code.' '.$row->plan_name,
             'supplier' => $row->supplier_id === null ? null : ['value' => (string) $row->supplier_id, 'label' => $row->supplier],
-            'fee_plan_id' => $row->charge_plan_id,
+            'fee_plan_id' => $row->charge_plan_class === 'expense' ? $row->charge_plan_id : null,
             'fee_plan' => $row->charge_plan_id === null ? null : $row->charge_plan_code.' '.$row->charge_plan_name,
             'fee_center_id' => $row->fee_center_id,
             'fee_center' => $row->fee_center_id === null ? null : $row->center_code.' '.$row->center_name,
@@ -105,7 +105,8 @@ final readonly class ListCardTerminalsQuery
             'código de identificação' => $row->number === null,
             'plano de contas dos recebíveis' => $planRequired && $row->plan_id === null,
             'operadora' => $charging && $row->supplier_id === null,
-            'plano de contas das taxas' => $charging && $row->charge_plan_id === null,
+            // O plano herdado do item pode não ser de despesa, e a gravação o recusaria.
+            'plano de contas das taxas' => $charging && $row->charge_plan_class !== 'expense',
             'centro de custos das taxas' => $charging && $centerRequired && $row->fee_center_id === null && $row->fee_item_id === null,
         ]));
     }
@@ -115,7 +116,7 @@ final readonly class ListCardTerminalsQuery
     {
         return DB::table('card_receivables as receivable')->join('card_transactions as sale', 'sale.id', '=', 'receivable.transaction_id')
             ->whereIn('sale.terminal_id', $terminals)->whereNull('sale.reversal_operation_id')
-            ->whereRaw('receivable.gross - receivable.cleared_amount - receivable.cancelled_amount > 0')
+            ->whereRaw('receivable.gross - receivable.cleared_amount > 0')
             ->groupBy('sale.terminal_id')->select('sale.terminal_id')->selectRaw('COUNT(*) as pending');
     }
 

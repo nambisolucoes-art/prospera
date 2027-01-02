@@ -12,16 +12,13 @@ enum CardReceivableStatus: string
     case Open = 'open';
     case Partial = 'partial';
     case Cleared = 'cleared';
-    case Canceled = 'canceled';
     case Reversed = 'reversed';
 
-    public static function of(Money $gross, Money $cleared, Money $cancelled, bool $reversed): self
+    public static function of(Money $gross, Money $cleared, bool $reversed): self
     {
-        $open = $gross->cents - $cleared->cents - $cancelled->cents;
-
         return match (true) {
             $reversed => self::Reversed,
-            $open === 0 => $cleared->isZero() ? self::Canceled : self::Cleared,
+            $cleared->cents >= $gross->cents => self::Cleared,
             ! $cleared->isZero() => self::Partial,
             default => self::Open,
         };

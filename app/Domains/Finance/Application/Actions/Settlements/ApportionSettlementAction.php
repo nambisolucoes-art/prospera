@@ -21,24 +21,8 @@ final readonly class ApportionSettlementAction
     /** @return list<array<string,mixed>> */
     public function principal(FinancialEntry $entry, Money $principal): array
     {
-        return $this->distribute($entry, $principal, returning: false);
-    }
-
-    /**
-     * Parte que volta a ficar em aberto, tirada do que já foi baixado em cada linha.
-     *
-     * @return list<array<string,mixed>>
-     */
-    public function returned(FinancialEntry $entry, Money $principal): array
-    {
-        return $this->distribute($entry, $principal, returning: true);
-    }
-
-    /** @return list<array<string,mixed>> */
-    private function distribute(FinancialEntry $entry, Money $principal, bool $returning): array
-    {
         $balances = $this->balances->execute($entry->id);
-        $weights = array_map(static fn (array $row): int => ($returning ? $row['settled'] : $row['open'])->cents, $balances);
+        $weights = array_map(static fn (array $row): int => $row['open']->cents, $balances);
 
         $rows = [];
         foreach ($principal->allocate($weights) as $index => $amount) {

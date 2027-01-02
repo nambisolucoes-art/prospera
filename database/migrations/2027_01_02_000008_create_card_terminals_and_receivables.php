@@ -99,7 +99,8 @@ return new class extends Migration
             // Parte fixa da taxa, dentro de `fee`.
             $table->decimal('fixed_fee', 14, 2)->default(0);
             $table->decimal('cleared_amount', 14, 2)->default(0);
-            $table->decimal('cancelled_amount', 14, 2)->default(0);
+            // Parte já compensada de uma venda estornada que a operadora descontou de outros depósitos.
+            $table->decimal('adjusted_amount', 14, 2)->default(0);
             $table->unique(['transaction_id', 'sequence']);
             $table->index(['company_id', 'due_on', 'id']);
         });
@@ -175,7 +176,7 @@ return new class extends Migration
             'card_transactions' => $modality.' AND installments > 0 AND gross > 0 AND fixed_fee >= 0
                 AND basis_points BETWEEN 0 AND 9999',
             'card_receivables' => 'gross > 0 AND fixed_fee >= 0 AND fee BETWEEN fixed_fee AND gross AND cleared_amount >= 0
-                AND cancelled_amount >= 0 AND cleared_amount + cancelled_amount <= gross',
+                AND adjusted_amount >= 0 AND cleared_amount <= gross',
         ] as $table => $rule) {
             DB::statement("ALTER TABLE {$table} ADD CONSTRAINT {$table}_values_check CHECK ({$rule})");
         }

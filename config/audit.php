@@ -79,8 +79,6 @@ return [
         'exported' => 'Exportação',
         'settled' => 'Baixa',
         'settlement-reversed' => 'Estorno de baixa',
-        'refunded' => 'Devolução',
-        'refund-reversed' => 'Estorno de devolução',
         'renegotiated' => 'Renegociação',
         'renegotiation-undone' => 'Estorno de renegociação',
         'rescheduled' => 'Mudança de vencimento',

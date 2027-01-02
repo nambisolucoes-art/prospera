@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import Link from '@/components/AppLink/AppLink';
-import { useCountUp } from '@/hooks/useCountUp';
+import CountedAmount from '@/components/CountedAmount/CountedAmount';
 import { formatCents } from '@/utils/money';
 import './StatisticsCard.css';
 
@@ -30,13 +30,6 @@ function formatPercent(percent: number): string {
   return percent > 0 && percent < 1 ? '< 1%' : `${Math.round(percent)}%`;
 }
 
-function Amount({ cents }: { cents: number }) {
-  return <>
-    <span aria-hidden="true">{formatCents(useCountUp(cents))}</span>
-    <span className="dashboardTwoStatCard__spoken">{formatCents(cents)}</span>
-  </>;
-}
-
 export default function StatisticsCard({
   iconClass,
   title,
@@ -52,7 +45,7 @@ export default function StatisticsCard({
   const content = (
     <>
       <div className="dashboardTwoStatCard__content">
-        <div className="dashboardTwoStatCard__value" style={size}>{cents === undefined ? value : <Amount cents={cents} />}</div>
+        <div className="dashboardTwoStatCard__value" style={size}>{cents === undefined ? value : <CountedAmount cents={cents} />}</div>
         <div className="dashboardTwoStatCard__title">{title}</div>
       </div>
       <span className="dashboardTwoStatCard__icon" aria-hidden="true">

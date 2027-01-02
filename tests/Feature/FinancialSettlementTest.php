@@ -49,7 +49,6 @@ final class FinancialSettlementTest extends TestCase
         $this->url = '/contas/'.$this->account->code;
 
         $this->plan = $this->plan('Vendas', 'revenue');
-        $returns = $this->plan('Devoluções', 'revenue');
         $this->postJson($this->url.'/unidades-de-medida', ['name' => 'Unidade', 'abbreviation' => 'UN'])->assertOk();
         $this->postJson($this->url.'/itens', [
             'description' => 'Consultoria', 'unit' => DB::table('item_units')->where('account_id', $this->account->id)->value('code'),
@@ -68,32 +67,61 @@ final class FinancialSettlementTest extends TestCase
         $this->postJson($this->url.'/financeiro/formas-de-pagamento/sugestoes', ['names' => ['Pix']])->assertOk();
         $this->method = (int) DB::table('payment_methods')->where('name', 'Pix')->value('id');
         $this->postJson($this->url.'/financeiro/contas', [
-            'name' => 'Caixa', 'allows_negative' => false,
+            'name' => 'Caixa', 'allows_negative' => false, 'plan_id' => $this->plan('Disponibilidades', 'asset'),
             'type_id' => DB::table('financial_account_types')->where('technical_key', 'cash')->value('id'),
         ])->assertOk();
         $this->cash = (int) DB::table('financial_accounts')->where('name', 'Caixa')->value('id');
-        $this->patchJson($this->url.'/configuracoes/financeiro', [
-            'parameters' => ['customer-refund' => ['plan_id' => $returns]],
-        ])->assertOk();
     }
 
-    public function test_full_refund_returns_only_received_money_and_is_undone_from_the_original(): void
+    public function test_financial_account_requires_a_plan_until_accounting_settings_release_it(): void
     {
-        $entry = $this->receivable();
-        $this->settle($entry, '50.00')->assertOk();
-        $this->refund($entry, 'full', '50.00', '10.00')->assertOk();
-        $this->assertSame([0, 6000], [$this->balance(), $this->settled($entry)]);
-        $this->assertSame(1, $this->getJson($this->url.'/financeiro/contas-a-pagar?status=settled&date_type=settled'
-            .'&from=2027-01-10&to=2027-01-10')->assertOk()->json('rows.total'));
+        $url = $this->url.'/financeiro/contas';
+        $type = DB::table('financial_account_types')->where('technical_key', 'cash')->value('id');
+        $input = ['name' => 'Cofre', 'allows_negative' => false, 'type_id' => $type];
+        $this->getJson($url.'/opcoes')->assertOk()->assertJsonPath('plan_required', true);
+        $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('plan_id');
+        $this->patchJson($url.'/'.$this->cash, [...$input, 'name' => 'Caixa'])->assertUnprocessable()->assertJsonValidationErrors('plan_id');
 
-        $refund = (int) DB::table('financial_entries')->where('origin', 'refund')->value('id');
-        $operation = (int) DB::table('financial_operations')->where('kind', 'refund')->value('id');
-        $this->reverse('pagar', $refund, $operation)->assertNotFound();
-        $this->assertSame([0, 6000], [$this->balance(), $this->settled($entry)]);
+        $this->patchJson($this->url.'/configuracoes/contabil/financial-accounts', ['plan_required' => false, 'cost_center_required' => true])->assertOk();
+        $this->getJson($url.'/opcoes')->assertOk()->assertJsonPath('plan_required', false);
+        $this->postJson($url, $input)->assertOk();
+        $this->assertDatabaseHas('financial_accounts', ['name' => 'Cofre', 'plan_id' => null]);
+    }
 
-        $this->reverse('receber', $entry, $operation)->assertOk();
-        $this->assertSame([5000, 5000], [$this->balance(), $this->settled($entry)]);
-        $this->assertNotNull(DB::table('financial_entries')->where('id', $refund)->value('canceled_at'));
+    public function test_bank_catalog_loads_once_at_startup_and_never_replaces_a_newer_list(): void
+    {
+        $this->artisan('banks:sync', ['--if-empty' => true])->assertSuccessful();
+        $this->assertDatabaseHas('banks', ['account_id' => null, 'code' => '001', 'active' => true]);
+        $codes = array_column((array) $this->getJson($this->url.'/financeiro/contas/opcoes')->json('banks'), 'code');
+        $this->assertContains('341', $codes);
+
+        DB::table('banks')->where('code', '001')->update(['name' => 'Nome mais novo']);
+        $this->artisan('banks:sync', ['--if-empty' => true])->assertSuccessful();
+        $this->assertDatabaseHas('banks', ['code' => '001', 'name' => 'Nome mais novo']);
+    }
+
+    /** O motivo é só texto de auditoria: o mesmo estorno serve para engano e para dinheiro devolvido ao cliente. */
+    public function test_reversal_is_the_only_way_back_and_the_reason_changes_nothing(): void
+    {
+        foreach (['Lançado por engano', 'Devolução de dinheiro ao cliente'] as $index => $reason) {
+            $entry = $this->receivable(key: 'titulo-'.$index);
+            $this->settle($entry, '20.00')->assertOk();
+            $this->settle($entry, '40.00')->assertOk();
+            $operation = (int) DB::table('financial_operations')->where('kind', 'settlement')->max('id');
+            $this->travelTo('2027-02-05 12:00:00');
+            $this->reverse('receber', $entry, $operation, '')->assertJsonValidationErrors('reason');
+            $this->reverse('receber', $entry, $operation, $reason)->assertOk();
+            $this->reverse('receber', $entry, $operation, $reason)->assertUnprocessable();
+            $this->travelBack();
+            $this->travelTo('2027-01-10 12:00:00');
+            $this->assertSame([2000, null], [$this->settled($entry), DB::table('financial_entries')->where('id', $entry)->value('canceled_at')]);
+            $reversal = DB::table('financial_operations')->where('reversal_of_id', $operation)->sole();
+            $this->assertSame([$reason, '2027-01-10'], [$reversal->reason, substr((string) $reversal->effective_on, 0, 10)]);
+            $this->assertNotNull($reversal->user_id);
+        }
+        $this->assertSame(4000, $this->balance());
+        $this->postJson($this->url."/financeiro/contas-a-receber/{$entry}/devolucoes", [])->assertNotFound();
+        $this->assertSame([], array_filter(array_keys((array) config('permissions.abilities')), static fn (string $name): bool => str_ends_with($name, '.refund')));
         $this->artisan('finance:check')->assertSuccessful();
     }
 
@@ -122,23 +150,6 @@ final class FinancialSettlementTest extends TestCase
         $this->artisan('finance:check')->assertSuccessful();
     }
 
-    public function test_refund_reopens_the_debt_and_protects_the_settlement(): void
-    {
-        $entry = $this->receivable();
-        $this->settle($entry, '60.00')->assertOk();
-        $settlement = (int) DB::table('financial_operations')->where('kind', 'settlement')->value('id');
-        $this->refund($entry, 'owed', '60.01', '60.01')->assertJsonValidationErrors('payments');
-        $this->refund($entry, 'partial', '15.00', '0.00', '20.00')->assertJsonValidationErrors('payments');
-        $this->refund($entry, 'owed', '20.00', '20.00')->assertOk();
-        $this->assertSame([4000, 4000], [$this->balance(), $this->settled($entry)]);
-        $this->reverse('receber', $entry, $settlement, 'baixas')->assertUnprocessable();
-        // Cancelado por inteiro, a devolução anterior só sai depois dele.
-        $owed = (int) DB::table('financial_operations')->where('kind', 'refund')->value('id');
-        $this->refund($entry, 'full', '40.00', '20.00')->assertOk();
-        $this->reverse('receber', $entry, $owed)->assertUnprocessable();
-        $this->artisan('finance:check')->assertSuccessful();
-    }
-
     public function test_repeated_and_stale_submissions_never_post_twice(): void
     {
         $entry = $this->receivable();
@@ -155,7 +166,7 @@ final class FinancialSettlementTest extends TestCase
         $role = $this->role($this->account, 'Consulta', ['account.receivables.list', 'account.receivables.view']);
         $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
         $this->settle($entry, '10.00')->assertForbidden();
-        $this->refund($entry, 'owed', '10.00', '10.00')->assertForbidden();
+        $this->reverse('receber', $entry, (int) DB::table('financial_operations')->max('id'))->assertForbidden();
         $this->assertSame(5000, $this->balance());
     }
 
@@ -235,7 +246,7 @@ final class FinancialSettlementTest extends TestCase
             'amount' => '0.01', 'sold_on' => '2027-01-10', 'card' => ['terminal_id' => $terminal, 'modality' => 'installments', 'installments' => 2],
         ])->assertUnprocessable()->assertJsonValidationErrors('card.installments');
         $this->postJson($this->url.'/financeiro/contas', [
-            'name' => 'Cartão à mão', 'allows_negative' => false,
+            'name' => 'Cartão à mão', 'allows_negative' => false, 'plan_id' => $this->plan('Recebíveis', 'asset'),
             'type_id' => DB::table('financial_account_types')->where('technical_key', 'card_receivable')->value('id'),
         ])->assertUnprocessable()->assertJsonValidationErrors('type_id');
 
@@ -292,9 +303,9 @@ final class FinancialSettlementTest extends TestCase
             $this->url.'/financeiro/cartoes-a-receber/depositos',
             ['replaces_id' => $replaces, 'replace_reason' => $replaces === null ? null : 'Valor trocado', 'submission_key' => $key ?? 'deposito-'.(++$this->keys), 'deposits' => [[
                 'financial_account_id' => 999, 'effective_on' => '2027-01-10', 'reference' => 'DEP', 'amount' => $amount,
-                'refunds' => [], ...$deposit,
+                'adjustments' => [], ...$deposit,
                 'items' => [['receivable_id' => $receivable, 'account_id' => $bank, 'open' => '300.00', 'expected_fee' => '6.00', 'fee' => '6.00',
-                    'refund' => '0.00', 'pending' => '0.00', ...$item]],
+                    'pending' => '0.00', ...$item]],
             ]]],
         );
         $undo = fn (): TestResponse => $this->postJson($this->url.'/financeiro/cartoes-a-receber/depositos/'
@@ -311,6 +322,12 @@ final class FinancialSettlementTest extends TestCase
         $fee = DB::table('financial_entries')->where('origin', 'card_fee')->sole();
         $this->assertSame('6.00', number_format((float) $fee->net_amount, 2));
         $this->artisan('finance:check')->assertSuccessful();
+        // A taxa sai com o depósito: o estorno em lote avisa, em vez de falhar sem explicação.
+        $batch = $this->url.'/financeiro/contas-a-pagar/lote/estorno';
+        $paid = $this->getJson($batch.'?parcelas='.$this->installment($fee->id))->assertOk()->json('rows.0');
+        $this->assertStringContainsString('Desfaça a compensação', (string) $paid['block']);
+        $this->postJson($batch, ['operations' => [$paid['operation_id']], 'reason' => 'Taxa errada', 'submission_key' => 'taxa'])
+            ->assertJsonValidationErrors('operations.0');
         $clear('94.00', ['open' => '94.00', 'expected_fee' => '0.00', 'fee' => '0.00'])->assertOk();
         $this->assertSame(29400, $position());
 
@@ -337,61 +354,57 @@ final class FinancialSettlementTest extends TestCase
         $this->assertStringNotContainsString('Bruto', $this->pdfText((string) $hidden->getContent()));
         $this->actingAs($administrator);
         $settlement = DB::table('financial_operations')->where('kind', 'settlement')->value('id');
-        $this->reverse('receber', $entry, (int) $settlement, 'baixas')->assertUnprocessable();
         $undo()->assertOk();
         $first = DB::table('card_clearings')->min('operation_id');
         $this->postJson($this->url."/financeiro/cartoes-a-receber/depositos/{$first}/estornar", ['submission_key' => 'x', 'reason' => 'Erro de registro'])->assertOk();
         $this->assertSame(0, $position());
         $this->assertNotNull(DB::table('financial_entries')->where('id', $fee->id)->value('canceled_at'));
 
-        // Devolução de 100 a descontar no depósito.
-        $refund = fn (array ...$lines): TestResponse => $this->postJson($this->url."/financeiro/contas-a-receber/{$entry}/devolucoes", [
-            'outcome' => 'partial', 'effective_on' => '2027-01-10', 'reason' => 'Cliente desistiu', 'total' => number_format(array_sum(array_column($lines, 'amount')), 2, '.', ''),
-            'installments' => [], 'payments' => $lines, ...$this->submission($entry),
-        ]);
-        $sold = (int) DB::table('card_transactions')->value('id');
-        $refund(['kind' => 'withhold', 'sale_id' => $sold, 'amount' => '100.00'])->assertOk();
-        $opposite = (int) DB::table('financial_entries')->where('origin', 'refund')->max('id');
-        $discount = ['refunds' => [['entry_id' => $opposite, 'amount' => '100.00', 'open' => '100.00']]];
-        $clear('194.00', ['refund' => '100.00'], $discount)->assertOk();
-        $this->assertSame(19400, $position());
-        $this->assertSame(10000, $this->settled($opposite));
-        $operation = (int) DB::table('financial_operations')->where('kind', 'refund')->max('id');
-        $this->reverse('receber', $entry, $operation)->assertUnprocessable();
-        $undo()->assertOk();
-
-        // A devolução a descontar também pode ser paga por Pix, dias depois, e nunca antes dela.
-        $this->travelTo('2027-01-15 12:00:00');
-        $pay = fn (string $on): TestResponse => $this->postJson($this->url."/financeiro/contas-a-pagar/{$opposite}/baixas", ['settlement' => [
-            'effective_on' => $on, 'installments' => [['id' => $this->installment($opposite), 'principal' => '40.00']],
-            'payments' => [['payment_method_id' => $this->method, 'financial_account_id' => $bank, 'amount' => '40.00']],
-        ], ...$this->submission($opposite)]);
-        $clear('294.00', deposit: ['effective_on' => '2027-01-11'])->assertOk();
-        $pay('2027-01-09')->assertUnprocessable()->assertJsonValidationErrors('settlement.effective_on');
-        $pay('2027-01-12')->assertOk();
-        $this->assertSame(25400, $position());
-        $this->reverse('pagar', $opposite, (int) DB::table('financial_operations')->where('kind', 'settlement')->max('id'), 'baixas')->assertOk();
+        // Prazo olha só o que falta receber, e vencido não é situação.
+        $receivables = fn (string $query) => $this->getJson($this->url.'/financeiro/cartoes-a-receber?'.$query);
+        $receivables('due=upcoming')->assertOk()->assertJsonPath('rows.total', 1);
+        $receivables('due=overdue')->assertOk()->assertJsonPath('rows.total', 0);
+        $receivables('status=overdue')->assertUnprocessable();
 
         // Corrigir o depósito troca o anterior por inteiro.
-        $clear('200.00', ['pending' => '94.00', 'nature' => 'partial'], ['effective_on' => '2027-01-11'], replaces: (int) DB::table('card_clearings')->max('operation_id'))->assertOk();
+        $clear('294.00')->assertOk();
+        $clear('200.00', ['pending' => '94.00', 'nature' => 'partial'], replaces: (int) DB::table('card_clearings')->max('operation_id'))->assertOk();
         $this->assertSame(20000, $position());
-        $undo()->assertOk();
-        $this->reverse('receber', $entry, $operation)->assertOk();
 
-        // Cancelamento na operadora reduz o repasse e a taxa prevista, sem passar pelo banco.
-        $refund(['kind' => 'cancel', 'sale_id' => $sold, 'amount' => '400.00', 'receivables' => [['id' => $receivable, 'amount' => '400.00']]])
-            ->assertUnprocessable();
-        $part = ['kind' => 'cancel', 'sale_id' => $sold, 'amount' => '100.00', 'receivables' => [['id' => $receivable, 'amount' => '100.00']]];
-        $refund($part, $part)->assertUnprocessable()->assertJsonValidationErrors('payments.1.amount');
-        $refund($part)->assertOk();
-        $this->reverse('receber', $entry, (int) $settlement, 'baixas')->assertUnprocessable();
-        $clear('196.00', ['open' => '200.00', 'expected_fee' => '4.00', 'fee' => '4.00'])->assertOk();
-        $this->assertSame(19600, $position());
+        // A venda já depositada pode ser estornada: o que a operadora pagou fica a descontar, e o banco não muda.
+        $this->reverse('receber', $entry, (int) $settlement)->assertOk();
+        $this->assertSame([20000, 0], [$position(), $this->settled($entry)]);
+        $this->reverse('receber', $entry, (int) $settlement)->assertUnprocessable();
+        $this->getJson($this->url.'/financeiro/cartoes-a-receber?status=adjustment')->assertOk()->assertJsonPath('rows.total', 1)
+            ->assertJsonPath('rows.data.0.adjustment', '206.00')->assertJsonPath('rows.data.0.status', 'reversed');
+        $clear('94.00', ['open' => '94.00', 'expected_fee' => '0.00', 'fee' => '0.00'])->assertUnprocessable();
         $this->artisan('finance:check')->assertSuccessful();
+
+        // O depósito seguinte desconta o estorno, e não mais do que ele.
+        $returned = $receivable;
+        $paid = (int) DB::table('card_clearings')->max('operation_id');
+        $entry = $this->receivable('300.00', 'outra-venda');
+        $this->postJson($this->url."/financeiro/contas-a-receber/{$entry}/baixas", ['settlement' => [...$sale(), 'installments' => [['id' => $this->installment($entry), 'principal' => '300.00']]],
+            ...$this->submission($entry)])->assertOk();
+        $next = ['receivable_id' => (int) DB::table('card_receivables')->max('id')];
+        $discount = static fn (string $amount, string $open = '206.00'): array => ['adjustments' => [['receivable_id' => $returned, 'amount' => $amount, 'open' => $open]]];
+        $clear('87.00', $next, $discount('207.00'))->assertUnprocessable()->assertJsonValidationErrors('deposits.0.adjustments');
+        $clear('88.00', $next, $discount('206.00', '300.00'))->assertConflict();
+        $clear('88.00', $next, $discount('206.00'))->assertOk();
+        $this->assertSame(28800, $position());
+        $this->getJson($this->url.'/financeiro/cartoes-a-receber?status=adjustment')->assertOk()->assertJsonPath('rows.total', 0);
+        $shown = $this->getJson($this->url.'/financeiro/cartoes-a-receber/depositos/'.DB::table('card_clearings')->max('operation_id'))->assertOk();
+        $this->assertEquals([206, $returned, 206], [$shown->json('adjustments_total'), $shown->json('adjustments.0.receivable_id'), $shown->json('adjustments.0.amount')]);
+        $this->artisan('finance:check')->assertSuccessful();
+
+        // O depósito que pagou a venda estornada só sai depois do que a descontou.
+        $this->postJson($this->url."/financeiro/cartoes-a-receber/depositos/{$paid}/estornar", ['submission_key' => 'preso', 'reason' => 'Erro de registro'])
+            ->assertUnprocessable()->assertJsonValidationErrors('_form');
         $undo()->assertOk();
-        $this->reverse('receber', $entry, (int) DB::table('financial_operations')->where('kind', 'refund')->max('id'))->assertOk();
-        $this->reverse('receber', $entry, (int) $settlement, 'baixas')->assertOk();
+        $this->assertSame(20000, $position());
+        $this->postJson($this->url."/financeiro/cartoes-a-receber/depositos/{$paid}/estornar", ['submission_key' => 'solto', 'reason' => 'Erro de registro'])->assertOk();
         $this->assertSame(0, $position());
+        $this->artisan('finance:check')->assertSuccessful();
     }
 
     /** A compensação só recebe a data: conta, taxa e líquido vêm do cadastro, e cada maquineta é um depósito. */
@@ -437,7 +450,7 @@ final class FinancialSettlementTest extends TestCase
         // A correção não recebe o que não estava no depósito.
         $this->postJson($this->url.'/financeiro/cartoes-a-receber/depositos', ['replaces_id' => DB::table('card_clearings')->value('operation_id'),
             'replace_reason' => 'Trocar recebível', 'submission_key' => 'alheio', 'deposits' => [['effective_on' => '2027-01-10', 'amount' => '98.00', 'items' => [[
-                'receivable_id' => $ids[2], 'open' => '100.00', 'expected_fee' => '2.00', 'fee' => '2.00', 'refund' => '0.00', 'pending' => '0.00']]]]])
+                'receivable_id' => $ids[2], 'open' => '100.00', 'expected_fee' => '2.00', 'fee' => '2.00', 'pending' => '0.00']]]]])
             ->assertUnprocessable()->assertJsonValidationErrors('_form');
         $compensate([$row($ids[2])], 'd')->assertOk();
         $this->assertSame([$old, $new], DB::table('card_clearings')->orderBy('id')->pluck('financial_account_id')->map(intval(...))->all());
@@ -457,17 +470,34 @@ final class FinancialSettlementTest extends TestCase
     {
         $entry = $this->receivable();
         $this->settle($entry, '50.00')->assertOk();
-        $this->reverse('receber', $entry, (int) DB::table('financial_operations')->max('id'), 'baixas')->assertOk();
+        $this->reverse('receber', $entry, (int) DB::table('financial_operations')->max('id'))->assertOk();
         $this->settle($entry, '60.00')->assertOk();
         $url = fn (string $layout, string $query = ''): string => $this->url."/financeiro/extrato/{$layout}?account={$this->cash}{$query}";
+        $page = $this->getJson($url(''))->assertOk()->assertJsonPath('rows.data.0.method', 'Pix');
+        $id = $page->json('rows.data.0.id');
+        // Com o estorno escondido, o que está à mostra fecha: crédito de 60 e saldo de 60. Exibido, entram os dois lados.
+        $this->assertEquals([60, 0, 60, 60], [$page->json('summary.credits'), $page->json('summary.debits'),
+            $page->json('rows.data.0.balance'), $page->json('days.2027-01-10.closing')]);
+        $shown = $this->getJson($url('', '&reversals=1'))->assertOk();
+        $this->assertEquals([110, -50, [50, 0, 60]], [$shown->json('summary.credits'), $shown->json('summary.debits'),
+            array_map(floatval(...), array_column($shown->json('rows.data'), 'balance'))]);
+        $this->getJson(str_replace("account={$this->cash}", 'account=', $url('')))->assertOk()->assertJsonPath('rows.total', 0);
+        $this->assertSame([$id, $id], [$page->json('days.2027-01-10.first'), $page->json('days.2027-01-10.last')]);
+        $complete = $page->json('rows.data.0.tax_document');
+        $this->assertMatchesRegularExpression('/^[\d.\/-]{14,18}$/', $complete);
+        $administrator = auth()->user();
+        $reader = $this->operator($this->account, [[$this->role($this->account, 'Leitura', ['account.financial-statements.view', 'account.financial-balances.view']), AccessNode::tenant($this->account->id)]]);
+        $this->assertStringContainsString('**', $this->actingAs($reader)->getJson($url(''))->assertOk()->json('rows.data.0.tax_document'));
+        $this->actingAs($administrator);
         foreach (['retrato', 'paisagem'] as $layout) {
             $text = $this->pdfText((string) $this->get($url($layout))->assertOk()->getContent());
-            foreach (['Os filtros ocultam 2 movimentos', 'O saldo mostrado é o real da conta.', 'Recebimentos em Pix: 110,00', 'Estorno, saídas: 50,00', 'Saldo final em 10/01/2027: 60,00'] as $expected) {
+            foreach (['2 movimentos de baixas estornadas não aparecem', ' - Pix', 'Recebimentos em Pix: 60,00', 'Total de créditos: 60,00', 'Saldo final em 10/01/2027: 60,00'] as $expected) {
                 $this->assertStringContainsString($expected, $text, $layout);
             }
             $text = $this->pdfText((string) $this->get($url($layout, '&reversals=1'))->assertOk()->getContent());
             $this->assertStringContainsString('Estorno de baixa', $text);
-            $this->assertStringNotContainsString('Os filtros ocultam', $text);
+            $this->assertStringContainsString('Total de créditos: 110,00', $text);
+            $this->assertStringNotContainsString('não aparecem', $text);
             $empty = $this->pdfText((string) $this->get($url($layout, '&from=2026-01-01&to=2026-01-31'))->assertOk()->getContent());
             $this->assertStringContainsString('Nenhum movimento no período.', $empty);
         }
@@ -523,7 +553,6 @@ final class FinancialSettlementTest extends TestCase
         $close('outra')->assertUnprocessable();
         $purchase = (int) DB::table('financial_entries')->where('direction', 'payable')->value('id');
         $settled = (int) DB::table('financial_settlements')->where('entry_id', $purchase)->value('operation_id');
-        $this->reverse('pagar', $purchase, $settled, 'baixas')->assertUnprocessable();
 
         $pay = fn (string $amount, string $key) => $this->postJson($side.'/cartoes-a-pagar/pagamentos', [
             'financial_account_id' => $this->cash, 'effective_on' => '2027-01-10', 'submission_key' => $key,
@@ -544,6 +573,14 @@ final class FinancialSettlementTest extends TestCase
             $this->assertStringContainsString('A pagar final em 10/01/2027: 66,66', $position, $layout);
             $this->assertStringNotContainsString('-66,66', $position);
         }
+        // Estornar a compra tira o que ainda não foi faturado. A parcela da fatura paga volta como crédito no cartão.
+        $this->reverse('pagar', $purchase, $settled)->assertOk();
+        $this->assertSame([6666, 2], [$this->balance(), DB::table('corporate_card_charges')->whereNotNull('reversal_operation_id')->count()]);
+        $this->assertSame('33.34', number_format((float) DB::table('corporate_card_charges')->where('direction', 'credit')->sole()->amount, 2));
+        $this->reverse('pagar', $purchase, $settled)->assertUnprocessable();
+        $this->getJson($side.'/cartoes-a-pagar?view=charges&status=cancelled')->assertOk()->assertJsonPath('rows.total', 2);
+        $this->artisan('finance:check')->assertSuccessful();
+
         $payment = (int) DB::table('corporate_card_bill_payments')->value('operation_id');
         $this->postJson("{$side}/cartoes-a-pagar/pagamentos/{$payment}/estornar", ['reason' => 'Registro errado', 'submission_key' => 'estorno'])->assertOk();
         $this->postJson("{$side}/cartoes-a-pagar/faturas/{$bill}/desfazer", $undo)->assertOk();
@@ -602,7 +639,7 @@ final class FinancialSettlementTest extends TestCase
 
         $this->travel(1)->minutes();
         $operation = (int) DB::table('financial_settlements')->where('entry_id', $first)->value('operation_id');
-        $this->reverse('receber', $first, $operation, 'baixas')->assertOk();
+        $this->reverse('receber', $first, $operation)->assertOk();
         $this->assertSame([$first, $second], $order());
 
         // Sem descrição própria, vale o nome do item. A busca encontra os dois.
@@ -656,13 +693,15 @@ final class FinancialSettlementTest extends TestCase
         $this->getJson($base.'/filtros/contrapartes?q=Ana')->assertOk()->assertJsonPath('options.0.value', (string) $this->customer);
 
         // Situações somam entre si. Sem nenhuma, vêm todas, inclusive a cancelada.
-        foreach (['' => 2, 'partial' => 1, 'canceled' => 1, 'partial,canceled' => 2, 'open,overdue,settled' => 0, 'all' => 2,
-            'open,overdue,partial,partial_overdue,settled' => 1] as $status => $total) {
+        foreach (['' => 2, 'partial' => 1, 'canceled' => 1, 'partial,canceled' => 2, 'open,settled' => 0, 'all' => 2,
+            'open,partial,settled' => 1] as $status => $total) {
             $this->getJson($base.'?status='.$status)->assertOk()->assertJsonPath('rows.total', $total);
         }
         $this->travelTo('2027-02-20');
-        $this->getJson($base.'?status=partial')->assertOk()->assertJsonPath('rows.total', 0);
-        $this->getJson($base.'?status=partial_overdue')->assertOk()->assertJsonPath('rows.total', 1);
+        // Vencer não muda a situação: a parcela segue parcial e só o prazo a separa.
+        $this->getJson($base.'?status=partial&due=overdue')->assertOk()->assertJsonPath('rows.total', 1)
+            ->assertJsonPath('rows.data.0.status', 'partial')->assertJsonPath('rows.data.0.overdue', true);
+        $this->getJson($base.'?due=upcoming')->assertOk()->assertJsonPath('rows.total', 0);
         $this->travelBack();
         $this->getJson($base.'?status=outra')->assertUnprocessable();
 
@@ -672,7 +711,7 @@ final class FinancialSettlementTest extends TestCase
             $this->assertStringStartsWith('%PDF-1.4', $pdf);
             $this->assertStringContainsString($layout === 'retrato' ? '[0 0 595 842]' : '[0 0 842 595]', $pdf);
         }
-        $this->get($base.'/exportar/retrato?mark=refunded,reversed&status=open,partial_overdue')->assertOk();
+        $this->get($base.'/exportar/retrato?mark=reversed&status=open,partial&due=overdue')->assertOk();
         $this->get($base.'/exportar/xls')->assertNotFound();
 
         $role = $this->role($this->account, 'Consulta', ['account.receivables.list']);
@@ -714,20 +753,20 @@ final class FinancialSettlementTest extends TestCase
         $this->settle($first, '40.00')->assertOk();
         $this->settle($first, '60.00')->assertOk();
         $this->settle($second, '60.00')->assertOk();
-        $this->refund($second, 'owed', '20.00', '20.00')->assertOk();
         $url = $this->url.'/financeiro/contas-a-receber/lote/estorno';
         $rows = $this->getJson($url.'?parcelas='.$this->installment($first).','.$this->installment($second))->assertOk()->json('rows');
         $this->assertCount(3, $rows);
-        $this->assertSame([true, true, false], array_map(static fn (array $row): bool => $row['block'] === null, $rows));
+        $this->assertSame([null, null, null], array_column($rows, 'block'));
         $reverse = fn (string $key, array $operations) => $this->postJson($url, [
             'operations' => $operations, 'reason' => 'Registro errado', 'submission_key' => $key,
         ]);
         $ids = array_column($rows, 'operation_id');
-        $reverse('estorno', $ids)->assertJsonValidationErrors('operations.2');
-        $this->assertSame([14000, 10000], [$this->balance(), $this->settled($first)]);
+        $this->reverse('receber', $second, $ids[2])->assertOk();
+        $reverse('estorno', $ids)->assertUnprocessable();
+        $this->assertSame([10000, 10000], [$this->balance(), $this->settled($first)]);
         $reverse('estorno', array_slice($ids, 0, 2))->assertOk()->assertJson(['count' => 2]);
         $reverse('estorno', array_slice($ids, 0, 2))->assertOk();
-        $this->assertSame([4000, 0, 4000], [$this->balance(), $this->settled($first), $this->settled($second)]);
+        $this->assertSame([0, 0, 0], [$this->balance(), $this->settled($first), $this->settled($second)]);
 
         $this->settle($first, '30.00')->assertOk();
         $this->travelTo('2027-02-10 12:00:00');
@@ -739,7 +778,7 @@ final class FinancialSettlementTest extends TestCase
         $this->actingAs($this->operator($this->account, [[$role, AccessNode::tenant($this->account->id)]]));
         $this->getJson($url.'?parcelas='.$this->installment($first))->assertForbidden();
         $reverse('sem-permissao', [$row['operation_id']])->assertForbidden();
-        $this->assertSame([7000, 3000], [$this->balance(), $this->settled($first)]);
+        $this->assertSame([3000, 3000], [$this->balance(), $this->settled($first)]);
         $this->artisan('finance:check')->assertSuccessful();
     }
 
@@ -773,7 +812,7 @@ final class FinancialSettlementTest extends TestCase
         [$partial, $open, $undone] = [$this->receivable('100.00', 'um'), $this->receivable('60.00', 'dois'), $this->receivable('30.00', 'tres')];
         $this->settle($partial, '40.00')->assertOk();
         $this->settle($undone, '30.00')->assertOk();
-        $this->reverse('receber', $undone, (int) DB::table('financial_operations')->max('id'), 'baixas')->assertOk();
+        $this->reverse('receber', $undone, (int) DB::table('financial_operations')->max('id'))->assertOk();
         $print = fn (string $document, int ...$entries): TestResponse => $this->getJson($this->url."/financeiro/contas-a-receber/imprimir/{$document}?parcelas="
             .implode(',', array_map($this->installment(...), $entries)));
 
@@ -840,7 +879,7 @@ final class FinancialSettlementTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->postJson($this->url.'/financeiro/contas', [
-            'name' => 'Banco', 'allows_negative' => false, 'bank_id' => $bank,
+            'name' => 'Banco', 'allows_negative' => false, 'bank_id' => $bank, 'plan_id' => $this->plan('Bancos', 'asset'),
             'type_id' => DB::table('financial_account_types')->where('name', 'Carteira digital')->value('id'),
         ])->assertOk();
         $this->postJson($this->url.'/financeiro/maquinetas', [
@@ -904,19 +943,10 @@ final class FinancialSettlementTest extends TestCase
         ]);
     }
 
-    private function refund(int $entry, string $outcome, string $cash, string $installment, ?string $total = null): TestResponse
+    private function reverse(string $side, int $entry, int $operation, string $reason = 'Erro de registro'): TestResponse
     {
-        return $this->postJson($this->url."/financeiro/contas-a-receber/{$entry}/devolucoes", [
-            'outcome' => $outcome, 'effective_on' => '2027-01-10', 'reason' => 'Cliente desistiu', 'total' => $total ?? $cash,
-            'installments' => [['id' => $this->installment($entry), 'amount' => $installment]],
-            'payments' => [$this->payment($cash)], ...$this->submission($entry),
-        ]);
-    }
-
-    private function reverse(string $side, int $entry, int $operation, string $kind = 'devolucoes'): TestResponse
-    {
-        return $this->postJson($this->url."/financeiro/contas-a-{$side}/{$entry}/{$kind}/{$operation}/estornar", [
-            'reason' => 'Erro de registro', ...$this->submission($entry),
+        return $this->postJson($this->url."/financeiro/contas-a-{$side}/{$entry}/baixas/{$operation}/estornar", [
+            'reason' => $reason, ...$this->submission($entry),
         ]);
     }
 

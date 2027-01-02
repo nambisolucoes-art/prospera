@@ -8,6 +8,7 @@ use App\Domains\Finance\Application\Actions\Settlements\UndoSettlementAction;
 use App\Domains\Finance\Application\Data\Settlements\SettleBatchData;
 use App\Domains\Finance\Application\Queries\FinancialPeriodQuery;
 use App\Domains\Finance\Domain\Enums\EntryDirection;
+use App\Domains\Finance\Domain\Enums\OperationKind;
 use App\Domains\Finance\Domain\Models\FinancialEntry;
 use App\Domains\Finance\Domain\ValueObjects\FinanceContext;
 use App\Support\Money;
@@ -23,7 +24,6 @@ final readonly class BatchSelectionQuery
         private EntryInstallmentSource $source,
         private FinancialPeriodQuery $period,
         private UndoSettlementAction $undo,
-        private RefundableAmountQuery $refundable,
     ) {}
 
     /** @return list<int> */
@@ -85,7 +85,7 @@ final readonly class BatchSelectionQuery
             ->whereNotExists(fn ($query) => $query->from('financial_settlements as reversal')
                 ->whereColumn('reversal.reverses_settlement_id', 'settlement.id'))
             ->orderBy('settlement.effective_on')->orderBy('settlement.id')
-            ->get(['settlement.id', 'settlement.entry_id', 'settlement.operation_id', 'settlement.effective_on', 'operation.number']);
+            ->get(['settlement.id', 'settlement.entry_id', 'settlement.operation_id', 'settlement.effective_on', 'operation.number', 'operation.kind']);
         /** @var Collection<int,Collection<int,\stdClass>> $parts */
         $parts = DB::table('financial_settlement_installments as part')
             ->join('financial_installments as installment', 'installment.id', '=', 'part.installment_id')
@@ -108,26 +108,23 @@ final readonly class BatchSelectionQuery
                 'total' => Money::sum($paid->map(static fn (\stdClass $payment): Money => Money::of($payment->amount))->all())->decimal(),
                 'sequences' => $own->whereIn('installment_id', $ids)->pluck('sequence')->all(),
                 'others' => $own->whereNotIn('installment_id', $ids)->pluck('sequence')->all(), 'count' => $entry->last_sequence,
-                'block' => $this->block($context, $entry, $row, $own),
+                'block' => $this->block($context, $entry, $row),
             ];
         })->all());
     }
 
-    /** @param Collection<int,\stdClass> $parts */
-    private function block(FinanceContext $context, FinancialEntry $entry, \stdClass $settlement, Collection $parts): ?string
+    private function block(FinanceContext $context, FinancialEntry $entry, \stdClass $settlement): ?string
     {
         $closed = $this->period->lockOver($context, CarbonImmutable::parse((string) $settlement->effective_on));
         if ($closed !== null) {
             return 'O financeiro está bloqueado até '.$closed->format('d/m/Y').'.';
         }
         try {
-            $this->undo->ensureReversible($entry, (int) $settlement->id);
+            $this->undo->ensureReversible($entry, (int) $settlement->id, OperationKind::from((string) $settlement->kind));
         } catch (ValidationException $exception) {
             return $exception->getMessage();
         }
-        $cash = Money::sum($parts->map(static fn (\stdClass $part): Money => Money::of($part->principal)->minus(Money::of($part->discount)))->all());
 
-        return $entry->origin !== 'refund' && $this->refundable->total($entry->id)->cents < $cash->cents
-            ? 'Há devolução sobre este valor. Estorne a devolução antes.' : null;
+        return null;
     }
 }

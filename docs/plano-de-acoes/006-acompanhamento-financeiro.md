@@ -7,11 +7,11 @@ Fonte persistente de contexto para a execução dos planos [004](004-modulo-fina
 | Campo | Valor |
 | --- | --- |
 | F0 | Encerrada em 01/01/2027 |
-| Em desenvolvimento | Cartões a receber, Maquinetas, Extrato e Movimentações entre contas: revisão visual e de uso |
+| Em desenvolvimento | Estorno único, sem devolução, e extrato no desenho do plano de contas |
 | Próxima | Conferência com a pessoa do financeiro e questões contábeis, antes de dados reais |
-| Último lote aprovado | Operações em lote e ajustes finais, em 01/01/2027, para dados de teste |
-| Ramo | `feat/cartoes-e-extrato`, local, a partir da `main` em `9db2e38` (PR nº 7). Sem commit nem envio |
-| Banco de homologação | `prospera`, no PostgreSQL local. Cópia anterior ao financeiro em arquivo temporário da sessão |
+| Último lote aprovado | Cartões, Maquinetas, Extrato e Movimentações, em 01/01/2027, para dados de teste (PR nº 8) |
+| Ramo | `feat/extrato-em-arvore`, local, a partir da `main` em `0c2c400` (PR nº 8). Sem commit nem envio |
+| Banco de homologação | `prospera`, no PostgreSQL local. Recriado em 01/01/2027, com os dados de homologação refeitos. Os registros citados em lotes anteriores não existem mais |
 
 ## Responsabilidades
 
@@ -159,7 +159,24 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o
 | T108 | Movimentações tem um cadastro só, com transferência e lançamento para saldo a crédito ou a débito. Saldo inicial e ajuste por contagem saem das telas e das rotas | Determinação do responsável em 01/01/2027: a pessoa credita ou debita direto, como no Supera. Os registros antigos ficam no histórico |
 | T109 | A tela envia a conta que mostrou, só para conferência. Se a maquineta mudou de conta, a gravação é recusada | A conta continua vindo do cadastro. Sem isso, o depósito caía em conta diferente da exibida, sem aviso |
 | T110 | A correção só aceita recebíveis que já estavam no depósito | Um recebível de fora cairia na conta original do depósito, e não na da maquineta dele |
-| T111 | O PDF do extrato tem dois formatos, Retrato e Paisagem, escolhidos no botão, com quadros finais de resumo e saldo. Inclui a composição de depósitos e faturas, para quem pode vê-los | Determinação do responsável em 01/01/2027, no visual do Supera. Sem saldo bloqueado (T103), sem CPF ou CNPJ na linha e sem cheque compensado, que não existem aqui |
+| T111 | O PDF do extrato tem dois formatos, Retrato e Paisagem, escolhidos no botão, com quadros finais de resumo e saldo. Inclui a composição de depósitos e faturas, para quem pode vê-los | Determinação do responsável em 01/01/2027, no visual do Supera. Sem saldo bloqueado (T103), e sem cheque compensado, que não existem aqui |
+| T112 | A tela do extrato é uma árvore por dia, no desenho do plano de contas, com a ordem de colunas e o Saldo do dia do Supera | Determinação do responsável em 01/01/2027. Sai a listagem azul, com a escolha e o ajuste de colunas |
+| T113 | Movimentações entre contas e Extrato seguem como relatórios separados. No de Movimentações, todo salto de saldo ganha uma linha com o valor líquido dos outros movimentos, e a soma das contas só sai quando nenhuma ficou de fora | Determinação do responsável em 01/01/2027: o papel não pode induzir a uma leitura errada do saldo |
+| T114 | O estorno é a única operação que reverte uma baixa. Saem a devolução, seu lançamento oposto, abatimento, classificação, permissão, situações e formas de cartão. Substitui T21 a T24, T26, T28, T34, T38, T39 e T45 | Determinação do responsável em 01/01/2027: o motivo é texto de auditoria e não muda o comportamento. Detalhes no 005, seções 4.6 e 6.10 |
+| T115 | O estorno fica na data original da baixa, também quando o dinheiro voltou ao cliente depois | Correção retroativa aceita pelo responsável. A questão C12 vai ao contador |
+| T116 | Venda já depositada e compra já faturada podem ser estornadas. Viram estorno a descontar no próximo depósito e crédito na próxima fatura | O depósito e a fatura são fatos do banco e não mudam. O acerto com a operadora pertence ao estorno |
+| T117 | Cancelar lançamento sai da ficha e fica só em Ações, na listagem | Determinação do responsável: estornar não cancela o título |
+| T118 | As migrations do financeiro foram reescritas sem a devolução, e o banco local foi recriado | Não há produção nem dados reais. Autorizado pelo responsável |
+| T119 | O extrato abre sem conta escolhida, com linhas finas em uma linha só e sem contagem de ocultos | Determinação do responsável, no desenho do Supera |
+| T120 | Com os estornos ocultos, baixa e estorno saem juntos do saldo por linha e dos totais do extrato | Antes o saldo saltava sem explicação na tela. Mesma data, soma zero: o saldo do dia não muda |
+| T121 | Em Cartões a pagar, as ações saem das janelas de fatura, compra e crédito e vão para o menu Ações das listagens | Determinação do responsável: janela de informação não tem botão de ação |
+| T122 | Vencido deixa de ser situação: a data de vencimento fica em vermelho. Cancelado passa a ter etiqueta vermelha | Determinação do responsável. O filtro virou Prazo, em Mais filtros. Vale para títulos, faturas e recebíveis de cartão |
+| T123 | Cartões a pagar abre em Todas, nas duas abas | Regra do responsável: situação nunca vem filtrada. Sem isso, a fatura paga a estornar não aparecia |
+| T124 | Plano de contas obrigatório por padrão em contas financeiras, com exigência em Configurações, Contábil | Determinação do responsável. Conta antiga sem plano continua funcionando e a próxima edição pede a escolha |
+| T125 | A lista de bancos do Banco Central é carregada na partida do servidor e no seed, só quando o catálogo está vazio | Ninguém cadastra banco à mão. O arquivo do repositório nunca desfaz uma lista mais nova enviada pela plataforma |
+| T126 | Contas financeiras no formato dos produtos do tema: totais em um card, filtro por tipo em grupo de botões com transição, ações em ícones ao passar o mouse, PDF e CSV com permissão própria de exportar | Determinação do responsável. No toque, as ações ficam sempre visíveis |
+| T127 | O cadastro passa a se chamar Formas de pagamento e recebimento. No menu, Pagamento e recebimento | Determinação do responsável. O nome inteiro não cabe no menu |
+| T128 | Cartões a receber e a pagar ganham o filtro Prazo. Vencidas e Atrasados saem da Situação | Aprovado pelo responsável. Mesma regra de contas a receber e a pagar |
 
 ## Problemas e correções
 
@@ -281,11 +298,27 @@ Os cenários do 004 (1 a 39) e do 005 (40 a 255) são a matriz de requisitos e o
 | 114 | Cartões | Auditor | Importante. Troca de conta com a janela aberta gravava o depósito na conta nova, sem avisar | Conferência da conta exibida, com conflito (T109) | Sim, por teste |
 | 115 | Cartões | Auditor | Importante. Requisição montada incluía na correção um recebível de fora do depósito | Recusa (T110) | Sim, por teste |
 | 116 | Cartões | Auditor e homologador | Importante. Taxa fixa vazia virava zero, e ligar o controle trazia débito e crédito em 0,00 | Todas são obrigatórias e começam vazias | Sim, por teste |
-| 117 | Cartões | Auditor | Importante. A reversão da migration 000022 não olhava vendas classificadas | Trava também pelas vendas | Não comprovado em PostgreSQL |
+| 117 | Cartões | Auditor | Importante. A reversão da migration 000022 não olhava vendas classificadas | Trava também pelas vendas | Sim, em PostgreSQL 18 descartável |
 | 118 | Cartões | Homologador | Importante. Em 768 px, as linhas de Cartões a receber ficavam iguais entre si | Previsão, parcela e maquineta sob o cliente | Sim |
 | 119 | Cartões | Homologador | Acabamento: resumo repetido em Compensar em 768 px, maquineta como operadora dela mesma, extrato com tudo oculto dizia não haver movimento, aviso de cadastro incompleto cortado, contas diferentes em Conciliar abriam uma janela só com erro | Ajustados | Sim |
 | 120 | Movimentações | Homologador | Importante. O aviso do campo de dinheiro continuava depois de preenchido, em todos os formulários comuns | O campo diz ao formulário qual é o erro dele | Sim |
 | 121 | Movimentações | Homologador | Acabamento: Estornar cortado em 320 px e rótulo quebrado nos detalhes | Valor sob o destino e largura do rótulo | Sim |
+| 122 | Extrato, PDF | Homologador dos PDFs | Importante. No cartão da empresa, o resumo chamava compra de pagamento | Rótulos pela natureza da conta | Sim |
+| 123 | Extrato, PDF | Homologador dos PDFs | Importante. Nada junto aos quadros dizia que eles contam os ocultos. Acabamento: quadros sozinhos na última página, sem conta nem período | Aviso e identificação junto aos quadros | Sim |
+| 124 | Movimentações, PDF | Homologador dos PDFs | Importante. O saldo saltava entre linhas sem explicação, e a soma das contas omitia as sem linha | Decisão T113 e aviso com a quantidade de contas de fora | Sim |
+| 125 | Maquinetas | Desenvolvedor | O que falta só aparecia ao passar o mouse, e um plano de contas que não é de despesa não era apontado, mas a gravação o recusava | A ficha diz o que informar, e o plano inválido conta como falta | Sim, pela interface |
+| 126 | Cartões a pagar | Homologador dos PDFs | Acabamento. Descrição do pagamento de muitas faturas cortada no meio de um nome | Nomes inteiros e a quantidade do resto. Os pagamentos já gravados ficam como estão | Por teste |
+| 127 | Estorno único | Auditor | Importante, anterior à mudança. Taxa de cartão marcada no estorno em lote derrubava o lote com erro sem explicação | A taxa aparece bloqueada, com a orientação de desfazer a compensação, e a gravação responde no campo | Sim |
+| 128 | Extrato | Usabilidade e homologador | Bloqueante. Com estornos ocultos, o saldo saltava e créditos e débitos contavam o que não estava à mostra | Decisão T120 | Sim |
+| 129 | Cartões a pagar | Usabilidade | Bloqueante. Crédito de compra estornada aparecia como R$ 0,00 na janela e em Receber reembolso | Valor lido da própria linha | Sim |
+| 130 | Cartões a receber | Usabilidade | Importante. Estornos a descontar levava a reabrir o depósito que pagou a venda | Aviso para marcar os recebíveis em aberto, e a venda não desconta do próprio depósito | Sim |
+| 131 | Cartões a pagar | Usabilidade | Importante. Janelas de informação com botões de ação | Decisão T121 | Sim |
+| 132 | Cartões a receber | Desenvolvedor | Conciliar sugeria descontar mais do que o depósito tinha, e ele ficava negativo | Sugere até o que cabe | Sim |
+| 133 | Estorno único | Auditor, usabilidade e homologador | Acabamento: frases explicativas nos estornos; texto de Desfazer compensação em venda estornada; motivo do estorno cortado no extrato; recebível sem dizer o que já foi descontado | Corrigidos | Sim |
+| 134 | Corrigir compensação | Usabilidade | Importante. Venda estornada mandava para Conciliar depósito, que recusava | A orientação some quando o depósito só tem venda estornada | Sim |
+| 135 | Extrato | Homologador | Importante. Na composição do depósito, o estorno descontado aparecia somando | Valor com sinal de menos, como no PDF | Sim |
+| 136 | Extrato | Homologador | Importante. Com Só movimentações entre contas, o saldo saltava sem explicação | A coluna e o fechamento do dia passam a dizer Saldo real, em qualquer largura | Sim |
+| 137 | Cartões a pagar e estornos | Homologador | Acabamento: menu Ações fora do quadro; aba Parcelas apertada em 320; vírgula solta; nomes diferentes para Desfazer fechamento; botão Estornar 0 baixas; ajuda com o nome antigo | Corrigidos | Sim |
 
 ## Evidências
 
@@ -403,9 +436,15 @@ A `000017` também foi executada. Da renegociação, `2027_01_02_000018_create_f
 
 Das operações em lote, `2027_01_02_000020`, com a extensão `pg_trgm` e os índices da busca, e `2027_01_02_000021_create_document_settings`. O `permissions:sync` criou `account.document-settings.view` e `update`, não removeu nenhuma, e a chave `reschedule` manteve as concessões com o nome Renegociar. O requisito da extensão está no [README](../../README.md#rodar-com-docker).
 
+Na unificação do estorno, as migrations do financeiro foram reescritas sem as tabelas e os campos da devolução e executadas de novo em banco vazio, com `migrate:fresh --seed`. Não há migration de conversão: não existem dados reais. O que segue descreve as execuções anteriores.
+
 Da revisão de cartões, `2027_01_02_000022_classify_card_fees_on_terminals`. O `permissions:sync --prune` removeu `account.opening-balances.create` e `account.opening-balances.reverse`.
 
 A volta e a reaplicação da `000020` e da `000021` foram feitas num PostgreSQL 18 descartável, com usuário sem superpoderes: em banco vazio, com o esquema idêntico antes e depois, e sobre uma cópia dos dados locais (523 títulos, 1.209 movimentos), com `finance:check` sem divergência. A volta da `000021` apaga cabeçalho, texto e logo personalizados, que não são recuperados. A extensão permanece.
+
+A `000022` foi testada do mesmo modo, sobre uma cópia dos dados locais (382 recebíveis, 159 vendas, 19 maquinetas, 1.613 movimentos). Com taxas já classificadas, a volta é recusada, e o esquema e os dados ficam intactos. Sem elas, a volta e a reaplicação funcionam, com o esquema idêntico ao de antes, as mesmas quantidades e somas, e `finance:check` sem divergência. Na prática, depois do primeiro uso das novas maquinetas, voltar exige restaurar um backup.
+
+**Cargos personalizados.** Na mesma cópia, `permissions:sync --prune` retirou `account.opening-balances.*` do cargo que as tinha e não mudou nenhum outro. Ninguém ganhou acesso: quem só tinha saldo inicial precisa receber Lançamento para saldo, e a exportação de Movimentações precisa ser marcada nos cargos. Só o cargo Administrador recebe as novas sozinho.
 
 ## Vereditos
 
@@ -426,6 +465,7 @@ A volta e a reaplicação da `000020` e da `000021` foram feitas num PostgreSQL 
 | Lote, sem commit | Aprovado, com acabamentos | Reprovado na primeira rodada pelos problemas 86 e 93 a 95, aprovado na segunda | Aprovado com ressalvas na primeira e na segunda rodada, aprovado na terceira. Problemas 91, 92, 98 e 99 corrigidos |
 | Ajustes finais do lote | Reprovado na primeira rodada pelos problemas 106 a 108, aprovado na segunda | Reprovado na primeira rodada pelos problemas 106 e 109, aprovado na segunda | Reprovado na primeira rodada pelo problema 106, aprovado na terceira. Problema 113 corrigido depois |
 | Cartões, Maquinetas, Contábil e Extrato, sem commit | Reprovado na segunda rodada pelos problemas 116 e 118 e na terceira pelo 120, aprovado na quarta, com Movimentações. O PDF do extrato não foi avaliado por ele | Aprovado na segunda rodada | Reprovado na segunda rodada pelos problemas 114 a 117, aprovado na terceira, com Movimentações |
+| Estorno único e extrato em árvore, sem commit | Estornos, cartões, cancelamento, documentos e PDFs aprovados na segunda rodada. Extrato na tela reprovado pelos problemas 135 e 136, aprovado na terceira com a ressalva do saldo em tela estreita, corrigida depois | Reprovado na primeira rodada pelos problemas 128 a 131, aprovado na segunda, com o problema 134 corrigido depois | Aprovado: um único motor, e o motivo nunca muda o comportamento. Não avaliou a interface nem concorrência real |
 
 ## Registro por cenário
 
@@ -464,6 +504,8 @@ O 30 e o 78 foram fechados pelo desenvolvedor, sem nova conferência do auditor.
 
 ## Dados deixados pela homologação
 
+**O banco local foi recriado em 01/01/2027, e nada do que esta seção citava existe mais.** Os dados atuais vêm do seeder e de cenários lançados pela interface: recebimentos e pagamentos em Pix, vendas em maquineta, compras em cartão da empresa e transferências, de novembro de 2026 a janeiro de 2027. Os registros com prefixo `hv-`, `hv2-`, `uz-` e `uz2-` são dos avaliadores do estorno único. O texto abaixo fica como registro histórico.
+
 Registros com prefixo `hom-` e `uso-` são dos avaliadores: cinco contas financeiras, um banco, um tipo inativo, um cargo e um usuário suspenso. Os parâmetros do financeiro foram preenchidos para testar descontos, juros e frete, com uma classificação qualquer, sem valor contábil. Itens Material de limpeza, Serviço de transporte e Consultoria mensal também são de teste.
 
 A conta `hom- Integração` foi criada na homologação integrada, com administração fictícia. Registros `des-` e `aud-` são do desenvolvedor e do auditor.
@@ -478,13 +520,17 @@ Da revisão de cartões e movimentações ficaram contas, maquinetas e vendas `h
 
 ## Pendências reais
 
+- Estorno único, não comprovado pela interface: gravar Corrigir compensação com estorno descontado, estornar compras anteriores, manter o frete ao cancelar o lançamento e estornos simultâneos. A fatura vencida com data vermelha só foi conferida no código, porque a base local não tem uma.
+- Depósito que só tem venda estornada: a janela corrige data e taxa. Se o banco mostra outro valor, não há caminho próprio para acertá-lo.
+- Relatórios: 5.000 linhas reais e impressão em papel não foram testadas.
 - Integração com sistemas de contabilidade: só planejada, no [plano 007](007-integracao-contabil.md).
 - Se a resposta de uma baixa se perde e a pessoa cancela em vez de repetir, a listagem só mostra a baixa depois de atualizar, e o resumo a conta como pendente.
 - Janelas de edição continuam fechando no X e em Cancelar sem perguntar. Clicar fora ou Esc não descarta o que foi digitado.
 - Renegociação: a conversão de acordos do modelo antigo pode errar 1 centavo em caso raro. Eles só existem no banco local, já conferido.
-- Renegociação, não comprovado: devolução a descontar pela operadora e crédito no cartão combinados com acordo, estorno de devolução com acordo vigente em despesa, leitor de tela e gravações simultâneas com volume.
+- Renegociação, não comprovado: leitor de tela e gravações simultâneas com volume.
 - Busca por nome presente em metade dos títulos, com 520 mil parcelas, leva de 2,7 a 2,9 s.
-- Exigência de plano de contas para contas financeiras e contrapartida dos ajustes: dependem das questões contábeis C7 e C9.
+- Quais planos de contas usar em cada conta financeira (C7) e contrapartida dos ajustes (C9): dependem do contador. A exigência já existe (T124).
+- Conta financeira sem módulo próprio ainda: dados de boleto, débito automático, cheques a compensar e adiantamento de fornecedor.
 - Componentes da F2 ainda sem consumidor: criados no lote que os usar primeiro.
 - Ordem de travas no cadastro com baixa difere da 005, seção 4.5: contas antes da contraparte. O auditor não encontrou ciclo.
 - Resposta a bloqueio mútuo (problema 5): provada por simulação. Em 300 gravações simultâneas nenhum bloqueio mútuo ocorreu, então a resposta não foi exercitada de verdade.

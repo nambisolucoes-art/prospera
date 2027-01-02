@@ -56,12 +56,11 @@ final readonly class CloseCardBillAction
 
                 $purchases = $charges->where('direction', 'charge');
                 $credits = $charges->where('direction', 'credit');
-                $total = Money::sum($purchases->map(static fn (\stdClass $row): Money => Money::of($row->amount)
-                    ->minus(Money::of($row->cancelled_amount)))->all());
+                $total = Money::sum($purchases->map(static fn (\stdClass $row): Money => Money::of($row->amount))->all());
                 $billId = $this->store($context, $data, $card, $total, $credits);
                 $rows = $purchases->map(static fn (\stdClass $row): array => [
                     'bill_id' => $billId, 'charge_id' => $row->id,
-                    'amount' => Money::of($row->amount)->minus(Money::of($row->cancelled_amount))->decimal(),
+                    'amount' => $row->amount,
                 ])->values()->all();
                 array_push($rows, ...$this->credits($card, $credits, $total, $billId));
                 DB::table('corporate_card_bill_charges')->insert($rows);

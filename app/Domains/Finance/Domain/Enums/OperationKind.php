@@ -12,7 +12,6 @@ enum OperationKind: string
     // Registros antigos, de quando saldo inicial e ajuste por contagem eram operações próprias. Só histórico e estorno.
     case OpeningBalance = 'opening_balance';
     case Adjustment = 'adjustment';
-    case Refund = 'refund';
     case CardClearing = 'card_clearing';
     case CardOpening = 'card_opening';
     case CardBillPayment = 'card_bill_payment';
@@ -25,7 +24,6 @@ enum OperationKind: string
             self::Settlement => 'Baixa',
             self::Transfer => 'Transferência',
             self::BalanceEntry, self::OpeningBalance, self::Adjustment => 'Lançamento para saldo',
-            self::Refund => 'Devolução',
             self::CardClearing => 'Depósito de cartão',
             self::CardOpening => 'Carga inicial de cartão',
             self::CardBillPayment => 'Pagamento de fatura',

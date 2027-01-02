@@ -8,6 +8,7 @@ import TableLabel from '@/components/TableLabel/TableLabel';
 import type { ApiErrors } from '@/utils/apiRequest';
 import { formatDate } from '@/utils/businessDates';
 import { formatCents, formatMoney, fromCents, toCents } from '@/utils/money';
+import DueDate from '@/app/modules/finance/shared/DueDate';
 import { emptyInstallment, generateInstallments, rowErrors, type InstallmentState } from './entryMath';
 import { statusLabels, useEntryScope, type InstallmentDetails } from './Entry.types';
 
@@ -148,7 +149,7 @@ export default function EntryInstallments({ installments, net, issued, details, 
         { label: 'Parcela', className: 'form-table__wide entry-cell--sequence', render: (row, index) => `${number(row, index)}/${last}` },
         { label: 'Vencimento', render: (row, index) => {
           const current = detail(row);
-          return <><small className="form-table__narrow entry-marks">Parcela {number(row, index)}/{last}{current && `, ${current.overdue ? 'Vencida' : statusLabels[current.status].label}`}</small>{row.due_on ? formatDate(row.due_on) : 'Não informado'}
+          return <><small className="form-table__narrow entry-marks">Parcela {number(row, index)}/{last}{current && `, ${statusLabels[current.status].label}`}</small>{row.due_on ? <DueDate on={row.due_on} late={Boolean(current?.overdue) && current?.due_on === row.due_on} /> : 'Não informado'}
             {current && current.due_on !== current.original_due_on && <small className="entry-marks">Original {formatDate(current.original_due_on)}</small>}
             {failure(index) && <span role="alert" className="formField__error">{failure(index)}</span>}</>;
         } },
@@ -157,7 +158,7 @@ export default function EntryInstallments({ installments, net, issued, details, 
         { label: 'Forma prevista', className: 'form-table__wide', render: methodOf },
         ...(details.length ? [{ label: 'Situação', className: 'form-table__wide form-table__short', render: (row: InstallmentState) => {
           const current = detail(row);
-          return current ? <TableLabel tone={current.overdue ? 'danger' : statusLabels[current.status].tone}>{current.overdue ? 'Vencida' : statusLabels[current.status].label}</TableLabel> : 'Nova';
+          return current ? <TableLabel tone={statusLabels[current.status].tone}>{statusLabels[current.status].label}</TableLabel> : 'Nova';
         } }] : []),
         { label: 'Valor', className: 'form-table__amount', render: (row) => <>{formatMoney(row.amount)}
           {toCents(detail(row)?.renegotiated) > 0 && <small className="entry-marks">Renegociado {formatMoney(detail(row)?.renegotiated)}</small>}
